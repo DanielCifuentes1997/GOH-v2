@@ -100,13 +100,13 @@ El proyecto separa la lógica de juego de la capa de presentación para facilita
 npm install
 ```
 
-3. Inicia el servidor de desarrollo (puerto `3000`):
+3. Inicia el servidor de desarrollo (puerto `3100`):
 
 ```bash
 npm run dev
 ```
 
-Abre `http://localhost:3000` en tu navegador.
+Abre `http://localhost:3100` en tu navegador.
 
 ---
 
@@ -126,7 +126,10 @@ npm run preview
 npm run lint
 
 # Pruebas unitarias de reglas del juego
-npx tsx --test src/game/rules.test.ts
+npm test
+
+# Verificación completa: tipos + pruebas + compilación
+npm run check
 ```
 
 ---
@@ -239,13 +242,13 @@ The codebase separates simulation logic from UI rendering to stay maintainable a
 npm install
 ```
 
-3. Start the local development server (port `3000`):
+3. Start the local development server (port `3100`):
 
 ```bash
 npm run dev
 ```
 
-Open `http://localhost:3000` in your browser.
+Open `http://localhost:3100` in your browser.
 
 ---
 
@@ -265,7 +268,10 @@ npm run preview
 npm run lint
 
 # Run unit tests for pure game rules
-npx tsx --test src/game/rules.test.ts
+npm test
+
+# Full check: types + tests + production build
+npm run check
 ```
 
 ---
