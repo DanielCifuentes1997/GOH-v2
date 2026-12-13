@@ -1,0 +1,858 @@
+// ============================================================================
+// BASTIÓN DEL ALBA — Core Type Definitions
+// ============================================================================
+
+export type BiomeId = 'emerald' | 'fjord' | 'crater';
+
+export type DifficultyId = 'normal' | 'hard';
+
+export type WeaponId = 'sword' | 'bow' | 'staff';
+
+export type BuildingType =
+  | 'farm'
+  | 'mine'
+  | 'market'
+  | 'infirmary'
+  | 'archer'
+  | 'ballista_tower'
+  | 'brazier_tower'
+  | 'war_banner'
+  | 'spike_trap'
+  | 'cannon'
+  | 'ice'
+  | 'wall'
+  | 'barracks'
+  | 'archery_camp'
+  | 'stables'
+  | 'kennel'
+  | 'sanctuary'
+  | 'siege_workshop';
+
+export type BuildingCategory = 'economy' | 'defense' | 'army';
+
+export type AllyUnitType =
+  | 'shield_infantry'
+  | 'pikeman'
+  | 'shock_swordsman'
+  | 'archer'
+  | 'crossbowman'
+  | 'scout_rider'
+  | 'heavy_knight'
+  | 'war_dog'
+  | 'war_bear'
+  | 'cleric'
+  | 'battle_mage'
+  | 'mobile_ballista';
+
+export interface AllyUnitConfig {
+  type: AllyUnitType;
+  label: string;
+  roleTag: string;
+  buildingType: BuildingType;
+  maxHp: number;
+  damage: number;
+  speed: number;
+  attackRange: number;
+  attackCooldown: number;
+  damageSource: EnemyDamageSource;
+  supplyCost: number;
+  isRanged: boolean;
+  isHealer?: boolean;
+  healAmount?: number;
+  splashRadius?: number;
+  rangedResistance?: number;
+}
+
+export type ChestTier = 'normal' | 'hard' | 'epic' | 'boss';
+
+export type FactionId = 'fang_clans' | 'iron_legion' | 'ash_cult';
+
+export type EnemyCombatRole =
+  | 'melee'
+  | 'skirmisher'
+  | 'ranged'
+  | 'vanguard'
+  | 'assassin'
+  | 'support'
+  | 'siege'
+  | 'boss';
+
+export type EnemyDamageSource = 'melee' | 'ranged' | 'magic' | 'siege';
+
+export type EnemyType =
+  | 'goblin'
+  | 'orc'
+  | 'skirmisher'
+  | 'crossbowman'
+  | 'shieldbearer'
+  | 'berserker'
+  | 'shaman'
+  | 'pyromancer'
+  | 'brute'
+  | 'mage'
+  | 'wraith'
+  | 'boss_golem'
+  | 'boss_titan'
+  | 'boss_obsidian';
+
+export interface FactionConfig {
+  id: FactionId;
+  name: string;
+  tagline: string;
+  accentColor: string;
+  bossName: string;
+  signatureUnits: EnemyType[];
+}
+
+export interface FactionAdaptationInfo {
+  id: 'anti_archer' | 'anti_cannon' | 'anti_wall' | 'anti_army';
+  counterReason: string;
+  counterLabel: string;
+  bonusUnits: EnemyType[];
+}
+
+export type UpgradeId =
+  | 'vitality'
+  | 'boots'
+  | 'treasury'
+  | 'siege'
+  | 'iceTower';
+
+export type GameScreenState = 'title' | 'playing' | 'paused' | 'gameover';
+
+export type DayNightPhase = 'day' | 'night' | 'dawn';
+
+export type WorldZoneLocation =
+  | { kind: 'main' }
+  | { kind: 'cave'; caveId: string }
+  | { kind: 'island'; islandId: string };
+
+export type DangerZoneTier = 0 | 1 | 2 | 3;
+
+export interface DangerZoneInfo {
+  tier: DangerZoneTier;
+  name: string;
+  riskLabel: string;
+  recommendedSquad: number;
+  accentColor: string;
+}
+
+export type SquadOrder = 'follow' | 'charge' | 'hold' | 'retreat';
+
+export interface Vec2 {
+  x: number;
+  z: number;
+}
+
+export interface DifficultyConfig {
+  id: DifficultyId;
+  name: string;
+  description: string;
+  startingGoldMult: number;
+  buildingCostMult: number;
+  foundationCost: number;
+  enemyHpMult: number;
+  enemyDamageMult: number;
+  enemySpeedMult: number;
+  killGoldMult: number;
+  crownRewardMult: number;
+  dawnRepairRatio: number;
+}
+
+export interface BiomeConfig {
+  id: BiomeId;
+  name: string;
+  subtitle: string;
+  factionId: FactionId;
+  nights: number;
+  bossType: EnemyType;
+  bossName: string;
+  description: string;
+  palette: {
+    skyDay: number;
+    skyNight: number;
+    fogDay: number;
+    fogNight: number;
+    sunDay: number;
+    moonNight: number;
+    hemiSkyDay: number;
+    hemiGroundDay: number;
+    hemiSkyNight: number;
+    hemiGroundNight: number;
+    groundPrimary: number;
+    groundSecondary: number;
+    groundCliff: number;
+    waterColor: number;
+    waterEmissive: number;
+    foliagePrimary: number;
+    foliageSecondary: number;
+    rockColor: number;
+    accentGlow: number;
+    minimapLand: string;
+    minimapWater: string;
+    minimapRoad: string;
+  };
+  liquidType: 'water' | 'ice' | 'lava';
+  islandRadius: number;
+  playableRadius: number;
+}
+
+export interface BuildingLevelStats {
+  cost: number;
+  maxHp: number;
+  income?: number;
+  supplyProvided?: number;
+  healAuraPerSec?: number;
+  damageAuraBonus?: number;
+  killBonusGold?: number;
+  damage?: number;
+  range?: number;
+  fireRate?: number;
+  splashRadius?: number;
+  slowFactor?: number;
+  slowDuration?: number;
+  unitRoster?: Array<{ unitType: AllyUnitType; count: number }>;
+  unitType?: AllyUnitType;
+  soldierCount?: number;
+  soldierHp?: number;
+  soldierDamage?: number;
+  unitSpeed?: number;
+  unitRange?: number;
+}
+
+export interface BuildingConfig {
+  type: BuildingType;
+  name: string;
+  category: BuildingCategory;
+  shortRole: string;
+  description: string;
+  requiresUnlock?: UpgradeId;
+  levels: [BuildingLevelStats, BuildingLevelStats, BuildingLevelStats];
+}
+
+export interface CastleLevelStats {
+  cost: number;
+  maxHp: number;
+  passiveIncome: number;
+  supplyProvided: number;
+  turretDamage: number;
+  turretRange: number;
+  turretFireRate: number;
+}
+
+export interface WeaponConfig {
+  id: WeaponId;
+  name: string;
+  keyHint: string;
+  role: string;
+  description: string;
+  unlockCost: number;
+  upgradeBaseCost: number;
+  maxLevel: number;
+  baseDamage: number;
+  damagePerLevel: number;
+  attackCooldown: number;
+  range: number;
+  specialName: string;
+  specialDesc: string;
+  specialCooldown: number;
+  specialDamageMult: number;
+  specialRadius: number;
+}
+
+export interface PermanentUpgradeConfig {
+  id: UpgradeId;
+  name: string;
+  description: string;
+  maxLevel: number;
+  costs: number[];
+  effectLabel: (level: number) => string;
+}
+
+export interface EnemyArchetypeConfig {
+  type: EnemyType;
+  name: string;
+  role: EnemyCombatRole;
+  maxHp: number;
+  speed: number;
+  damage: number;
+  attackRange: number;
+  attackCooldown: number;
+  goldReward: number;
+  radius: number;
+  isFlying: boolean;
+  isBoss: boolean;
+  targetPriority: 'economy' | 'balanced' | 'walls' | 'ranged' | 'castle';
+  primaryColor: number;
+  secondaryColor: number;
+  accentColor: number;
+  scale: number;
+  rangedResistance?: number;
+  projectileKind?: 'javelin' | 'arrow' | 'darkBolt' | 'fireBomb';
+  splashRadius?: number;
+  healAmount?: number;
+  healRadius?: number;
+  preferredRange?: number;
+}
+
+export interface WaveGroup {
+  type: EnemyType;
+  count: number;
+  portalIndex: number;
+  delayBetween: number;
+}
+
+export interface WaveDefinition {
+  night: number;
+  factionId: FactionId;
+  groups: WaveGroup[];
+  crownReward: number;
+  isBossNight: boolean;
+  adaptation: FactionAdaptationInfo | null;
+}
+
+export type CommanderId = 'aldric' | 'lyra' | 'torvald' | 'valerius' | 'kaelen';
+
+export type RelicRarity = 'common' | 'rare' | 'legendary';
+
+export type RelicId =
+  | 'royal_supply_ring'
+  | 'vaelor_whetstone'
+  | 'tempered_brooch'
+  | 'merchant_satchel'
+  | 'arcane_hourglass'
+  | 'flank_pennant'
+  | 'vitality_amulet'
+  | 'gunpowder_grimoire'
+  | 'beast_king_fang'
+  | 'tribune_shield'
+  | 'ash_ember'
+  | 'dawn_crown';
+
+export type LordUpgradeBranch = 'command' | 'fortress' | 'hero';
+
+export type LordUpgradeId =
+  | 'banner_of_valor'
+  | 'granary_charter'
+  | 'steel_garrison'
+  | 'swift_march'
+  | 'master_mason'
+  | 'siege_engineers'
+  | 'royal_treasury'
+  | 'watchtower_optics'
+  | 'champion_vigor'
+  | 'keen_edge'
+  | 'arcane_reflexes'
+  | 'warlord_wrath';
+
+export type WeatherId = 'clear' | 'rain' | 'fog' | 'blood_moon' | 'golden_dawn';
+
+export type TerrainRegionId =
+  | 'village'
+  | 'mountains'
+  | 'swamp'
+  | 'forest'
+  | 'ruins'
+  | 'cave'
+  | 'remote_island';
+
+export interface TerrainRegionInfo {
+  id: TerrainRegionId;
+  name: string;
+  accentColor: string;
+  moveSpeedMult: number;
+  description: string;
+}
+
+export type MusicMood = 'title' | 'day' | 'night' | 'boss' | 'cave';
+
+export interface CommanderConfig {
+  id: CommanderId;
+  name: string;
+  title: string;
+  roleTag: string;
+  passiveLabel: string;
+  passiveDesc: string;
+  skillName: string;
+  skillDesc: string;
+  skillCooldown: number;
+  accentColor: string;
+  capeColor: number;
+  crestColor: number;
+}
+
+export interface RelicConfig {
+  id: RelicId;
+  name: string;
+  rarity: RelicRarity;
+  shortEffect: string;
+  description: string;
+  accentColor: string;
+}
+
+export interface LordUpgradeConfig {
+  id: LordUpgradeId;
+  name: string;
+  branch: LordUpgradeBranch;
+  maxStacks: number;
+  shortEffect: string;
+  description: string;
+}
+
+export interface WeatherConfig {
+  id: WeatherId;
+  name: string;
+  effectSummary: string;
+  accentColor: string;
+}
+
+export interface DawnEventOption {
+  id: string;
+  label: string;
+  effectSummary: string;
+  goldCost?: number;
+  goldDelta?: number;
+  crownsDelta?: number;
+  xpDelta?: number;
+  suppliesDelta?: number;
+  heroMaxHpDelta?: number;
+  healAllBuildings?: boolean;
+  allyDamageBonus?: number;
+  allyHpBonus?: number;
+  towerDamageBonus?: number;
+  grantRelic?: boolean;
+  setWeather?: WeatherId;
+  weakenNextWavePct?: number;
+}
+
+export interface DawnEventConfig {
+  id: string;
+  title: string;
+  flavor: string;
+  tag: string;
+  options: DawnEventOption[];
+}
+
+export interface Phase4RuntimeModifiers {
+  heroDamageMult: number;
+  heroMaxHpBonus: number;
+  heroRegenBonus: number;
+  heroCritBonus: number;
+  heroLifesteal: number;
+  cooldownMult: number;
+  allyDamageMult: number;
+  allyHpMult: number;
+  allySpeedMult: number;
+  allyRangedBlockBonus: number;
+  towerDamageMult: number;
+  towerRangeMult: number;
+  buildingCostMult: number;
+  goldRewardMult: number;
+  extraSupplies: number;
+  castleHpBonus: number;
+  enemySpeedMult: number;
+  enemyDamageMult: number;
+  flankBonusExtra: number;
+  magicDamageMult: number;
+  rangedDamageMult: number;
+  beastCavalryDamageMult: number;
+  splashBurnDamage: number;
+}
+
+export type ControlScheme = 'wasd' | 'classic';
+
+export interface ControlKeyLabels {
+  scheme: ControlScheme;
+  schemeName: string;
+  move: string;
+  moveShort: string;
+  attack: string;
+  special: string;
+  dash: string;
+  commander: string;
+  interact: string;
+  foundation: string;
+  confirmFoundation: string;
+  army: string;
+  armory: string;
+  codex: string;
+  night: string;
+  mute: string;
+  camera: string;
+  orders: {
+    follow: string;
+    charge: string;
+    hold: string;
+    retreat: string;
+  };
+  summaryLine: string;
+}
+
+export interface SaveData {
+  version: number;
+  crowns: number;
+  weaponsUnlocked: Record<WeaponId, boolean>;
+  weaponLevels: Record<WeaponId, number>;
+  upgrades: Record<UpgradeId, number>;
+  biomesUnlocked: Record<BiomeId, boolean>;
+  biomesCompleted: Record<BiomeId, boolean>;
+  infiniteUnlocked: boolean;
+  bestInfiniteNight: number;
+  totalEnemiesDefeated: number;
+  settings: {
+    muted: boolean;
+    autoAttack: boolean;
+    difficulty: DifficultyId;
+    commanderId: CommanderId;
+    controlScheme: ControlScheme;
+  };
+}
+
+export interface ObstacleCircle {
+  x: number;
+  z: number;
+  radius: number;
+  kind: 'tree' | 'rock' | 'cave' | 'dock' | 'portal' | 'chest';
+}
+
+export interface ChestLayoutDef {
+  id: string;
+  localPos: Vec2;
+  gold: number;
+  crowns: number;
+  tier: ChestTier;
+  label?: string;
+}
+
+export interface GuardianSpawnDef {
+  type: EnemyType;
+  localPos: Vec2;
+  scaleMult: number;
+  leashRadius?: number;
+  customName?: string;
+}
+
+export interface OuterZoneLayout {
+  id: string;
+  name: string;
+  tier: 'low' | 'mid' | 'high' | 'boss';
+  center: Vec2;
+  chestPos: Vec2;
+  chestGold: number;
+  chestCrowns: number;
+  chestTier: ChestTier;
+  resourceNodes: Array<{ pos: Vec2; kind: 'gold' | 'crystal'; hits: number; goldPerHit: number }>;
+  guardians: Array<{ type: EnemyType; pos: Vec2; scaleMult: number; customName?: string }>;
+}
+
+export interface CaveEntranceLayout {
+  id: string;
+  name: string;
+  parentLocation: 'main' | string; // 'main' or remote boat islandId
+  unlockNight: number;
+  entrancePos: Vec2; // World pos on main, or local offset on remote island
+  difficultyLabel: string;
+  roomRadius: number;
+  chests: ChestLayoutDef[];
+  resourceNodes: Array<{ localPos: Vec2; kind: 'gold' | 'crystal'; hits: number; goldPerHit: number }>;
+  monsters: GuardianSpawnDef[];
+}
+
+export interface BoatIslandLayout {
+  id: string;
+  name: string;
+  unlockNight: number;
+  difficultyLabel: string;
+  description: string;
+  center: Vec2; // World coordinates out in the sea
+  radius: number;
+  dockPos: Vec2; // Local offset from center
+  chests: ChestLayoutDef[];
+  resourceNodes: Array<{ localPos: Vec2; kind: 'gold' | 'crystal'; hits: number; goldPerHit: number }>;
+  guardians: GuardianSpawnDef[];
+  caves: CaveEntranceLayout[];
+}
+
+export interface PortalLayout {
+  id: string;
+  index: number;
+  pos: Vec2;
+  waypoints: Vec2[];
+}
+
+export interface BiomeMapLayout {
+  dockPos: Vec2;
+  outerZones: OuterZoneLayout[];
+  caves: CaveEntranceLayout[];
+  boatIslands: BoatIslandLayout[];
+  portals: PortalLayout[];
+}
+
+export interface MissionDefinition {
+  id: string;
+  title: string;
+  description: string;
+  unlockNight: number;
+  locationLabel: string;
+  targetKind: 'chest' | 'camp_clear' | 'cave_clear' | 'island_clear';
+  targetId: string;
+  rewardGold: number;
+  rewardCrowns: number;
+}
+
+export interface MissionProgressItem {
+  id: string;
+  title: string;
+  description: string;
+  unlockNight: number;
+  unlocked: boolean;
+  locationLabel: string;
+  rewardGold: number;
+  rewardCrowns: number;
+  completed: boolean;
+  claimed: boolean;
+  progressText: string;
+}
+
+export interface ArmySquadSummary {
+  type: AllyUnitType;
+  label: string;
+  roleTag: string;
+  starLevel: number;
+  available: number;
+  selected: number;
+}
+
+export interface DayCheckpointFoundation {
+  x: number;
+  z: number;
+  buildingType: BuildingType | null;
+  level: number;
+  hp: number;
+}
+
+export interface DayCheckpoint {
+  night: number;
+  gold: number;
+  castleLevel: number;
+  castleHp: number;
+  foundations: DayCheckpointFoundation[];
+  squadByType: Record<AllyUnitType, number>;
+  openedChestIds: string[];
+  completedMissionIds: string[];
+  chestRespawnCycle: number;
+  squadOrder?: SquadOrder;
+  commanderId?: CommanderId;
+  relics?: RelicId[];
+  lordLevel?: number;
+  lordXp?: number;
+  lordUpgrades?: Partial<Record<LordUpgradeId, number>>;
+  pendingLordChoices?: LordUpgradeId[];
+  weatherId?: WeatherId;
+  eventSuppliesBonus?: number;
+  eventHeroMaxHpBonus?: number;
+  eventAllyDamageBonus?: number;
+  eventAllyHpBonus?: number;
+  eventTowerDamageBonus?: number;
+  nextWaveHpReduction?: number;
+  pendingCrowns?: number;
+  lakeAmbushTriggeredCycle?: number;
+  equippedWeapon?: WeaponId;
+}
+
+export interface SavedActiveRun extends DayCheckpoint {
+  biomeId: BiomeId;
+  difficulty: DifficultyId;
+  isInfinite: boolean;
+  savedAt: number;
+  runElapsed: number;
+  runEnemiesDefeated: number;
+  runChestsOpened: number;
+  runGoldEarned: number;
+  runCrownsEarned: number;
+}
+
+export interface SavedRunSummary {
+  biomeId: BiomeId;
+  biomeName: string;
+  difficulty: DifficultyId;
+  isInfinite: boolean;
+  night: number;
+  gold: number;
+  pendingCrowns: number;
+}
+
+export interface SelectedFoundationInfo {
+  id: string;
+  isCastle: boolean;
+  buildingType: BuildingType | null;
+  level: number;
+  hp: number;
+  maxHp: number;
+  screenX: number;
+  screenY: number;
+}
+
+export interface IncomingWaveSummaryItem {
+  type: EnemyType;
+  name: string;
+  count: number;
+}
+
+export interface RunStats {
+  victory: boolean;
+  biomeId: BiomeId;
+  biomeName: string;
+  difficulty: DifficultyId;
+  isInfinite: boolean;
+  nightsSurvived: number;
+  totalNights: number;
+  enemiesDefeated: number;
+  chestsOpened: number;
+  missionsCompleted: number;
+  totalGoldEarned: number;
+  crownsEarned: number;
+  elapsedSeconds: number;
+  castleHpPercent: number;
+  retryDayNumber: number;
+}
+
+export interface FloatingNumberItem {
+  id: number;
+  text: string;
+  kind: 'damage' | 'crit' | 'gold' | 'heal' | 'crown' | 'info';
+  x: number;
+  y: number;
+}
+
+export interface MinimapEntity {
+  x: number;
+  z: number;
+  kind:
+    | 'hero'
+    | 'castle'
+    | 'economy'
+    | 'defense'
+    | 'foundation'
+    | 'chest'
+    | 'boss_chest'
+    | 'enemy'
+    | 'boss'
+    | 'portal'
+    | 'soldier'
+    | 'resource'
+    | 'cave'
+    | 'dock';
+}
+
+export interface MinimapSnapshot {
+  islandRadius: number;
+  biomeId: BiomeId;
+  heroYaw: number;
+  locationKind: 'main' | 'cave' | 'island';
+  locationLabel: string;
+  centerX: number;
+  centerZ: number;
+  entities: MinimapEntity[];
+  activePaths: Vec2[][];
+  dangerRings?: number[];
+  holdFlag?: Vec2 | null;
+}
+
+export interface BoatTravelOption {
+  id: string;
+  name: string;
+  unlockNight: number;
+  unlocked: boolean;
+  difficultyLabel: string;
+  description: string;
+  isHome?: boolean;
+}
+
+export interface HudSnapshot {
+  screen: GameScreenState;
+  biomeId: BiomeId;
+  biomeName: string;
+  factionId: FactionId;
+  factionName: string;
+  factionTagline: string;
+  factionAccent: string;
+  difficulty: DifficultyId;
+  isInfinite: boolean;
+  phase: DayNightPhase;
+  night: number;
+  totalNights: number;
+  heroHp: number;
+  heroMaxHp: number;
+  heroRespawnTimer: number;
+  castleHp: number;
+  castleMaxHp: number;
+  castleLevel: number;
+  gold: number;
+  crowns: number;
+  pendingCrowns: number;
+  savedRunSummary: SavedRunSummary | null;
+  foundationCost: number;
+  placingFoundation: boolean;
+  placementValid: boolean;
+  placementReason: string | null;
+  locationKind: 'main' | 'cave' | 'island';
+  locationLabel: string;
+  isSailing: boolean;
+  boatMenuOpen: boolean;
+  boatOptions: BoatTravelOption[];
+  squadCount: number;
+  totalSoldiersAvailable: number;
+  suppliesUsed: number;
+  suppliesMax: number;
+  warBannerBuffPct: number;
+  armySquad: ArmySquadSummary[];
+  squadOrder: SquadOrder;
+  hasHoldAnchor: boolean;
+  dangerZone: DangerZoneInfo;
+  soloDangerWarning: boolean;
+  missions: MissionProgressItem[];
+  enemiesRemaining: number;
+  incomingSummary: IncomingWaveSummaryItem[];
+  adaptationNotice: string | null;
+  equippedWeapon: WeaponId;
+  specialCooldown: number;
+  specialMaxCooldown: number;
+  dashCooldown: number;
+  dashMaxCooldown: number;
+  gameSpeed: 1 | 2;
+  autoAttack: boolean;
+  muted: boolean;
+  bossActive: boolean;
+  bossName: string;
+  bossHp: number;
+  bossMaxHp: number;
+  bossPhase: 1 | 2 | 3;
+  nearbyInteractHint: string | null;
+  selectedFoundation: SelectedFoundationInfo | null;
+  bannerMessage: string | null;
+  runStats: RunStats | null;
+  chestRespawnInDays: number;
+  // Phase 4: Commander, Relics (6 slots), Lord Level-Up & Dawn Events/Weather
+  commanderId: CommanderId;
+  commanderName: string;
+  commanderSkillName: string;
+  commanderSkillCooldown: number;
+  commanderSkillMaxCooldown: number;
+  commanderBuffTimer: number;
+  relics: RelicId[];
+  lordLevel: number;
+  lordXp: number;
+  lordXpToNext: number;
+  pendingLordChoices: LordUpgradeId[];
+  lordUpgrades: Partial<Record<LordUpgradeId, number>>;
+  weatherId: WeatherId;
+  weatherName: string;
+  weatherSummary: string;
+  activeDawnEvent: DawnEventConfig | null;
+  buildingCostMult: number;
+  // Phase 5: Music toggle & live Terrain Region readout
+  musicMuted: boolean;
+  terrainRegion: TerrainRegionInfo;
+  controlScheme: ControlScheme;
+}
