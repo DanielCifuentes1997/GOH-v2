@@ -2,7 +2,7 @@
   "name": "goh-guardians-of-the-hold",
   "author": "Daniel Esteban Cifuentes Blandón",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0-alpha.1",
   "type": "module",
   "scripts": {
     "dev": "vite --port=3100 --strictPort --host=0.0.0.0",

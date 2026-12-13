@@ -180,6 +180,9 @@ export function TitleScreen({
               <span className="hidden md:inline font-display text-[10px] font-bold tracking-[0.16em] text-[#f5e7c6] hud-text-stroke uppercase whitespace-nowrap truncate">
                 GUARDIANS OF THE HOLD
               </span>
+              <span data-testid="app-version" className="font-mono-num text-[9px] text-[#f5e7c6]/60 whitespace-nowrap">
+                v{__APP_VERSION__}
+              </span>
             </div>
           </div>
           {topUtilityBar}
@@ -381,6 +384,9 @@ export function TitleScreen({
               GUARDIANS OF THE HOLD
             </span>
             <span className="h-[1px] flex-1 bg-gradient-to-r from-[#d6b370]/70 to-transparent" aria-hidden="true" />
+          </div>
+          <div data-testid="app-version" className="mt-1 font-mono-num text-[10px] text-[#f5e7c6]/60">
+            v{__APP_VERSION__}
           </div>
 
           <p className="mt-2 sm:mt-2.5 text-xs sm:text-sm text-[#f0e6d2] hud-text-stroke max-w-[38ch] leading-relaxed">
