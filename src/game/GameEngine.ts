@@ -6,8 +6,10 @@
 
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { applyAtmosphere } from './Atmosphere';
 import { AudioManager } from './AudioManager';
 import { BuildingSystem, type FoundationSlot } from './BuildingSystem';
+import { CameraRig, getResponsiveFov } from './CameraRig';
 import { CombatAndFX } from './CombatAndFX';
 import { BIOMES, DANGER_RING_RADII, DIFFICULTIES, FACTIONS, MISSIONS, WEAPONS } from './config';
 import { EnemyManager, type ActiveEnemy } from './EnemyManager';
@@ -88,7 +90,7 @@ import type {
   WeatherId,
   WorldZoneLocation,
 } from './types';
-import { WeatherFX, getWeatherAtmosphere } from './WeatherFX';
+import { WeatherFX } from './WeatherFX';
 import { WorldGenerator } from './WorldGenerator';
 
 export interface EngineCallbacks {
@@ -108,19 +110,7 @@ interface SailingState {
   wakeTimer: number;
 }
 
-const _camTarget = new THREE.Vector3();
-const _camDesired = new THREE.Vector3();
 const _projVec = new THREE.Vector3();
-const _skyColorA = new THREE.Color();
-const _skyColorB = new THREE.Color();
-const _fogColorA = new THREE.Color();
-const _fogColorB = new THREE.Color();
-const _sunColorA = new THREE.Color();
-const _sunColorB = new THREE.Color();
-const _hemiSkyA = new THREE.Color();
-const _hemiSkyB = new THREE.Color();
-const _hemiGndA = new THREE.Color();
-const _hemiGndB = new THREE.Color();
 
 export class GameEngine {
   private container: HTMLElement;
@@ -223,13 +213,9 @@ export class GameEngine {
   private phase4Mods!: Phase4RuntimeModifiers;
 
   // Camera Rig
-  private camYaw = 0.55;
-  private camDistance = 30;
-  private camPitch = 0.72;
+  private cameraRig: CameraRig;
   private pinchStartDist: number | null = null;
   private pinchStartCamDist = 30;
-  private camLook = new THREE.Vector3(0, 1.6, 0);
-  private titleOrbitAngle = 0.4;
 
   // Input State (Desktop + Mobile Virtual Joystick & Touch Camera)
   private keysHeld = new Set<string>();
@@ -325,11 +311,12 @@ export class GameEngine {
     pmrem.dispose();
 
     this.camera = new THREE.PerspectiveCamera(
-      this.getResponsiveFov(this.viewportW, this.viewportH),
+      getResponsiveFov(this.viewportW, this.viewportH),
       this.viewportW / this.viewportH,
       0.5,
       940,
     );
+    this.cameraRig = new CameraRig(this.camera);
 
     this.hemiLight = new THREE.HemisphereLight(
       BIOMES.emerald.palette.hemiSkyDay,
@@ -558,7 +545,7 @@ export class GameEngine {
       this.prepareDayWave(1);
     }
 
-    this.camLook.copy(this.hero.pos);
+    this.cameraRig.look.copy(this.hero.pos);
     this.applyAtmosphere(this.nightBlend);
   }
 
@@ -793,7 +780,7 @@ export class GameEngine {
     this.hero.hp = this.hero.maxHp;
     this.hero.teleportTo(0, startY, 8.2, 0);
     this.buildings.relocateExpeditionSquad(this.hero.pos, 'main', this.getGroundYForLocation);
-    this.camLook.copy(this.hero.pos);
+    this.cameraRig.look.copy(this.hero.pos);
 
     this.nightBlend = 0;
     this.dawnTimer = 0;
@@ -901,7 +888,7 @@ export class GameEngine {
     this.hero.hp = this.hero.maxHp;
     this.hero.teleportTo(0, startY, 8.2, 0);
     this.buildings.relocateExpeditionSquad(this.hero.pos, 'main', this.getGroundYForLocation);
-    this.camLook.copy(this.hero.pos);
+    this.cameraRig.look.copy(this.hero.pos);
 
     this.nightBlend = 0;
     this.dawnTimer = 0;
@@ -1684,7 +1671,7 @@ export class GameEngine {
     this.hero.teleportTo(0, 0, spawnZ, Math.PI);
     this.buildings.clearHoldIfLocationMismatch(caveId);
     this.buildings.relocateExpeditionSquad(this.hero.pos, caveId, this.getGroundYForLocation);
-    this.camLook.copy(this.hero.pos);
+    this.cameraRig.look.copy(this.hero.pos);
 
     this.applyAtmosphere(this.nightBlend);
     this.audio.playNightBell();
@@ -1729,7 +1716,7 @@ export class GameEngine {
     }
     this.buildings.clearHoldIfLocationMismatch(parentLoc);
     this.buildings.relocateExpeditionSquad(this.hero.pos, parentLoc, this.getGroundYForLocation);
-    this.camLook.copy(this.hero.pos);
+    this.cameraRig.look.copy(this.hero.pos);
 
     this.applyAtmosphere(this.nightBlend);
     this.showBanner(`Has regresado a ${this.getLocationLabel()} a salvo`, 2.4);
@@ -2317,124 +2304,35 @@ export class GameEngine {
   // --------------------------------------------------------------------------
 
   private applyAtmosphere(nightBlend: number): void {
-    if (this.location.kind === 'cave') {
-      // Moody underground cavern lighting
-      (this.scene.background as THREE.Color).setHex(0x0c1018);
-      this.fog.color.setHex(0x0f1522);
-      this.fog.density = 0.011;
-      this.dirLight.color.setHex(0x88b4e6);
-      this.dirLight.intensity = 0.65;
-      this.hemiLight.color.setHex(0x4c688a);
-      this.hemiLight.groundColor.setHex(0x1b1e26);
-      this.hemiLight.intensity = 0.55;
-      this.scene.environmentIntensity = 0.14;
-      this.villageTorchLight.intensity = 0;
-      return;
-    }
-
-    const p = BIOMES[this.biomeId].palette;
-    const wAtmo = getWeatherAtmosphere(this.weatherId);
-
-    _skyColorA.setHex(p.skyDay);
-    _skyColorB.setHex(p.skyNight);
-    _skyColorA.lerp(_skyColorB, nightBlend);
-    if (wAtmo.skyTintStrength > 0) {
-      _skyColorA.lerp(wAtmo.skyTint, wAtmo.skyTintStrength);
-    }
-    (this.scene.background as THREE.Color).copy(_skyColorA);
-
-    _fogColorA.setHex(p.fogDay);
-    _fogColorB.setHex(p.fogNight);
-    _fogColorA.lerp(_fogColorB, nightBlend);
-    if (wAtmo.skyTintStrength > 0) {
-      _fogColorA.lerp(wAtmo.skyTint, wAtmo.skyTintStrength * 0.85);
-    }
-    this.fog.color.copy(_fogColorA);
-    this.fog.density = (0.0023 + nightBlend * 0.0024) * wAtmo.fogDensityMult;
-
-    _sunColorA.setHex(p.sunDay);
-    _sunColorB.setHex(p.moonNight);
-    _sunColorA.lerp(_sunColorB, nightBlend);
-    this.dirLight.color.copy(_sunColorA);
-    this.dirLight.intensity = (1.65 - nightBlend * 1.12) * wAtmo.sunIntensityMult;
-
-    _hemiSkyA.setHex(p.hemiSkyDay);
-    _hemiSkyB.setHex(p.hemiSkyNight);
-    _hemiSkyA.lerp(_hemiSkyB, nightBlend);
-    _hemiGndA.setHex(p.hemiGroundDay);
-    _hemiGndB.setHex(p.hemiGroundNight);
-    _hemiGndA.lerp(_hemiGndB, nightBlend);
-    this.hemiLight.color.copy(_hemiSkyA);
-    this.hemiLight.groundColor.copy(_hemiGndA);
-    this.hemiLight.intensity = 0.64 - nightBlend * 0.4;
-
-    this.scene.environmentIntensity = 0.36 * (1 - nightBlend) + 0.08 * nightBlend;
-    this.villageTorchLight.intensity = 0.25 + nightBlend * 24.0;
-  }
-
-  private getResponsiveFov(w: number, h: number): number {
-    if (w < h && w < 768) return 50; // Portrait phone: balanced framing without fisheye zoom-out
-    if (h < 520) return 46; // Landscape phone: keep hero bold and close
-    return 46; // Desktop
-  }
-
-  private getMobileCameraScale(): number {
-    if (this.viewportW < this.viewportH && this.viewportW < 768) return 1.05;
-    if (this.viewportH < 520) return 0.88; // Closer hero view on short landscape phones
-    return 1.0;
+    applyAtmosphere(
+      {
+        scene: this.scene,
+        fog: this.fog,
+        sun: this.dirLight,
+        hemi: this.hemiLight,
+        villageTorch: this.villageTorchLight,
+      },
+      this.biomeId,
+      this.weatherId,
+      this.location.kind === 'cave',
+      nightBlend,
+    );
   }
 
   private updateCamera(realDt: number): void {
-    const mobileScale = this.getMobileCameraScale();
-    if (this.screen === 'title') {
-      this.titleOrbitAngle += realDt * 0.14;
-      const isCompactLandscape = this.viewportH < 520 && this.viewportW > this.viewportH;
-      const dist = isCompactLandscape ? 33 : 36;
-      this.camera.position.set(
-        Math.sin(this.titleOrbitAngle) * dist,
-        isCompactLandscape ? 19 + Math.sin(this.titleOrbitAngle * 0.5) * 1.8 : 21 + Math.sin(this.titleOrbitAngle * 0.5) * 2.2,
-        Math.cos(this.titleOrbitAngle) * dist,
-      );
-      this.camera.lookAt(isCompactLandscape ? 0 : this.viewportW < 768 ? 0 : -5.5, 3.2, 0);
-      return;
-    }
-
-    // Smooth camera rotation with Brackets or Right-Click Drag (KeyR rotates only in Classic Arrows mode)
     const scheme = this.getControlScheme();
-    if (this.keysHeld.has('BracketLeft')) {
-      this.camYaw -= realDt * 1.95;
-    }
-    if ((scheme === 'classic' && this.keysHeld.has('KeyR')) || this.keysHeld.has('BracketRight')) {
-      this.camYaw += realDt * 1.95;
-    }
-
-    const dampFactor = 1 - Math.exp(-8.5 * realDt);
-    if (this.placingFoundation) {
-      _camTarget.set(this.placementPos.x, this.placementPos.y + 1.0, this.placementPos.z);
-    } else {
-      _camTarget.set(this.hero.pos.x, this.hero.pos.y + 1.2, this.hero.pos.z);
-    }
-    this.camLook.lerp(_camTarget, dampFactor);
-
-    const baseDist = this.location.kind === 'cave' ? Math.min(this.camDistance, 29) : this.camDistance;
-    const effectiveDist = baseDist * mobileScale;
-    const horiz = Math.cos(this.camPitch) * effectiveDist;
-    const vert = Math.sin(this.camPitch) * effectiveDist;
-    _camDesired.set(
-      this.camLook.x + Math.sin(this.camYaw) * horiz,
-      this.camLook.y + vert,
-      this.camLook.z + Math.cos(this.camYaw) * horiz,
-    );
-
-    const shake = this.combat.shakeTrauma * this.combat.shakeTrauma * 0.85;
-    if (shake > 0.002) {
-      _camDesired.x += (Math.random() - 0.5) * shake;
-      _camDesired.y += (Math.random() - 0.5) * shake * 0.7;
-      _camDesired.z += (Math.random() - 0.5) * shake;
-    }
-
-    this.camera.position.lerp(_camDesired, 1 - Math.exp(-12 * realDt));
-    this.camera.lookAt(this.camLook);
+    this.cameraRig.update(realDt, {
+      screen: this.screen,
+      viewportW: this.viewportW,
+      viewportH: this.viewportH,
+      rotateLeft: this.keysHeld.has('BracketLeft'),
+      rotateRight: (scheme === 'classic' && this.keysHeld.has('KeyR')) || this.keysHeld.has('BracketRight'),
+      placingFoundation: this.placingFoundation,
+      placementPos: this.placementPos,
+      heroPos: this.hero.pos,
+      inCave: this.location.kind === 'cave',
+      shakeTrauma: this.combat.shakeTrauma,
+    });
   }
 
   // --------------------------------------------------------------------------
@@ -2521,8 +2419,8 @@ export class GameEngine {
         const len = Math.max(1, Math.hypot(arrowX, arrowZ));
         const nx = arrowX / len;
         const nz = arrowZ / len;
-        const sinY = Math.sin(this.camYaw);
-        const cosY = Math.cos(this.camYaw);
+        const sinY = Math.sin(this.cameraRig.yaw);
+        const cosY = Math.cos(this.cameraRig.yaw);
         const wx = nx * cosY + nz * sinY;
         const wz = -nx * sinY + nz * cosY;
         const speed = 28 * realDt;
@@ -2568,7 +2466,7 @@ export class GameEngine {
               attackPressed: this.attackQueued,
               attackHeld: attackHeldEffective,
               specialPressed: this.specialQueued,
-              cameraYaw: this.camYaw,
+              cameraYaw: this.cameraRig.yaw,
               aimWorldPos: this.aimWorldPos,
             },
             save,
@@ -3300,7 +3198,7 @@ export class GameEngine {
       if (this.touchOrbitPointerId === e.pointerId) {
         const dx = e.clientX - this.touchOrbitLastX;
         this.touchOrbitLastX = e.clientX;
-        this.camYaw -= dx * 0.008;
+        this.cameraRig.yaw -= dx * 0.008;
       }
       return;
     }
@@ -3315,7 +3213,7 @@ export class GameEngine {
       const dx = e.clientX - this.lastPointerX;
       this.lastPointerX = e.clientX;
       this.lastPointerY = e.clientY;
-      this.camYaw -= dx * 0.0075;
+      this.cameraRig.yaw -= dx * 0.0075;
     }
   };
 
@@ -3369,7 +3267,7 @@ export class GameEngine {
 
   private onWheel = (e: WheelEvent): void => {
     if (this.screen !== 'playing') return;
-    this.camDistance = THREE.MathUtils.clamp(this.camDistance + e.deltaY * 0.015, 18, 64);
+    this.cameraRig.distance = THREE.MathUtils.clamp(this.cameraRig.distance + e.deltaY * 0.015, 18, 64);
   };
 
   private onTouchStart = (e: TouchEvent): void => {
@@ -3378,7 +3276,7 @@ export class GameEngine {
       const dx = e.touches[0].clientX - e.touches[1].clientX;
       const dy = e.touches[0].clientY - e.touches[1].clientY;
       this.pinchStartDist = Math.hypot(dx, dy);
-      this.pinchStartCamDist = this.camDistance;
+      this.pinchStartCamDist = this.cameraRig.distance;
     }
   };
 
@@ -3389,7 +3287,7 @@ export class GameEngine {
     const currentDist = Math.hypot(dx, dy);
     if (currentDist > 10 && this.pinchStartDist > 10) {
       const ratio = this.pinchStartDist / currentDist;
-      this.camDistance = THREE.MathUtils.clamp(this.pinchStartCamDist * ratio, 18, 52);
+      this.cameraRig.distance = THREE.MathUtils.clamp(this.pinchStartCamDist * ratio, 18, 52);
     }
   };
 
@@ -3404,7 +3302,7 @@ export class GameEngine {
     const vv = window.visualViewport;
     this.viewportW = Math.max(300, Math.round(rect.width || vv?.width || window.innerWidth));
     this.viewportH = Math.max(240, Math.round(rect.height || vv?.height || window.innerHeight));
-    this.camera.fov = this.getResponsiveFov(this.viewportW, this.viewportH);
+    this.camera.fov = getResponsiveFov(this.viewportW, this.viewportH);
     this.camera.aspect = this.viewportW / this.viewportH;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(this.viewportW, this.viewportH);
