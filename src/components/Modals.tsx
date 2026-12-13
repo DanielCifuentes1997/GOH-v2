@@ -46,7 +46,7 @@ export function WelcomeIntroModal({
       aria-modal="true"
       aria-label="Bienvenido a GOH — Guardians of the Hold"
     >
-      <div className="bastion-panel w-full max-w-2xl max-h-[94dvh] flex flex-col overflow-hidden rounded-xl text-[#f4eee1]">
+      <div className="goh-panel w-full max-w-2xl max-h-[94dvh] flex flex-col overflow-hidden rounded-xl text-[#f4eee1]">
         {/* Compact Header */}
         <div className="shrink-0 flex items-center justify-between gap-2 px-3.5 py-2.5 sm:px-5 sm:py-3.5 border-b border-[#d6b370]/25 bg-[#121720]">
           <div className="min-w-0">
@@ -61,7 +61,7 @@ export function WelcomeIntroModal({
             type="button"
             onClick={onClose}
             aria-label="Cerrar introducción"
-            className="bastion-btn-secondary flex h-8 w-8 items-center justify-center rounded-lg cursor-pointer shrink-0"
+            className="goh-btn-secondary flex h-8 w-8 items-center justify-center rounded-lg cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -130,7 +130,7 @@ export function WelcomeIntroModal({
           <button
             type="button"
             onClick={onOpenCodex}
-            className="bastion-btn-secondary rounded-lg px-3 py-2 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            className="goh-btn-secondary rounded-lg px-3 py-2 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
           >
             <BookOpen className="w-3.5 h-3.5 text-[#f0c76e]" aria-hidden="true" />
             <span>Guía detallada</span>
@@ -139,7 +139,7 @@ export function WelcomeIntroModal({
             type="button"
             data-testid="welcome-intro-confirm-btn"
             onClick={onStartPlaying}
-            className="bastion-btn-primary rounded-lg px-4 sm:px-6 py-2 text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer"
+            className="goh-btn-primary rounded-lg px-4 sm:px-6 py-2 text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer"
           >
             <Shield className="w-4 h-4" aria-hidden="true" />
             <span>¡Entendido, a jugar!</span>
@@ -211,7 +211,7 @@ export function ControlsModal({ controlScheme, onChangeControlScheme, onClose }:
       aria-modal="true"
       aria-label="Controles del juego"
     >
-      <div className="bastion-panel w-full max-w-xl max-h-[92dvh] flex flex-col overflow-hidden rounded-xl text-[#f4eee1]">
+      <div className="goh-panel w-full max-w-xl max-h-[92dvh] flex flex-col overflow-hidden rounded-xl text-[#f4eee1]">
         {/* Sticky Header */}
         <div className="shrink-0 flex items-center justify-between gap-2 px-4 py-3 sm:px-5 sm:py-3.5 border-b border-[#d6b370]/25 bg-[#121720]">
           <div className="min-w-0">
@@ -226,7 +226,7 @@ export function ControlsModal({ controlScheme, onChangeControlScheme, onClose }:
             type="button"
             onClick={onClose}
             aria-label="Cerrar controles"
-            className="bastion-btn-secondary flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg cursor-pointer shrink-0"
+            className="goh-btn-secondary flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -299,7 +299,7 @@ export function ControlsModal({ controlScheme, onChangeControlScheme, onClose }:
           <button
             type="button"
             onClick={onClose}
-            className="bastion-btn-primary rounded-lg px-5 py-2 text-xs font-bold cursor-pointer"
+            className="goh-btn-primary rounded-lg px-5 py-2 text-xs font-bold cursor-pointer"
           >
             Entendido
           </button>
@@ -353,7 +353,7 @@ export function PauseModal({
       aria-modal="true"
       aria-label="Partida en pausa"
     >
-      <div className="bastion-panel w-full max-w-md sm:max-w-lg max-h-[94dvh] flex flex-col overflow-hidden rounded-xl text-[#f4eee1]">
+      <div className="goh-panel w-full max-w-md sm:max-w-lg max-h-[94dvh] flex flex-col overflow-hidden rounded-xl text-[#f4eee1]">
         {/* Header */}
         <div className="shrink-0 px-4 py-2.5 sm:px-5 sm:py-3.5 border-b border-[#d6b370]/25 bg-[#121720] flex items-center justify-between gap-2">
           <div className="min-w-0">
@@ -382,7 +382,7 @@ export function PauseModal({
             type="button"
             data-testid="pause-resume-btn"
             onClick={onResume}
-            className="bastion-btn-primary w-full rounded-lg px-4 py-2.5 text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
+            className="goh-btn-primary w-full rounded-lg px-4 py-2.5 text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
           >
             <Play className="w-4 h-4" aria-hidden="true" />
             <span>Continuar Partida</span>
@@ -393,7 +393,7 @@ export function PauseModal({
             <button
               type="button"
               onClick={onOpenArmory}
-              className="bastion-btn-secondary rounded-lg px-3 py-2 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+              className="goh-btn-secondary rounded-lg px-3 py-2 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Crown className="w-3.5 h-3.5 text-[#f5c84c] shrink-0" aria-hidden="true" />
               <span className="truncate">Armería</span>
@@ -402,7 +402,7 @@ export function PauseModal({
             <button
               type="button"
               onClick={onOpenCodex}
-              className="bastion-btn-secondary rounded-lg px-3 py-2 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+              className="goh-btn-secondary rounded-lg px-3 py-2 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <BookOpen className="w-3.5 h-3.5 text-[#f0c76e] shrink-0" aria-hidden="true" />
               <span className="truncate">Guía y Códice</span>
@@ -413,7 +413,7 @@ export function PauseModal({
                 type="button"
                 data-testid="toggle-touch-mode-btn"
                 onClick={onToggleTouchMode}
-                className="bastion-btn-secondary rounded-lg px-3 py-2 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                className="goh-btn-secondary rounded-lg px-3 py-2 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Smartphone className="w-3.5 h-3.5 text-[#6ee7b7] shrink-0" aria-hidden="true" />
                 <span className="truncate">Táctil: {touchMode ? 'Sí' : 'No'}</span>
@@ -423,7 +423,7 @@ export function PauseModal({
             <button
               type="button"
               onClick={onOpenControls}
-              className="bastion-btn-secondary rounded-lg px-3 py-2 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+              className="goh-btn-secondary rounded-lg px-3 py-2 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Shield className="w-3.5 h-3.5 text-[#f0c76e] shrink-0" aria-hidden="true" />
               <span className="truncate">Controles</span>
@@ -432,7 +432,7 @@ export function PauseModal({
             <button
               type="button"
               onClick={onRestart}
-              className="bastion-btn-secondary rounded-lg px-3 py-2 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+              className="goh-btn-secondary rounded-lg px-3 py-2 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5 text-[#f0c76e] shrink-0" aria-hidden="true" />
               <span className="truncate">Reiniciar Día 1</span>
@@ -526,7 +526,7 @@ export function OutcomeModal({
       aria-modal="true"
       aria-label={stats.victory ? 'Victoria' : 'Derrota'}
     >
-      <div className="bastion-panel w-full max-w-xl max-h-[94dvh] flex flex-col overflow-hidden rounded-xl text-[#f4eee1]">
+      <div className="goh-panel w-full max-w-xl max-h-[94dvh] flex flex-col overflow-hidden rounded-xl text-[#f4eee1]">
         {/* Compact Horizontal Header (saves 90px of vertical height on landscape phone!) */}
         <div className="shrink-0 flex items-center gap-3 px-4 py-2.5 sm:px-5 sm:py-3.5 border-b border-[#d6b370]/25 bg-[#121720]">
           <div
@@ -601,7 +601,7 @@ export function OutcomeModal({
               data-start="true"
               data-testid="retry-day-btn"
               onClick={onRetryDay}
-              className="bastion-btn-primary w-full rounded-lg px-4 py-2.5 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
+              className="goh-btn-primary w-full rounded-lg px-4 py-2.5 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" aria-hidden="true" />
               <span>Reintentar Día {stats.retryDayNumber}</span>
@@ -611,7 +611,7 @@ export function OutcomeModal({
               type="button"
               data-start="true"
               onClick={() => onNextBiome(nextBiomeId)}
-              className="bastion-btn-primary w-full rounded-lg px-4 py-2.5 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
+              className="goh-btn-primary w-full rounded-lg px-4 py-2.5 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
             >
               <span>Siguiente Bioma</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -621,7 +621,7 @@ export function OutcomeModal({
               type="button"
               data-start="true"
               onClick={onRetry}
-              className="bastion-btn-primary w-full rounded-lg px-4 py-2.5 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
+              className="goh-btn-primary w-full rounded-lg px-4 py-2.5 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" aria-hidden="true" />
               <span>Jugar {stats.biomeName} de nuevo</span>
@@ -633,7 +633,7 @@ export function OutcomeModal({
               <button
                 type="button"
                 onClick={onRetry}
-                className="bastion-btn-secondary rounded-lg px-2.5 py-2 text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer"
+                className="goh-btn-secondary rounded-lg px-2.5 py-2 text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5 text-[#f0c76e] shrink-0" aria-hidden="true" />
                 <span className="truncate">Día 1</span>
@@ -642,7 +642,7 @@ export function OutcomeModal({
             <button
               type="button"
               onClick={onOpenArmory}
-              className="bastion-btn-secondary rounded-lg px-2.5 py-2 text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer"
+              className="goh-btn-secondary rounded-lg px-2.5 py-2 text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer"
             >
               <Crown className="w-3.5 h-3.5 text-[#f5c84c] shrink-0" aria-hidden="true" />
               <span className="truncate">Armería</span>
@@ -650,7 +650,7 @@ export function OutcomeModal({
             <button
               type="button"
               onClick={onReturnTitle}
-              className="bastion-btn-secondary rounded-lg px-2.5 py-2 text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer"
+              className="goh-btn-secondary rounded-lg px-2.5 py-2 text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer"
             >
               <Home className="w-3.5 h-3.5 text-[#b8ae9c] shrink-0" aria-hidden="true" />
               <span className="truncate">Menú</span>

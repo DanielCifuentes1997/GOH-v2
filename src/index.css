@@ -37,19 +37,19 @@
 }
 
 /* World-matched dark iron & warm stone panels (no backdrop-filter over WebGL) */
-.bastion-panel {
+.goh-panel {
   background-color: rgba(18, 22, 28, 0.92);
   border: 1px solid rgba(214, 179, 112, 0.32);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 240, 200, 0.08);
 }
 
-.bastion-panel-soft {
+.goh-panel-soft {
   background-color: rgba(16, 20, 26, 0.86);
   border: 1px solid rgba(214, 179, 112, 0.24);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
 }
 
-.bastion-btn-primary {
+.goh-btn-primary {
   background-color: #c88d2c;
   color: #161108;
   border: 1px solid #f0c76e;
@@ -57,16 +57,16 @@
   transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms ease;
 }
 
-.bastion-btn-primary:hover:not(:disabled) {
+.goh-btn-primary:hover:not(:disabled) {
   background-color: #daa13b;
   transform: translateY(-1px);
 }
 
-.bastion-btn-primary:active:not(:disabled) {
+.goh-btn-primary:active:not(:disabled) {
   transform: translateY(0px);
 }
 
-.bastion-btn-secondary {
+.goh-btn-secondary {
   background-color: rgba(24, 30, 38, 0.92);
   color: #f4eee1;
   border: 1px solid rgba(214, 179, 112, 0.34);
@@ -74,7 +74,7 @@
   transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms ease, border-color 140ms ease;
 }
 
-.bastion-btn-secondary:hover:not(:disabled) {
+.goh-btn-secondary:hover:not(:disabled) {
   background-color: rgba(36, 44, 54, 0.96);
   border-color: rgba(240, 199, 110, 0.65);
   transform: translateY(-1px);

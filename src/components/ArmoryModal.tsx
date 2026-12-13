@@ -35,7 +35,7 @@ export function ArmoryModal({
       aria-modal="true"
       aria-label="Armería y Mejoras Permanentes"
     >
-      <div className="bastion-panel w-full max-w-4xl max-h-[92dvh] flex flex-col overflow-hidden rounded-xl text-[#f4eee1]">
+      <div className="goh-panel w-full max-w-4xl max-h-[92dvh] flex flex-col overflow-hidden rounded-xl text-[#f4eee1]">
         {/* Sticky Header */}
         <div className="shrink-0 flex items-center justify-between gap-2 sm:gap-4 px-4 py-2.5 sm:px-5 sm:py-3.5 border-b border-[#d6b370]/25 bg-[#121720]">
           <div className="min-w-0">
@@ -58,7 +58,7 @@ export function ArmoryModal({
               type="button"
               onClick={onClose}
               aria-label="Cerrar Armería"
-              className="bastion-btn-secondary flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg cursor-pointer"
+              className="goh-btn-secondary flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -117,7 +117,7 @@ export function ArmoryModal({
                       isMax
                         ? 'bg-[#1e2530] text-[#8d96a3] border border-white/10 cursor-default'
                         : canAfford
-                          ? 'bastion-btn-primary'
+                          ? 'goh-btn-primary'
                           : 'bg-[#1b2029] text-[#7c8594] border border-white/10 cursor-not-allowed'
                     }`}
                   >
@@ -175,7 +175,7 @@ export function ArmoryModal({
                       isMax
                         ? 'bg-[#1e2530] text-[#8d96a3] border border-white/10 cursor-default'
                         : canAfford
-                          ? 'bastion-btn-primary'
+                          ? 'goh-btn-primary'
                           : 'bg-[#1b2029] text-[#7c8594] border border-white/10 cursor-not-allowed'
                     }`}
                   >
@@ -218,7 +218,7 @@ export function ArmoryModal({
               <button
                 type="button"
                 onClick={() => setConfirmReset(false)}
-                className="bastion-btn-secondary rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                className="goh-btn-secondary rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer"
               >
                 Cancelar
               </button>

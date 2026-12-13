@@ -231,7 +231,7 @@ export function TouchControls({
             type="button"
             onClick={onStartNight}
             aria-label="Iniciar la Noche"
-            className="bastion-btn-primary h-9 rounded-lg px-2.5 text-[11px] font-extrabold flex items-center gap-1"
+            className="goh-btn-primary h-9 rounded-lg px-2.5 text-[11px] font-extrabold flex items-center gap-1"
           >
             <Bell className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Noche</span>
