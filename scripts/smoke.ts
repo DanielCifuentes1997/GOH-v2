@@ -1,0 +1,120 @@
+// Prueba de humo: abre el build en Edge, juega un recorrido corto y falla si el juego lanza algún error.
+import { chromium, type Page } from 'playwright';
+import { preview } from 'vite';
+
+const PORT = 4310;
+const URL = `http://localhost:${PORT}/`;
+
+const errors: string[] = [];
+let step = 'inicio';
+
+function log(message: string): void {
+  console.log(`  - ${message}`);
+}
+
+async function goldValue(page: Page): Promise<number> {
+  const text = await page.getByTestId('gold-count').innerText();
+  return Number(text.replace(/\D/g, ''));
+}
+
+async function run(page: Page): Promise<void> {
+  step = 'pantalla de título';
+  await page.goto(URL, { waitUntil: 'networkidle' });
+  await page.getByText('¡Entendido, a jugar!').click();
+  await page.getByText('Jugar — Isla Esmeralda').first().click();
+
+  step = 'entrar a la partida';
+  await page.getByTestId('gold-count').waitFor({ timeout: 30_000 });
+  const startGold = await goldValue(page);
+  log(`partida iniciada con ${startGold} de oro`);
+
+  step = 'mover al héroe';
+  await page.keyboard.down('KeyS');
+  await page.waitForTimeout(2500);
+  await page.keyboard.up('KeyS');
+  log('héroe movido');
+
+  step = 'colocar cimiento';
+  const buildMenu = page.getByTestId('build-menu-panel');
+  for (let attempt = 0; attempt < 6 && !(await buildMenu.isVisible()); attempt++) {
+    if (!(await page.getByTestId('desktop-confirm-placement-btn').isVisible())) {
+      await page.getByTestId('place-foundation-btn').click();
+    }
+    await page.getByTestId('desktop-confirm-placement-btn').click();
+    await page.waitForTimeout(800);
+    if (!(await buildMenu.isVisible())) {
+      await page.keyboard.down('KeyD');
+      await page.waitForTimeout(700);
+      await page.keyboard.up('KeyD');
+    }
+  }
+  await buildMenu.waitFor({ timeout: 5_000 });
+  log('cimiento colocado');
+
+  step = 'construir granja';
+  const goldBeforeFarm = await goldValue(page);
+  await page.locator('[data-building-btn="farm"]').click();
+  await buildMenu.waitFor({ state: 'hidden', timeout: 5_000 });
+  const goldAfterFarm = await goldValue(page);
+  if (goldAfterFarm >= goldBeforeFarm) throw new Error('el oro no bajó al construir la granja');
+  log(`granja construida (${goldBeforeFarm} → ${goldAfterFarm} de oro)`);
+
+  step = 'pausa';
+  await page.keyboard.press('Escape');
+  await page.getByTestId('pause-modal').waitFor({ timeout: 5_000 });
+  await page.getByTestId('pause-resume-btn').click();
+  await page.getByTestId('pause-modal').waitFor({ state: 'hidden', timeout: 5_000 });
+  log('pausa y reanudar');
+
+  step = 'empezar la noche';
+  await page.getByTestId('start-night-btn').click();
+  await page.getByText(/NOCHE 1/).first().waitFor({ timeout: 15_000 });
+  await page.keyboard.down('KeyJ');
+  await page.waitForTimeout(8000);
+  await page.keyboard.up('KeyJ');
+  log('noche 1 en curso, héroe atacando');
+
+  step = 'volver al título';
+  await page.keyboard.press('Escape');
+  await page.getByTestId('pause-return-title-btn').click();
+  await page.getByText(/Continuar|Jugar — Isla Esmeralda/).first().waitFor({ timeout: 15_000 });
+  log('regreso al título');
+}
+
+async function main(): Promise<void> {
+  const server = await preview({ preview: { port: PORT, strictPort: true, open: false } });
+  const browser = await chromium.launch({
+    channel: 'msedge',
+    headless: true,
+    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+  });
+
+  let failed = false;
+  try {
+    const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+    page.on('pageerror', (err) => errors.push(`[${step}] ${err.message}`));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(`[${step}] consola: ${msg.text()}`);
+    });
+
+    console.log('Prueba de humo');
+    await run(page);
+  } catch (err) {
+    failed = true;
+    console.error(`\nFalló en el paso "${step}": ${(err as Error).message}`);
+  } finally {
+    await browser.close();
+    await new Promise<void>((resolve) => server.httpServer.close(() => resolve()));
+  }
+
+  if (errors.length > 0) {
+    failed = true;
+    console.error('\nErrores del juego:');
+    for (const e of errors) console.error(`  ${e}`);
+  }
+
+  if (failed) process.exit(1);
+  console.log('\nPrueba de humo OK');
+}
+
+main();
