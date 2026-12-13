@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="38%" r="65%">
+      <stop offset="0%" stop-color="#1e293b" />
+      <stop offset="55%" stop-color="#111822" />
+      <stop offset="100%" stop-color="#0b0f15" />
+    </radialGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fde68a" />
+      <stop offset="50%" stop-color="#e5a93c" />
+      <stop offset="100%" stop-color="#b4751c" />
+    </linearGradient>
+    <radialGradient id="sunGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fde68a" stop-opacity="0.55" />
+      <stop offset="65%" stop-color="#e5a93c" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#e5a93c" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <!-- Full-bleed background -->
+  <rect width="512" height="512" rx="96" fill="url(#bgGlow)" />
+
+  <!-- Subtle warm dawn halo -->
+  <circle cx="256" cy="212" r="158" fill="url(#sunGlow)" />
+
+  <!-- Ornate Shield Frame -->
+  <path
+    d="M256 46 L422 96 L422 266 C422 366 346 432 256 466 C166 432 90 366 90 266 L90 96 Z"
+    fill="#101720"
+    stroke="url(#goldGrad)"
+    stroke-width="14"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M256 68 L400 112 L400 262 C400 348 334 406 256 438 C178 406 112 348 112 262 L112 112 Z"
+    fill="none"
+    stroke="#f0c76e"
+    stroke-opacity="0.32"
+    stroke-width="3"
+    stroke-linejoin="round"
+  />
+
+  <!-- Dawn Sun & Rays -->
+  <path d="M188 214 A68 68 0 0 1 324 214 Z" fill="#e5a93c" fill-opacity="0.28" stroke="#f5c84c" stroke-width="4" />
+  <g stroke="#fde68a" stroke-width="5" stroke-linecap="round">
+    <line x1="256" y1="104" x2="256" y2="128" />
+    <line x1="196" y1="122" x2="210" y2="142" />
+    <line x1="316" y1="122" x2="302" y2="142" />
+    <line x1="156" y1="164" x2="176" y2="176" />
+    <line x1="356" y1="164" x2="336" y2="176" />
+  </g>
+
+  <!-- Fortress Battlements Silhouette -->
+  <path
+    d="M150 232 L150 186 L172 186 L172 200 L194 200 L194 166 L220 166 L220 182 L236 182 L236 150 L276 150 L276 182 L292 182 L292 166 L318 166 L318 200 L340 200 L340 186 L362 186 L362 232 Z"
+    fill="#182230"
+    stroke="url(#goldGrad)"
+    stroke-width="5.5"
+    stroke-linejoin="round"
+  />
+  <!-- Fortress Gate Glow -->
+  <path d="M242 232 L242 204 A14 14 0 0 1 270 204 L270 232 Z" fill="#f5c84c" />
+
+  <!-- Divider Diamond Bar -->
+  <line x1="142" y1="252" x2="370" y2="252" stroke="#d6b370" stroke-width="3.5" stroke-opacity="0.7" />
+  <polygon points="256,243 266,252 256,261 246,252" fill="#fde68a" />
+
+  <!-- Bold GOH Emblem Typography -->
+  <text
+    x="256"
+    y="354"
+    text-anchor="middle"
+    font-family="Georgia, 'Times New Roman', serif"
+    font-weight="900"
+    font-size="112"
+    letter-spacing="4"
+    fill="#fbf5e8"
+    stroke="#0b0f15"
+    stroke-width="4"
+    paint-order="stroke"
+  >GOH</text>
+
+  <!-- Bottom Crest Accent -->
+  <polygon points="256,386 270,398 256,410 242,398" fill="url(#goldGrad)" />
+  <line x1="196" y1="398" x2="234" y2="398" stroke="#d6b370" stroke-width="3" stroke-linecap="round" />
+  <line x1="278" y1="398" x2="316" y2="398" stroke="#d6b370" stroke-width="3" stroke-linecap="round" />
+</svg>
