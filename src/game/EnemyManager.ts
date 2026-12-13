@@ -1,0 +1,1459 @@
+// ============================================================================
+// BASTIÓN DEL ALBA — EnemyManager & WaveSystem
+// Difficulty-Scaled Night Hordes, Bosses, Location-Scoped Cave & Boat Island
+// Guardians with Strict Leash Radius (Never Chase Hero Back to Castle!)
+// ============================================================================
+
+import * as THREE from 'three';
+import type { AudioManager } from './AudioManager';
+import type { AlliedSoldier, BuildingSystem, FoundationSlot } from './BuildingSystem';
+import type { CombatAndFX } from './CombatAndFX';
+import { BUILDINGS, DIFFICULTIES, ENEMIES } from './config';
+import { createEnemyModel, type EnemyModelRig } from './ProceduralModels';
+import {
+  applyEnemyDamageMitigation,
+  computeBossPhase,
+  getChestCycleScaling,
+  getDistanceDangerMultiplier,
+  getGuardianPursuitRanges,
+  getInfiniteEnemyScale,
+  groundHeightAt,
+  remoteIslandGroundHeight,
+  shouldShowWildBossBar,
+} from './rules';
+import type {
+  BiomeId,
+  BiomeMapLayout,
+  BoatIslandLayout,
+  CaveEntranceLayout,
+  DifficultyId,
+  EnemyDamageSource,
+  EnemyType,
+  OuterZoneLayout,
+  Vec2,
+  WaveDefinition,
+} from './types';
+import type { WorldPortal } from './WorldGenerator';
+
+export interface ActiveEnemy {
+  id: number;
+  type: EnemyType;
+  name: string;
+  locationKey: string; // 'main' | caveId | islandId
+  isBoss: boolean;
+  isFlying: boolean;
+  isWildGuardian: boolean;
+  leashRadius: number;
+  homePos: THREE.Vector3;
+  pos: THREE.Vector3;
+  hp: number;
+  maxHp: number;
+  speed: number;
+  baseSpeed: number;
+  damage: number;
+  baseDamage: number;
+  attackRange: number;
+  attackCooldown: number;
+  attackTimer: number;
+  goldReward: number;
+  radius: number;
+  alive: boolean;
+  dyingTimer: number;
+  flashTimer: number;
+  slowTimer: number;
+  slowFactor: number;
+  knockbackVel: THREE.Vector3;
+  waypoints: Vec2[];
+  waypointIndex: number;
+  rig: EnemyModelRig;
+  walkCycle: number;
+  // Role AI state
+  healCooldown: number;
+  strafeDir: number;
+  provokedTimer: number;
+  timeSinceDamaged: number;
+  // 3-Phase Boss specials
+  bossPhase: 1 | 2 | 3;
+  bossStompCooldown: number;
+  bossVolleyCooldown: number;
+  bossSummonedMinions: boolean;
+  bossTelegraphing: boolean;
+  // Swamp Lake Water-Emerge Ambush animation
+  emergeTimer: number;
+  emergeDuration: number;
+  isLakeAmbusher: boolean;
+}
+
+interface PendingSpawn {
+  type: EnemyType;
+  portalIndex: number;
+  spawnAt: number;
+}
+
+export interface HeroDamageInterface {
+  pos: THREE.Vector3;
+  isAlive: () => boolean;
+  takeDamage: (amount: number) => void;
+}
+
+const _flashColor = new THREE.Color(0xffffff);
+const _blackColor = new THREE.Color(0x000000);
+const _iceTint = new THREE.Color(0x7ee8ff);
+const _rageColor = new THREE.Color(0xff2b3a);
+
+export class EnemyManager {
+  public root = new THREE.Group();
+  public enemies: ActiveEnemy[] = [];
+
+  private biomeId: BiomeId;
+  private difficulty: DifficultyId;
+  private portals: WorldPortal[];
+  private spawnQueue: PendingSpawn[] = [];
+  private waveElapsed = 0;
+  private nextEnemyId = 1;
+  private waveScale = 1;
+  public weatherSpeedMult = 1;
+  public weatherDamageMult = 1;
+  public nextWaveHpMult = 1;
+
+  constructor(biomeId: BiomeId, portals: WorldPortal[], difficulty: DifficultyId) {
+    this.biomeId = biomeId;
+    this.portals = portals;
+    this.difficulty = difficulty;
+  }
+
+  public spawnWildGuardians(outerZones: OuterZoneLayout[], cycleMult = 1): void {
+    for (const z of outerZones) {
+      for (const g of z.guardians) {
+        const y = groundHeightAt(g.pos.x, g.pos.z, this.biomeId);
+        const distMult = getDistanceDangerMultiplier(g.pos.x, g.pos.z, 'main');
+        this.spawnEnemyAt(
+          g.type,
+          g.pos.x,
+          y,
+          g.pos.z,
+          [],
+          true,
+          g.scaleMult * distMult * cycleMult,
+          'main',
+          z.tier === 'boss' ? 26 : 21,
+          g.customName,
+        );
+      }
+    }
+  }
+
+  public spawnCaveGuardians(caves: CaveEntranceLayout[], cycleMult = 1): void {
+    for (const cave of caves) {
+      for (const g of cave.monsters) {
+        const e = this.spawnEnemyAt(
+          g.type,
+          g.localPos.x,
+          0,
+          g.localPos.z,
+          [],
+          true,
+          g.scaleMult * cycleMult,
+          cave.id,
+          g.leashRadius ?? cave.roomRadius - 2.5,
+          g.customName,
+        );
+        e.rig.root.visible = false;
+      }
+    }
+  }
+
+  public spawnBoatIslandGuardians(islands: BoatIslandLayout[], cycleMult = 1): void {
+    for (const isl of islands) {
+      for (const g of isl.guardians) {
+        const wx = isl.center.x + g.localPos.x;
+        const wz = isl.center.z + g.localPos.z;
+        const wy = remoteIslandGroundHeight(g.localPos.x, g.localPos.z, isl.radius);
+        const e = this.spawnEnemyAt(
+          g.type,
+          wx,
+          wy,
+          wz,
+          [],
+          true,
+          g.scaleMult * cycleMult,
+          isl.id,
+          g.leashRadius ?? 19,
+          g.customName,
+        );
+        e.rig.root.visible = false;
+      }
+      // Also spawn guardians inside every cave located on this Remote Island!
+      if (isl.caves.length > 0) {
+        this.spawnCaveGuardians(isl.caves, cycleMult);
+      }
+    }
+  }
+
+  /**
+   * Every 3 Days: Respawns all wild, cave & remote-island guardians with scaled strength
+   * so newly refilled chests are defended by tougher monsters!
+   */
+  public respawnGuardiansForCycle(
+    layout: BiomeMapLayout,
+    cycle: number,
+    currentLocationKey: string,
+  ): void {
+    const { guardianScaleMult } = getChestCycleScaling(cycle);
+    for (let i = this.enemies.length - 1; i >= 0; i--) {
+      if (this.enemies[i].isWildGuardian) {
+        this.root.remove(this.enemies[i].rig.root);
+        this.enemies.splice(i, 1);
+      }
+    }
+    this.spawnWildGuardians(layout.outerZones, guardianScaleMult);
+    this.spawnCaveGuardians(layout.caves, guardianScaleMult);
+    this.spawnBoatIslandGuardians(layout.boatIslands, guardianScaleMult);
+    this.setActiveLocation(currentLocationKey);
+  }
+
+  /**
+   * Clears night horde enemies and pending spawns (used on Day Checkpoint Retry).
+   */
+  public clearNightEnemies(): void {
+    this.spawnQueue = [];
+    this.waveElapsed = 0;
+    for (let i = this.enemies.length - 1; i >= 0; i--) {
+      if (!this.enemies[i].isWildGuardian) {
+        this.root.remove(this.enemies[i].rig.root);
+        this.enemies.splice(i, 1);
+      }
+    }
+  }
+
+  public setActiveLocation(locationKey: string): void {
+    for (const e of this.enemies) {
+      e.rig.root.visible = e.alive && e.locationKey === locationKey;
+    }
+  }
+
+  public getLivingCountInLocation(locationKey: string): number {
+    let n = 0;
+    for (const e of this.enemies) {
+      if (e.alive && e.locationKey === locationKey) n++;
+    }
+    return n;
+  }
+
+  /**
+   * Provokes all living wild guardians near (x, z) in the given location so
+   * ranged attacks or attempting to raid a chest immediately wakes the pack.
+   */
+  public alertGuardiansNear(
+    locationKey: string,
+    x: number,
+    z: number,
+    radius = 18,
+    duration = 10,
+  ): void {
+    for (const ally of this.enemies) {
+      if (!ally.alive || !ally.isWildGuardian || ally.locationKey !== locationKey) continue;
+      if (Math.hypot(ally.pos.x - x, ally.pos.z - z) <= radius) {
+        ally.provokedTimer = Math.max(ally.provokedTimer, duration);
+      }
+    }
+  }
+
+  public startWave(wave: WaveDefinition, isInfinite: boolean): void {
+    this.spawnQueue = [];
+    this.waveElapsed = 0;
+    this.waveScale = getInfiniteEnemyScale(wave.night, isInfinite);
+
+    let groupOffset = 0.6;
+    for (const grp of wave.groups) {
+      for (let i = 0; i < grp.count; i++) {
+        this.spawnQueue.push({
+          type: grp.type,
+          portalIndex: grp.portalIndex % this.portals.length,
+          spawnAt: groupOffset + i * grp.delayBetween,
+        });
+      }
+      groupOffset += 1.3;
+    }
+    this.spawnQueue.sort((a, b) => a.spawnAt - b.spawnAt);
+  }
+
+  public getRemainingNightEnemies(): number {
+    let aliveNight = 0;
+    for (const e of this.enemies) {
+      if (e.alive && !e.isWildGuardian && e.locationKey === 'main') aliveNight++;
+    }
+    return aliveNight + this.spawnQueue.length;
+  }
+
+  public getActiveBoss(currentLocationKey = 'main', heroPos?: THREE.Vector3): ActiveEnemy | null {
+    // 1. Night Horde Boss always has priority on main island
+    for (const e of this.enemies) {
+      if (e.alive && e.isBoss && !e.isWildGuardian && e.locationKey === currentLocationKey) return e;
+    }
+    // 2. Wild/Boss-Chest Guardian: ONLY visible while hero is actively nearby (<=28m if damaged, <=22m if untouched)
+    let closestWildBoss: ActiveEnemy | null = null;
+    let closestDist = Infinity;
+    for (const e of this.enemies) {
+      if (!e.alive || !e.isBoss || !e.isWildGuardian || e.locationKey !== currentLocationKey) continue;
+      if (!heroPos) continue;
+      const dist = Math.hypot(heroPos.x - e.pos.x, heroPos.z - e.pos.z);
+      if (shouldShowWildBossBar(dist, e.hp < e.maxHp) && dist < closestDist) {
+        closestDist = dist;
+        closestWildBoss = e;
+      }
+    }
+    return closestWildBoss;
+  }
+
+  /**
+   * Triggers a dramatic Swamp Lake Monster Ambush: 4–5 aquatic/marsh monsters physically
+   * rise up out of the lake water around the Hero with splashes and danger telegraphs.
+   */
+  public spawnLakeAmbush(
+    lakeX: number,
+    lakeZ: number,
+    waterY: number,
+    heroX: number,
+    heroZ: number,
+    night: number,
+    cycleMult: number,
+    combat: CombatAndFX,
+    audio: AudioManager,
+  ): number {
+    const roster: Array<{ type: EnemyType; customName?: string }> = [
+      { type: 'berserker', customName: 'Acechador del Lago' },
+      { type: 'skirmisher', customName: 'Lanzador Pantanoso' },
+      { type: 'brute', customName: 'Bestia de las Profundidades' },
+      { type: 'shaman', customName: 'Chamán de la Ciénaga' },
+    ];
+    if (night >= 3) {
+      roster.push({ type: 'boss_golem', customName: 'Coloso del Lago' });
+    } else {
+      roster.push({ type: 'goblin', customName: 'Murloc del Pantano' });
+    }
+
+    const scaleMult = (0.95 + Math.max(0, night - 1) * 0.16) * cycleMult;
+    const baseAngle = Math.random() * Math.PI * 2;
+
+    roster.forEach((entry, idx) => {
+      const a = baseAngle + (idx / roster.length) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
+      const ringR = 6.8 + (idx % 2) * 2.2;
+      // Bias spawn around hero while keeping every emerging monster inside the lake water!
+      let sx = heroX + Math.cos(a) * ringR;
+      let sz = heroZ + Math.sin(a) * ringR;
+      const dFromLake = Math.hypot(sx - lakeX, sz - lakeZ);
+      if (dFromLake > 15.5) {
+        const s = 15.5 / dFromLake;
+        sx = lakeX + (sx - lakeX) * s;
+        sz = lakeZ + (sz - lakeZ) * s;
+      }
+      const sy = groundHeightAt(sx, sz, this.biomeId);
+
+      const enemy = this.spawnEnemyAt(
+        entry.type,
+        sx,
+        sy,
+        sz,
+        [],
+        true,
+        scaleMult,
+        'main',
+        26,
+        entry.customName,
+      );
+      enemy.isLakeAmbusher = true;
+      enemy.homePos.set(lakeX, sy, lakeZ);
+      enemy.provokedTimer = 18;
+      enemy.emergeDuration = 0.78 + idx * 0.08;
+      enemy.emergeTimer = enemy.emergeDuration;
+      enemy.rig.root.position.set(sx, sy - 2.6, sz);
+      enemy.rig.root.rotation.y = Math.atan2(heroX - sx, heroZ - sz);
+
+      // Splash geyser + expanding danger ripple on the water surface!
+      const splashPos = new THREE.Vector3(sx, waterY + 0.12, sz);
+      combat.spawnBurst(splashPos, 0x5eead4, 14, 7.2, 1.0, 0.58, 5);
+      combat.spawnBurst(splashPos, 0xe0f2fe, 10, 5.8, 0.7, 0.45, 4);
+      combat.spawnGroundRing(sx, waterY, sz, 3.6, 0x2dd4bf, 0.65, undefined, false);
+    });
+
+    // Center red danger telegraph ring & roar
+    combat.spawnGroundRing(heroX, waterY + 0.02, heroZ, 11.0, 0xef4444, 0.8, undefined, true);
+    audio.playBossStomp();
+    return roster.length;
+  }
+
+  public hasAliveLakeAmbushers(): boolean {
+    for (const e of this.enemies) {
+      if (e.alive && e.isLakeAmbusher && e.locationKey === 'main') return true;
+    }
+    return false;
+  }
+
+  private spawnEnemyAt(
+    type: EnemyType,
+    x: number,
+    y: number,
+    z: number,
+    waypoints: Vec2[],
+    isWildGuardian: boolean,
+    scaleMult: number,
+    locationKey: string,
+    leashRadius: number,
+    customName?: string,
+  ): ActiveEnemy {
+    const cfg = ENEMIES[type];
+    const diff = DIFFICULTIES[this.difficulty];
+    const rig = createEnemyModel(type);
+    rig.root.position.set(x, y, z);
+    this.root.add(rig.root);
+
+    const waveWeakMult = !isWildGuardian ? this.nextWaveHpMult : 1;
+    const maxHp = Math.max(10, Math.round(cfg.maxHp * scaleMult * diff.enemyHpMult * waveWeakMult));
+    const dmg = Math.round(cfg.damage * (1 + (scaleMult - 1) * 0.55) * diff.enemyDamageMult * this.weatherDamageMult);
+    const speed = cfg.speed * diff.enemySpeedMult;
+    const goldReward = Math.max(1, Math.round(cfg.goldReward * diff.killGoldMult));
+
+    const enemy: ActiveEnemy = {
+      id: this.nextEnemyId++,
+      type,
+      name: customName || cfg.name,
+      locationKey,
+      isBoss: cfg.isBoss,
+      isFlying: cfg.isFlying,
+      isWildGuardian,
+      leashRadius,
+      homePos: new THREE.Vector3(x, y, z),
+      pos: new THREE.Vector3(x, y, z),
+      hp: maxHp,
+      maxHp,
+      speed,
+      baseSpeed: speed,
+      damage: dmg,
+      baseDamage: dmg,
+      attackRange: cfg.attackRange,
+      attackCooldown: cfg.attackCooldown,
+      attackTimer: 0.35,
+      goldReward,
+      radius: cfg.radius,
+      alive: true,
+      dyingTimer: 0,
+      flashTimer: 0,
+      slowTimer: 0,
+      slowFactor: 1,
+      knockbackVel: new THREE.Vector3(),
+      waypoints,
+      waypointIndex: 1,
+      rig,
+      walkCycle: Math.random() * Math.PI * 2,
+      healCooldown: 2.6 + Math.random() * 1.4,
+      strafeDir: Math.random() < 0.5 ? 1 : -1,
+      provokedTimer: 0,
+      timeSinceDamaged: 99,
+      bossPhase: 1,
+      bossStompCooldown: 5.2,
+      bossVolleyCooldown: 5.5,
+      bossSummonedMinions: false,
+      bossTelegraphing: false,
+      emergeTimer: 0,
+      emergeDuration: 0,
+      isLakeAmbusher: false,
+    };
+
+    this.enemies.push(enemy);
+    return enemy;
+  }
+
+  private updateEnemyHpBar(enemy: ActiveEnemy): void {
+    const ratio = Math.max(0, Math.min(1, enemy.hp / enemy.maxHp));
+    enemy.rig.hpBarBg.visible = ratio < 0.999 && enemy.alive;
+    enemy.rig.hpBarFill.scale.x = Math.max(0.001, ratio);
+    enemy.rig.hpBarFill.position.x = -(1 - ratio) * (enemy.isBoss ? 1.66 : 0.685);
+  }
+
+  public applyDamage(
+    enemy: ActiveEnemy,
+    damage: number,
+    isCrit: boolean,
+    knockbackDir: THREE.Vector3 | null,
+    knockbackStrength: number,
+    combat: CombatAndFX,
+    audio: AudioManager,
+    camera: THREE.Camera,
+    viewportW: number,
+    viewportH: number,
+    onKill: (e: ActiveEnemy) => void,
+    slowFactor?: number,
+    slowDuration?: number,
+    damageSource: EnemyDamageSource = 'melee',
+  ): void {
+    if (!enemy.alive) return;
+
+    const { amount: finalDmg, mitigated } = applyEnemyDamageMitigation(damage, enemy.type, damageSource);
+
+    enemy.hp = Math.max(0, enemy.hp - finalDmg);
+    enemy.flashTimer = 0.09;
+    enemy.timeSinceDamaged = 0;
+
+    // Provoke damaged wild guardian AND alert nearby packmates so ranged sniping wakes the camp
+    if (enemy.isWildGuardian && enemy.hp > 0) {
+      enemy.provokedTimer = Math.max(enemy.provokedTimer, 11.0);
+      this.alertGuardiansNear(enemy.locationKey, enemy.pos.x, enemy.pos.z, 18.0, 9.5);
+    }
+
+    if (mitigated) {
+      combat.spawnBurst(
+        enemy.pos.clone().add(new THREE.Vector3(0, 1.25, 0)),
+        0x93c5fd,
+        5,
+        4.2,
+        0.55,
+        0.24,
+      );
+    }
+
+    if (slowFactor && slowDuration) {
+      enemy.slowFactor = Math.min(enemy.slowFactor, slowFactor);
+      enemy.slowTimer = Math.max(enemy.slowTimer, slowDuration);
+    }
+
+    if (knockbackDir && knockbackStrength > 0) {
+      const resist = enemy.isBoss
+        ? 0.12
+        : enemy.type === 'brute'
+          ? 0.35
+          : enemy.type === 'shieldbearer'
+            ? 0.45
+            : 1.0;
+      enemy.knockbackVel.addScaledVector(knockbackDir, knockbackStrength * resist);
+    }
+
+    this.updateEnemyHpBar(enemy);
+
+    const textPos = enemy.pos.clone();
+    textPos.y += enemy.isBoss ? 6.2 : enemy.isFlying ? 3.8 : 2.1;
+    combat.emitFloatingText(
+      textPos,
+      mitigated ? `${finalDmg} (-45%)` : isCrit ? `${finalDmg}!` : `${finalDmg}`,
+      isCrit ? 'crit' : 'damage',
+      camera,
+      viewportW,
+      viewportH,
+    );
+
+    if (enemy.hp <= 0) {
+      enemy.alive = false;
+      enemy.dyingTimer = 0.38;
+      enemy.rig.hpBarBg.visible = false;
+      combat.spawnBurst(
+        enemy.pos.clone().add(new THREE.Vector3(0, enemy.isFlying ? 2.5 : 1.1, 0)),
+        ENEMIES[enemy.type].accentColor,
+        enemy.isBoss ? 36 : 12,
+        enemy.isBoss ? 11 : 6.5,
+        enemy.isBoss ? 1.5 : 0.9,
+        0.55,
+      );
+      if (enemy.isBoss) {
+        combat.addShake(0.65);
+        combat.triggerHitstop(0.06);
+      } else if (isCrit) {
+        combat.triggerHitstop(0.028);
+      }
+      audio.playHitImpact(isCrit || enemy.isBoss);
+      onKill(enemy);
+    }
+  }
+
+  public update(
+    dt: number,
+    elapsed: number,
+    isNight: boolean,
+    currentLocationKey: string,
+    camera: THREE.Camera,
+    buildings: BuildingSystem,
+    hero: HeroDamageInterface,
+    combat: CombatAndFX,
+    audio: AudioManager,
+    getGroundY: (x: number, z: number) => number,
+    clampPos: (x: number, z: number, pad: number) => Vec2,
+    onBuildingPermanentLoss: (name: string) => void,
+    onBossPhaseChange?: (boss: ActiveEnemy, newPhase: 2 | 3) => void,
+  ): void {
+    // 1. Spawn scheduled wave enemies during Night on Main Island
+    if (isNight && currentLocationKey === 'main' && this.spawnQueue.length > 0) {
+      this.waveElapsed += dt;
+      while (this.spawnQueue.length > 0 && this.spawnQueue[0].spawnAt <= this.waveElapsed) {
+        const next = this.spawnQueue.shift()!;
+        const portal = this.portals[next.portalIndex] || this.portals[0];
+        const jitterX = (Math.random() - 0.5) * 2.6;
+        const jitterZ = (Math.random() - 0.5) * 2.6;
+        const sx = portal.pos.x + jitterX;
+        const sz = portal.pos.z + jitterZ;
+        const sy = groundHeightAt(sx, sz, this.biomeId);
+
+        this.spawnEnemyAt(next.type, sx, sy, sz, portal.waypoints, false, this.waveScale, 'main', 999);
+        combat.spawnBurst(new THREE.Vector3(sx, sy + 1.8, sz), 0xff2957, 8, 5, 0.8, 0.4, 2);
+      }
+    }
+
+    const soldiers = buildings.getAllAliveSoldiers().filter((s) => s.locationKey === currentLocationKey);
+
+    // 2. Update enemies in the active location
+    for (let i = this.enemies.length - 1; i >= 0; i--) {
+      const e = this.enemies[i];
+
+      if (!e.alive) {
+        e.dyingTimer -= dt;
+        const t = Math.max(0, e.dyingTimer / 0.38);
+        e.rig.visualGroup.rotation.x = (1 - t) * 1.4;
+        e.rig.visualGroup.scale.setScalar(Math.max(0.01, t));
+        if (e.dyingTimer <= 0) {
+          this.root.remove(e.rig.root);
+          this.enemies.splice(i, 1);
+        }
+        continue;
+      }
+
+      const inActiveLoc = e.locationKey === currentLocationKey;
+      e.rig.root.visible = inActiveLoc;
+      if (!inActiveLoc) continue;
+
+      if (e.rig.hpBarBg.visible) {
+        e.rig.hpBarBg.quaternion.copy(camera.quaternion);
+      }
+
+      // Hit-flash, frost tint & Phase 3 Boss rage glow
+      if (e.flashTimer > 0) {
+        e.flashTimer = Math.max(0, e.flashTimer - dt);
+        for (const m of e.rig.materials) {
+          m.emissive.copy(_flashColor);
+          m.emissiveIntensity = 1.6;
+        }
+      } else {
+        if (e.slowTimer > 0) {
+          e.slowTimer = Math.max(0, e.slowTimer - dt);
+          if (e.slowTimer === 0) e.slowFactor = 1;
+        }
+        for (let mi = 0; mi < e.rig.materials.length; mi++) {
+          const m = e.rig.materials[mi];
+          if (e.slowTimer > 0 && mi < 2) {
+            m.emissive.copy(_iceTint);
+            m.emissiveIntensity = 0.45;
+          } else if (e.isBoss && e.bossPhase === 3 && mi === 2) {
+            m.emissive.copy(_rageColor);
+            m.emissiveIntensity = 1.15 + Math.sin(elapsed * 10) * 0.45;
+          } else if (
+            mi === 2 &&
+            (e.isBoss || e.type === 'wraith' || e.type === 'mage' || e.type === 'shaman' || e.type === 'pyromancer')
+          ) {
+            m.emissive.setHex(ENEMIES[e.type].accentColor);
+            m.emissiveIntensity = 0.85;
+          } else {
+            m.emissive.copy(_blackColor);
+            m.emissiveIntensity = 0;
+          }
+        }
+      }
+
+      if (e.knockbackVel.lengthSq() > 0.04) {
+        e.pos.x += e.knockbackVel.x * dt;
+        e.pos.z += e.knockbackVel.z * dt;
+        e.knockbackVel.multiplyScalar(Math.exp(-10 * dt));
+      }
+
+      // Water-emerging animation for Swamp Ambush Lake monsters
+      if (e.emergeTimer > 0) {
+        e.emergeTimer = Math.max(0, e.emergeTimer - dt);
+        const progress = 1 - e.emergeTimer / Math.max(0.01, e.emergeDuration);
+        const eased = 1 - (1 - progress) * (1 - progress);
+        e.pos.y = getGroundY(e.pos.x, e.pos.z);
+        e.rig.root.position.set(e.pos.x, e.pos.y - (1 - eased) * 2.6, e.pos.z);
+        e.rig.root.rotation.y = Math.atan2(hero.pos.x - e.pos.x, hero.pos.z - e.pos.z);
+        if (Math.random() < dt * 10) {
+          combat.spawnBurst(new THREE.Vector3(e.pos.x, 1.02, e.pos.z), 0x5eead4, 3, 4.2, 0.55, 0.35, 4);
+        }
+        continue;
+      }
+
+      // Shaman Support Healing AI (works for both Night Waves and Wild/Cave/Island Guardians)
+      if (e.type === 'shaman') {
+        this.tryShamanHeal(e, dt, combat, audio);
+      }
+
+      // 3-Phase Boss Specials (Night Horde Bosses AND Fleeable Boss-Chest Mini-Bosses!)
+      if (e.isBoss) {
+        const pausedForStomp = this.updateBossPhasesAndSpecials(
+          e,
+          dt,
+          hero,
+          soldiers,
+          buildings,
+          combat,
+          audio,
+          getGroundY,
+          onBuildingPermanentLoss,
+          onBossPhaseChange,
+        );
+        if (pausedForStomp) {
+          e.rig.visualGroup.scale.set(1.12, 0.88, 1.12);
+          e.rig.root.position.copy(e.pos);
+          continue;
+        } else {
+          const rageScale = e.bossPhase === 3 ? 1.06 : 1;
+          e.rig.visualGroup.scale.set(rageScale, rageScale, rageScale);
+        }
+      }
+
+      // Wild / Cave / Boat Island Guardians with strict leash
+      if (e.isWildGuardian) {
+        this.updateLeashedGuardian(e, dt, elapsed, hero, soldiers, buildings, combat, audio, getGroundY, clampPos);
+        continue;
+      }
+
+      // Night Wave AI (Main Island)
+      const cfg = ENEMIES[e.type];
+      const target = this.pickNightTarget(e, buildings, soldiers, hero);
+      e.attackTimer = Math.max(0, e.attackTimer - dt);
+
+      const dx = target.pos.x - e.pos.x;
+      const dz = target.pos.z - e.pos.z;
+      const distToTarget = Math.hypot(dx, dz);
+      const effectiveAttackDist = e.attackRange + target.extraRadius;
+
+      if (distToTarget <= effectiveAttackDist) {
+        e.rig.root.rotation.y = Math.atan2(dx, dz);
+        if (e.attackTimer <= 0) {
+          e.attackTimer = e.attackCooldown;
+          this.performEnemyAttack(e, target, buildings, soldiers, hero, combat, audio, onBuildingPermanentLoss);
+        }
+
+        // Skirmisher & Crossbowman kiting/strafing when hero/soldier pushes close
+        if ((cfg.role === 'skirmisher' || cfg.role === 'ranged') && (target.kind === 'hero' || target.kind === 'soldier')) {
+          const comfortDist = cfg.role === 'skirmisher' ? 6.2 : 5.2;
+          if (distToTarget < comfortDist && distToTarget > 0.01) {
+            const nx = dx / distToTarget;
+            const nz = dz / distToTarget;
+            const perpX = -nz * e.strafeDir;
+            const perpZ = nx * e.strafeDir;
+            const kiteStep = e.speed * e.slowFactor * 0.62 * dt;
+            e.pos.x += (-nx * 0.65 + perpX * 0.76) * kiteStep;
+            e.pos.z += (-nz * 0.65 + perpZ * 0.76) * kiteStep;
+            e.walkCycle += kiteStep * 1.8;
+          }
+        }
+      } else {
+        let moveX = target.pos.x;
+        let moveZ = target.pos.z;
+
+        if (!e.isFlying && target.kind === 'castle' && e.waypointIndex < e.waypoints.length) {
+          const wp = e.waypoints[e.waypointIndex];
+          const dWp = Math.hypot(wp.x - e.pos.x, wp.z - e.pos.z);
+          if (dWp < 3.4) {
+            e.waypointIndex++;
+          } else {
+            moveX = wp.x;
+            moveZ = wp.z;
+          }
+        }
+
+        const mdx = moveX - e.pos.x;
+        const mdz = moveZ - e.pos.z;
+        const mDist = Math.hypot(mdx, mdz) || 1;
+        const moveStep = e.speed * e.slowFactor * this.weatherSpeedMult * dt;
+
+        e.pos.x += (mdx / mDist) * Math.min(moveStep, mDist);
+        e.pos.z += (mdz / mDist) * Math.min(moveStep, mDist);
+        e.rig.root.rotation.y = Math.atan2(mdx, mdz);
+        e.walkCycle += moveStep * 1.8;
+      }
+
+      const clamped = clampPos(e.pos.x, e.pos.z, e.isFlying ? -0.6 : e.radius * 0.55);
+      e.pos.x = clamped.x;
+      e.pos.z = clamped.z;
+      e.pos.y = getGroundY(e.pos.x, e.pos.z);
+
+      const bob = e.isFlying
+        ? Math.sin(elapsed * 4.2 + e.id) * 0.35
+        : Math.abs(Math.sin(e.walkCycle)) * (e.isBoss ? 0.16 : 0.12);
+      e.rig.root.position.set(e.pos.x, e.pos.y + bob, e.pos.z);
+      e.rig.visualGroup.rotation.z = e.isFlying ? Math.sin(elapsed * 3 + e.id) * 0.14 : Math.sin(e.walkCycle) * 0.08;
+    }
+  }
+
+  /**
+   * Dark Shaman support AI: heals up to 3 wounded nearby allies in the same location.
+   */
+  private tryShamanHeal(e: ActiveEnemy, dt: number, combat: CombatAndFX, audio: AudioManager): void {
+    e.healCooldown = Math.max(0, e.healCooldown - dt);
+    if (e.healCooldown > 0) return;
+
+    const cfg = ENEMIES.shaman;
+    const radius = cfg.healRadius ?? 12.5;
+    const healAmt = cfg.healAmount ?? 28;
+    const candidates: ActiveEnemy[] = [];
+
+    for (const ally of this.enemies) {
+      if (!ally.alive || ally.locationKey !== e.locationKey || ally.hp >= ally.maxHp) continue;
+      if (ally.isWildGuardian !== e.isWildGuardian) continue;
+      const d = Math.hypot(ally.pos.x - e.pos.x, ally.pos.z - e.pos.z);
+      if (d <= radius) {
+        candidates.push(ally);
+      }
+    }
+
+    if (candidates.length === 0) {
+      e.healCooldown = 0.85;
+      return;
+    }
+
+    // Prioritize most wounded allies (and non-self first)
+    candidates.sort((a, b) => {
+      const selfBias = (a.id === e.id ? 0.15 : 0) - (b.id === e.id ? 0.15 : 0);
+      return a.hp / a.maxHp - b.hp / b.maxHp + selfBias;
+    });
+
+    const targets = candidates.slice(0, 3);
+    e.healCooldown = 4.6;
+    audio.playArcaneCast();
+    combat.spawnGroundRing(e.pos.x, e.pos.y, e.pos.z, 4.4, 0x34d399, 0.55);
+
+    for (const ally of targets) {
+      ally.hp = Math.min(ally.maxHp, ally.hp + healAmt);
+      this.updateEnemyHpBar(ally);
+      combat.spawnBurst(
+        ally.pos.clone().add(new THREE.Vector3(0, ally.isBoss ? 2.5 : 1.4, 0)),
+        0x34d399,
+        10,
+        5.2,
+        0.75,
+        0.42,
+        4,
+      );
+    }
+  }
+
+  /**
+   * 3-Phase Boss State Machine:
+   * - Phase 1 (100%–66%): Melee + telegraphed Ground Stomp
+   * - Phase 2 (66%–33%): Shockwave + Faction Reinforcements + 3-shot Ranged Cone Volley
+   * - Phase 3 (<=33% — Furia Final): +28% speed, +22% damage, fiery aura, faster Stomp + 3-ring radial bombardment
+   */
+  private updateBossPhasesAndSpecials(
+    e: ActiveEnemy,
+    dt: number,
+    hero: HeroDamageInterface,
+    soldiers: AlliedSoldier[],
+    buildings: BuildingSystem,
+    combat: CombatAndFX,
+    audio: AudioManager,
+    getGroundY: (x: number, z: number) => number,
+    onBuildingPermanentLoss: (name: string) => void,
+    onBossPhaseChange?: (boss: ActiveEnemy, newPhase: 2 | 3) => void,
+  ): boolean {
+    const nextPhase = computeBossPhase(e.hp, e.maxHp);
+
+    // Transition -> Phase 2 (66% HP): Faction Reinforcements + Volley unlock
+    if (e.bossPhase < 2 && nextPhase >= 2) {
+      e.bossPhase = 2;
+      e.bossSummonedMinions = true;
+      audio.playBossStomp();
+      combat.addShake(0.48);
+      combat.spawnGroundRing(e.pos.x, e.pos.y, e.pos.z, 8.8, 0xf59e0b, 0.72);
+      combat.spawnBurst(e.pos.clone().add(new THREE.Vector3(0, 2.2, 0)), 0xfbbf24, 28, 10, 1.3, 0.6);
+
+      const factionPair: [EnemyType, EnemyType] =
+        e.type === 'boss_golem'
+          ? ['berserker', 'shaman']
+          : e.type === 'boss_titan'
+            ? ['shieldbearer', 'crossbowman']
+            : ['pyromancer', 'wraith'];
+
+      const count = e.isWildGuardian ? 2 : 4;
+      for (let s = 0; s < count; s++) {
+        const ang = (s / count) * Math.PI * 2 + 0.35;
+        const mx = e.pos.x + Math.cos(ang) * 4.6;
+        const mz = e.pos.z + Math.sin(ang) * 4.6;
+        const my = getGroundY(mx, mz);
+        const minionType = factionPair[s % 2];
+        this.spawnEnemyAt(
+          minionType,
+          mx,
+          my,
+          mz,
+          e.isWildGuardian ? [] : e.waypoints,
+          e.isWildGuardian,
+          e.isWildGuardian ? 1.05 : this.waveScale,
+          e.locationKey,
+          e.isWildGuardian ? e.leashRadius : 999,
+        );
+        combat.spawnBurst(new THREE.Vector3(mx, my + 1.2, mz), 0xff4d6d, 10, 6, 0.9, 0.45);
+      }
+      onBossPhaseChange?.(e, 2);
+    }
+
+    // Transition -> Phase 3 (33% HP — Furia Final): Speed/Damage Rage + Bombardment
+    if (e.bossPhase < 3 && nextPhase === 3) {
+      e.bossPhase = 3;
+      e.speed = e.baseSpeed * 1.28;
+      e.damage = Math.round(e.baseDamage * 1.22);
+      e.bossStompCooldown = Math.min(e.bossStompCooldown, 1.8);
+      e.bossVolleyCooldown = Math.min(e.bossVolleyCooldown, 1.5);
+      audio.playBossStomp();
+      combat.addShake(0.62);
+      combat.spawnGroundRing(e.pos.x, e.pos.y, e.pos.z, 10.5, 0xef4444, 0.8);
+      combat.spawnBurst(e.pos.clone().add(new THREE.Vector3(0, 2.5, 0)), 0xef4444, 34, 12, 1.45, 0.68);
+      onBossPhaseChange?.(e, 3);
+    }
+
+    const inLeash = !e.isWildGuardian || Math.hypot(e.homePos.x - e.pos.x, e.homePos.z - e.pos.z) < e.leashRadius;
+    const distHero = Math.hypot(hero.pos.x - e.pos.x, hero.pos.z - e.pos.z);
+    const nearSoldier = soldiers.find((s) => s.alive && Math.hypot(s.pos.x - e.pos.x, s.pos.z - e.pos.z) < 9.5);
+
+    // Phase 2 & 3 Ranged Fan Volley (keeps ranged/kiting players on their toes!)
+    if (e.bossPhase >= 2 && !e.bossTelegraphing && inLeash) {
+      e.bossVolleyCooldown = Math.max(0, e.bossVolleyCooldown - dt);
+      const volleyTarget =
+        hero.isAlive() && distHero >= 5.5 && distHero <= 18.5
+          ? hero.pos
+          : nearSoldier
+            ? nearSoldier.pos
+            : null;
+      if (e.bossVolleyCooldown <= 0 && volleyTarget) {
+        e.bossVolleyCooldown = e.bossPhase === 3 ? 4.8 : 6.6;
+        const projKind =
+          e.type === 'boss_golem' ? 'javelin' : e.type === 'boss_titan' ? 'arrow' : 'fireBomb';
+        const baseAngle = Math.atan2(volleyTarget.x - e.pos.x, volleyTarget.z - e.pos.z);
+        const volleyDmg = Math.round(e.damage * 0.58);
+        audio.playArcaneCast();
+
+        for (const offset of [-0.26, 0, 0.26]) {
+          const ang = baseAngle + offset;
+          const dist = Math.min(18, Math.max(7.5, Math.hypot(volleyTarget.x - e.pos.x, volleyTarget.z - e.pos.z)));
+          const destX = e.pos.x + Math.sin(ang) * dist;
+          const destZ = e.pos.z + Math.cos(ang) * dist;
+          const groundY = getGroundY(destX, destZ);
+          const destY = groundY + 0.9;
+          const projSpeed = projKind === 'arrow' ? 28 : projKind === 'javelin' ? 23 : 18;
+          if (projKind === 'fireBomb') {
+            const flightDur = Math.max(0.32, Math.hypot(destX - e.pos.x, destZ - e.pos.z) / projSpeed);
+            combat.spawnGroundRing(destX, groundY, destZ, 3.4, 0xf97316, flightDur, undefined, true);
+          }
+          combat.spawnProjectile({
+            kind: projKind,
+            start: e.pos.clone().add(new THREE.Vector3(0, 3.1, 0)),
+            targetPos: new THREE.Vector3(destX, destY, destZ),
+            speed: projSpeed,
+            arcHeight: projKind === 'fireBomb' ? 3.2 : 1.1,
+            damage: volleyDmg,
+            fromEnemy: true,
+            onImpact: (pos) => {
+              const splash = projKind === 'fireBomb' ? 3.4 : 2.3;
+              combat.spawnBurst(
+                pos,
+                projKind === 'fireBomb' ? 0xf97316 : projKind === 'arrow' ? 0x38bdf8 : 0xf59e0b,
+                projKind === 'fireBomb' ? 14 : 7,
+                projKind === 'fireBomb' ? 7 : 5,
+                0.85,
+                0.38,
+              );
+              if (hero.isAlive() && Math.hypot(hero.pos.x - pos.x, hero.pos.z - pos.z) <= splash) {
+                hero.takeDamage(volleyDmg);
+              }
+              for (const sol of soldiers) {
+                if (sol.alive && Math.hypot(sol.pos.x - pos.x, sol.pos.z - pos.z) <= splash) {
+                  buildings.damageSoldier(sol, volleyDmg, combat, true);
+                }
+              }
+              if (!e.isWildGuardian && projKind === 'fireBomb') {
+                for (const f of buildings.foundations) {
+                  if (f.buildingType && Math.hypot(f.pos.x - pos.x, f.pos.z - pos.z) <= splash + 1.4) {
+                    buildings.damageFoundation(f, volleyDmg, combat, onBuildingPermanentLoss);
+                  }
+                }
+              }
+            },
+          });
+        }
+      }
+    }
+
+    // Telegraphed Ground Stomp (all phases) + Phase 3 Radial Bombardment
+    e.bossStompCooldown = Math.max(0, e.bossStompCooldown - dt);
+    const wantsStomp =
+      inLeash &&
+      (distHero < 9.5 || Boolean(nearSoldier) || (!e.isWildGuardian && Math.hypot(e.pos.x, e.pos.z) < 13));
+
+    if (!e.bossTelegraphing && e.bossStompCooldown <= 0 && wantsStomp) {
+      e.bossTelegraphing = true;
+      e.bossStompCooldown = e.bossPhase === 3 ? 4.8 : 7.0;
+      const stompRadius = e.bossPhase === 3 ? 8.0 : 7.2;
+      const sx = e.pos.x;
+      const sy = e.pos.y;
+      const sz = e.pos.z;
+      const triggerRadial = e.bossPhase === 3;
+
+      combat.spawnGroundRing(sx, sy, sz, stompRadius, 0xff2b3a, 0.95, () => {
+        e.bossTelegraphing = false;
+        if (!e.alive) return;
+        audio.playBossStomp();
+        combat.addShake(0.55);
+        combat.spawnBurst(new THREE.Vector3(sx, sy + 0.8, sz), 0xff6b35, 28, 10.5, 1.35, 0.6);
+        if (hero.isAlive() && Math.hypot(hero.pos.x - sx, hero.pos.z - sz) <= stompRadius) {
+          hero.takeDamage(Math.round(e.damage * 1.35));
+        }
+        if (!e.isWildGuardian) {
+          for (const f of buildings.foundations) {
+            if (f.buildingType && Math.hypot(f.pos.x - sx, f.pos.z - sz) <= stompRadius + 2.2) {
+              buildings.damageFoundation(f, Math.round(e.damage * 1.4), combat, onBuildingPermanentLoss);
+            }
+          }
+          if (Math.hypot(sx, sz) <= stompRadius + 5.0) {
+            buildings.damageCastle(Math.round(e.damage * 1.1), combat);
+          }
+        }
+        for (const sol of soldiers) {
+          if (sol.alive && Math.hypot(sol.pos.x - sx, sol.pos.z - sz) <= stompRadius) {
+            buildings.damageSoldier(sol, Math.round(e.damage * 1.2), combat);
+          }
+        }
+
+        // Phase 3 Bonus: 3 Outer Radial Impact Rings!
+        if (triggerRadial) {
+          const baseAng = Math.random() * Math.PI * 2;
+          const ringDmg = Math.round(e.damage * 0.9);
+          for (let r = 0; r < 3; r++) {
+            const ang = baseAng + (r * Math.PI * 2) / 3;
+            const rx = sx + Math.cos(ang) * 8.4;
+            const rz = sz + Math.sin(ang) * 8.4;
+            const ry = getGroundY(rx, rz);
+            combat.spawnGroundRing(rx, ry, rz, 4.4, 0xf97316, 1.05, () => {
+              if (!e.alive) return;
+              combat.spawnBurst(new THREE.Vector3(rx, ry + 0.6, rz), 0xf97316, 16, 8, 1.0, 0.48);
+              if (hero.isAlive() && Math.hypot(hero.pos.x - rx, hero.pos.z - rz) <= 4.4) {
+                hero.takeDamage(ringDmg);
+              }
+              for (const sol of soldiers) {
+                if (sol.alive && Math.hypot(sol.pos.x - rx, sol.pos.z - rz) <= 4.4) {
+                  buildings.damageSoldier(sol, ringDmg, combat);
+                }
+              }
+              if (!e.isWildGuardian) {
+                for (const f of buildings.foundations) {
+                  if (f.buildingType && Math.hypot(f.pos.x - rx, f.pos.z - rz) <= 5.4) {
+                    buildings.damageFoundation(f, ringDmg, combat, onBuildingPermanentLoss);
+                  }
+                }
+              }
+            }, true);
+          }
+        }
+      }, true);
+    }
+
+    return e.bossTelegraphing;
+  }
+
+  /**
+   * Strict Leash Guardian AI:
+   * Guards chests in Outer Zones, Caves, and Remote Islands.
+   * Engages the Hero or Expedition Soldiers within aggro range using full role mechanics,
+   * NEVER chases past leashRadius or into the Castle village safe zone!
+   */
+  private updateLeashedGuardian(
+    e: ActiveEnemy,
+    dt: number,
+    elapsed: number,
+    hero: HeroDamageInterface,
+    soldiers: AlliedSoldier[],
+    buildings: BuildingSystem,
+    combat: CombatAndFX,
+    audio: AudioManager,
+    getGroundY: (x: number, z: number) => number,
+    clampPos: (x: number, z: number, pad: number) => Vec2,
+  ): void {
+    e.attackTimer = Math.max(0, e.attackTimer - dt);
+    e.provokedTimer = Math.max(0, e.provokedTimer - dt);
+    e.timeSinceDamaged = Math.min(99, e.timeSinceDamaged + dt);
+    const cfg = ENEMIES[e.type];
+    const distHome = Math.hypot(e.homePos.x - e.pos.x, e.homePos.z - e.pos.z);
+    const { aggroRange, leashRadius } = getGuardianPursuitRanges(
+      e.leashRadius,
+      e.attackRange,
+      e.locationKey,
+      e.provokedTimer > 0,
+    );
+
+    // Pick closest valid target (Hero or Expedition Soldier) inside leash & outside main castle sanctuary
+    let targetKind: 'hero' | 'soldier' | null = null;
+    let targetPos: THREE.Vector3 | null = null;
+    let targetSoldier: AlliedSoldier | undefined;
+    let bestDist = aggroRange;
+
+    const heroInSanctuary = e.locationKey === 'main' && Math.hypot(hero.pos.x, hero.pos.z) < 34;
+    if (hero.isAlive() && !heroInSanctuary) {
+      const dh = Math.hypot(hero.pos.x - e.pos.x, hero.pos.z - e.pos.z);
+      const heroDistFromHome = Math.hypot(hero.pos.x - e.homePos.x, hero.pos.z - e.homePos.z);
+      if (dh < bestDist && heroDistFromHome < leashRadius) {
+        bestDist = dh;
+        targetKind = 'hero';
+        targetPos = hero.pos;
+      }
+    }
+
+    for (const s of soldiers) {
+      if (!s.alive) continue;
+      const ds = Math.hypot(s.pos.x - e.pos.x, s.pos.z - e.pos.z);
+      const solDistHome = Math.hypot(s.pos.x - e.homePos.x, s.pos.z - e.homePos.z);
+      if (ds < bestDist && solDistHome < leashRadius) {
+        bestDist = ds;
+        targetKind = 'soldier';
+        targetPos = s.pos;
+        targetSoldier = s;
+      }
+    }
+
+    if (targetKind && targetPos && distHome < leashRadius + 1.5) {
+      const dx = targetPos.x - e.pos.x;
+      const dz = targetPos.z - e.pos.z;
+      const dist = Math.hypot(dx, dz);
+      e.rig.root.rotation.y = Math.atan2(dx, dz);
+
+      if (dist <= e.attackRange + 0.75) {
+        if (e.attackTimer <= 0) {
+          e.attackTimer = e.attackCooldown;
+          if (cfg.projectileKind) {
+            this.fireEnemyProjectile(
+              e,
+              cfg.projectileKind,
+              { kind: targetKind, pos: targetPos, soldier: targetSoldier },
+              buildings,
+              soldiers,
+              hero,
+              combat,
+              audio,
+              undefined,
+            );
+          } else if (targetKind === 'hero') {
+            hero.takeDamage(e.damage);
+          } else if (targetSoldier) {
+            buildings.damageSoldier(targetSoldier, e.damage, combat);
+          }
+        }
+        // Skirmisher / ranged guardian kites sideways inside its leash
+        if ((cfg.role === 'skirmisher' || cfg.role === 'ranged') && dist < 5.4 && dist > 0.01 && distHome < leashRadius - 1.2) {
+          const nx = dx / dist;
+          const nz = dz / dist;
+          const perpX = -nz * e.strafeDir;
+          const perpZ = nx * e.strafeDir;
+          const kiteStep = e.speed * e.slowFactor * 0.58 * dt;
+          e.pos.x += (-nx * 0.55 + perpX * 0.8) * kiteStep;
+          e.pos.z += (-nz * 0.55 + perpZ * 0.8) * kiteStep;
+          e.walkCycle += kiteStep * 1.7;
+        }
+      } else {
+        const step = e.speed * e.slowFactor * dt;
+        e.pos.x += (dx / dist) * step;
+        e.pos.z += (dz / dist) * step;
+        e.walkCycle += step * 1.8;
+      }
+    } else if (distHome > 1.2) {
+      // Disengage & return briskly to guard chest/post
+      const dx = e.homePos.x - e.pos.x;
+      const dz = e.homePos.z - e.pos.z;
+      const step = Math.min(distHome, e.speed * 1.15 * dt);
+      e.pos.x += (dx / distHome) * step;
+      e.pos.z += (dz / distHome) * step;
+      e.rig.root.rotation.y = Math.atan2(dx, dz);
+      e.walkCycle += step * 1.7;
+      // Anti-cheese reset: while retreating uncontested after hero fled, begin recovering HP
+      if (e.hp < e.maxHp && e.timeSinceDamaged > 2.2) {
+        e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.1 * dt);
+        if (e.isBoss) {
+          e.bossPhase = computeBossPhase(e.hp, e.maxHp);
+          if (e.bossPhase < 3) {
+            e.speed = e.baseSpeed;
+            e.damage = e.baseDamage;
+          }
+        }
+        this.updateEnemyHpBar(e);
+      }
+    } else if (e.hp < e.maxHp && e.timeSinceDamaged > 2.5) {
+      // Disengaged wild guardian/boss back at its post recovers quickly once hero leaves combat
+      e.provokedTimer = 0;
+      e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.18 * dt);
+      if (e.isBoss) {
+        e.bossPhase = computeBossPhase(e.hp, e.maxHp);
+        if (e.bossPhase < 3) {
+          e.speed = e.baseSpeed;
+          e.damage = e.baseDamage;
+        }
+      }
+      this.updateEnemyHpBar(e);
+    }
+
+    const clamped = clampPos(e.pos.x, e.pos.z, e.isFlying ? -0.6 : e.radius * 0.55);
+    e.pos.x = clamped.x;
+    e.pos.z = clamped.z;
+    e.pos.y = getGroundY(e.pos.x, e.pos.z);
+
+    const bob = e.isFlying ? Math.sin(elapsed * 4 + e.id) * 0.3 : Math.abs(Math.sin(e.walkCycle)) * 0.1;
+    e.rig.root.position.set(e.pos.x, e.pos.y + bob, e.pos.z);
+    e.rig.visualGroup.rotation.z = Math.sin(elapsed * 2 + e.id) * 0.04;
+  }
+
+  private pickNightTarget(
+    e: ActiveEnemy,
+    buildings: BuildingSystem,
+    soldiers: AlliedSoldier[],
+    hero: HeroDamageInterface,
+  ): {
+    kind: 'castle' | 'building' | 'soldier' | 'hero';
+    pos: THREE.Vector3;
+    extraRadius: number;
+    building?: FoundationSlot;
+    soldier?: AlliedSoldier;
+  } {
+    const cfg = ENEMIES[e.type];
+    const priority = cfg.targetPriority;
+
+    // Berserkers aggressively dive Hero & Allied Archers/Soldiers!
+    if (e.type === 'berserker') {
+      if (hero.isAlive()) {
+        const dh = Math.hypot(hero.pos.x - e.pos.x, hero.pos.z - e.pos.z);
+        if (dh < 15.5) {
+          return { kind: 'hero', pos: hero.pos, extraRadius: 0.8 };
+        }
+      }
+      let bestSol: AlliedSoldier | null = null;
+      let bestScore = 13.5;
+      for (const s of soldiers) {
+        if (!s.alive) continue;
+        const ds = Math.hypot(s.pos.x - e.pos.x, s.pos.z - e.pos.z);
+        const weight = s.isRanged ? 0.65 : 1.0;
+        if (ds * weight < bestScore) {
+          bestScore = ds * weight;
+          bestSol = s;
+        }
+      }
+      if (bestSol) {
+        return { kind: 'soldier', pos: bestSol.pos, extraRadius: 0.7, soldier: bestSol };
+      }
+    }
+
+    if (!e.isFlying && priority !== 'economy' && priority !== 'walls') {
+      if (hero.isAlive()) {
+        const dh = Math.hypot(hero.pos.x - e.pos.x, hero.pos.z - e.pos.z);
+        if (dh < (priority === 'ranged' ? 14.5 : 7.5)) {
+          return { kind: 'hero', pos: hero.pos, extraRadius: 0.8 };
+        }
+      }
+      let nearSol: AlliedSoldier | null = null;
+      let nearSolD = priority === 'ranged' ? 12.5 : 6.5;
+      for (const s of soldiers) {
+        if (!s.alive) continue;
+        const ds = Math.hypot(s.pos.x - e.pos.x, s.pos.z - e.pos.z);
+        if (ds < nearSolD) {
+          nearSolD = ds;
+          nearSol = s;
+        }
+      }
+      if (nearSol) {
+        return { kind: 'soldier', pos: nearSol.pos, extraRadius: 0.7, soldier: nearSol };
+      }
+    }
+
+    if (!e.isFlying) {
+      let nearWall: FoundationSlot | null = null;
+      let nearWallD = priority === 'walls' ? 24 : 7.2;
+      for (const f of buildings.foundations) {
+        if (f.buildingType !== 'wall') continue;
+        const dw = Math.hypot(f.pos.x - e.pos.x, f.pos.z - e.pos.z);
+        if (dw < nearWallD) {
+          nearWallD = dw;
+          nearWall = f;
+        }
+      }
+      if (nearWall) {
+        return { kind: 'building', pos: nearWall.pos, extraRadius: 2.3, building: nearWall };
+      }
+    }
+
+    let bestBuilding: FoundationSlot | null = null;
+    let bestScore = Infinity;
+
+    for (const f of buildings.foundations) {
+      if (!f.buildingType) continue;
+      if (e.isFlying && f.buildingType === 'wall') continue;
+      const d = Math.hypot(f.pos.x - e.pos.x, f.pos.z - e.pos.z);
+      const cat = BUILDINGS[f.buildingType].category;
+
+      let weight = 1.0;
+      if (priority === 'economy' && cat === 'economy') weight = 0.45;
+      else if (priority === 'walls' && cat === 'defense') weight = 0.55;
+      else if (priority === 'ranged' && cat === 'defense') weight = 0.65;
+      else if (priority === 'castle' && e.isFlying && cat === 'defense') weight = 0.75;
+
+      const score = d * weight;
+      const detectRadius = priority === 'economy' ? 28 : 19;
+      if (d < detectRadius && score < bestScore) {
+        bestScore = score;
+        bestBuilding = f;
+      }
+    }
+
+    if (bestBuilding) {
+      return { kind: 'building', pos: bestBuilding.pos, extraRadius: 2.2, building: bestBuilding };
+    }
+
+    return { kind: 'castle', pos: buildings.castlePos, extraRadius: 5.0 };
+  }
+
+  private fireEnemyProjectile(
+    e: ActiveEnemy,
+    kind: 'darkBolt' | 'javelin' | 'arrow' | 'fireBomb',
+    target: {
+      kind: 'castle' | 'building' | 'soldier' | 'hero';
+      pos: THREE.Vector3;
+      building?: FoundationSlot;
+      soldier?: AlliedSoldier;
+    },
+    buildings: BuildingSystem,
+    soldiers: AlliedSoldier[],
+    hero: HeroDamageInterface,
+    combat: CombatAndFX,
+    audio: AudioManager,
+    onBuildingPermanentLoss?: (name: string) => void,
+  ): void {
+    const cfg = ENEMIES[e.type];
+    if (kind === 'arrow' || kind === 'javelin') audio.playBowShot();
+    else audio.playArcaneCast();
+
+    const start = e.pos.clone().add(new THREE.Vector3(0, 1.85, 0));
+    const dest = target.pos.clone().add(new THREE.Vector3(0, 1.15, 0));
+    const speed = kind === 'arrow' ? 34 : kind === 'javelin' ? 26 : kind === 'fireBomb' ? 17 : 20;
+    const arcHeight = kind === 'fireBomb' ? 3.4 : kind === 'javelin' ? 1.25 : kind === 'arrow' ? 0.55 : 0.8;
+    const splash = kind === 'fireBomb' ? (cfg.splashRadius ?? 3.5) : 0;
+
+    const burstColor =
+      kind === 'fireBomb' ? 0xf97316 : kind === 'javelin' ? 0xf59e0b : kind === 'arrow' ? 0x38bdf8 : 0xc084fc;
+
+    if (kind === 'fireBomb' && splash > 0) {
+      const flightDur = Math.max(0.32, start.distanceTo(dest) / speed);
+      combat.spawnGroundRing(target.pos.x, target.pos.y, target.pos.z, splash, 0xf97316, flightDur, undefined, true);
+    }
+
+    combat.spawnProjectile({
+      kind,
+      start,
+      targetPos: dest,
+      speed,
+      arcHeight,
+      damage: e.damage,
+      splashRadius: splash,
+      fromEnemy: true,
+      onImpact: (pos) => {
+        combat.spawnBurst(
+          pos,
+          burstColor,
+          kind === 'fireBomb' ? 16 : 7,
+          kind === 'fireBomb' ? 7.5 : 4.8,
+          kind === 'fireBomb' ? 1.0 : 0.65,
+          kind === 'fireBomb' ? 0.45 : 0.3,
+        );
+
+        if (kind === 'fireBomb' && splash > 0) {
+          combat.addShake(0.14);
+          if (hero.isAlive() && Math.hypot(hero.pos.x - pos.x, hero.pos.z - pos.z) <= splash) {
+            hero.takeDamage(e.damage);
+          }
+          for (const sol of soldiers) {
+            if (sol.alive && Math.hypot(sol.pos.x - pos.x, sol.pos.z - pos.z) <= splash) {
+              buildings.damageSoldier(sol, e.damage, combat, true);
+            }
+          }
+          if (!e.isWildGuardian && onBuildingPermanentLoss) {
+            for (const f of buildings.foundations) {
+              if (f.buildingType && Math.hypot(f.pos.x - pos.x, f.pos.z - pos.z) <= splash + 1.5) {
+                buildings.damageFoundation(f, e.damage, combat, onBuildingPermanentLoss);
+              }
+            }
+            if (Math.hypot(pos.x, pos.z) <= splash + 4.8) {
+              buildings.damageCastle(e.damage, combat);
+            }
+          }
+          return;
+        }
+
+        if (target.kind === 'hero' && hero.isAlive() && Math.hypot(hero.pos.x - pos.x, hero.pos.z - pos.z) < 2.4) {
+          hero.takeDamage(e.damage);
+        } else if (target.kind === 'building' && target.building && onBuildingPermanentLoss) {
+          buildings.damageFoundation(target.building, e.damage, combat, onBuildingPermanentLoss);
+        } else if (target.kind === 'soldier' && target.soldier && target.soldier.alive) {
+          buildings.damageSoldier(target.soldier, e.damage, combat, true);
+        } else if (target.kind === 'castle') {
+          buildings.damageCastle(e.damage, combat);
+        }
+      },
+    });
+  }
+
+  private performEnemyAttack(
+    e: ActiveEnemy,
+    target: {
+      kind: 'castle' | 'building' | 'soldier' | 'hero';
+      pos: THREE.Vector3;
+      building?: FoundationSlot;
+      soldier?: AlliedSoldier;
+    },
+    buildings: BuildingSystem,
+    soldiers: AlliedSoldier[],
+    hero: HeroDamageInterface,
+    combat: CombatAndFX,
+    audio: AudioManager,
+    onBuildingPermanentLoss: (name: string) => void,
+  ): void {
+    const cfg = ENEMIES[e.type];
+    if (cfg.projectileKind) {
+      this.fireEnemyProjectile(
+        e,
+        cfg.projectileKind,
+        target,
+        buildings,
+        soldiers,
+        hero,
+        combat,
+        audio,
+        onBuildingPermanentLoss,
+      );
+      return;
+    }
+
+    const dmg =
+      e.type === 'brute' && target.building?.buildingType === 'wall'
+        ? Math.round(e.damage * 1.85)
+        : e.damage;
+
+    if (target.kind === 'hero') {
+      hero.takeDamage(dmg);
+    } else if (target.kind === 'soldier' && target.soldier) {
+      buildings.damageSoldier(target.soldier, dmg, combat);
+    } else if (target.kind === 'building' && target.building) {
+      buildings.damageFoundation(target.building, dmg, combat, onBuildingPermanentLoss);
+      combat.spawnBurst(target.pos.clone().add(new THREE.Vector3(0, 1.3, 0)), 0xd6d3d1, 5, 4, 0.6, 0.28);
+    } else {
+      buildings.damageCastle(dmg, combat);
+      combat.spawnBurst(new THREE.Vector3(0, buildings.castlePos.y + 2.4, 0), 0xf87171, 7, 5, 0.7, 0.32);
+    }
+  }
+
+  public dispose(): void {
+    this.root.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        const m = obj as THREE.Mesh;
+        m.geometry.dispose();
+        if (Array.isArray(m.material)) m.material.forEach((mat) => mat.dispose());
+        else m.material.dispose();
+      }
+    });
+  }
+}
