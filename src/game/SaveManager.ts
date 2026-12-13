@@ -1,22 +1,41 @@
-// ============================================================================
-// BASTIÓN DEL ALBA — SaveManager (localStorage Persistence)
-// v3 Fresh Reset (clears legacy v1 save automatically so user starts clean!)
-// ============================================================================
+// Guardado local del progreso permanente y de la partida activa en localStorage.
 
 import { DEFAULT_SAVE_DATA, PERMANENT_UPGRADES, WEAPONS } from './config';
 import { getNextUpgradeCost, getWeaponUpgradeCost, sanitizeSaveData, sanitizeSavedActiveRun } from './rules';
 import type { BiomeId, CommanderId, ControlScheme, DifficultyId, SaveData, SavedActiveRun, UpgradeId, WeaponId } from './types';
 
-const STORAGE_KEY = 'bastion_del_alba_save_v3';
-const ACTIVE_RUN_KEY = 'bastion_del_alba_active_run_v1';
+const STORAGE_KEY = 'goh_save_v3';
+const ACTIVE_RUN_KEY = 'goh_active_run_v1';
 const LEGACY_KEYS = ['bastion_del_alba_save_v1', 'bastion_del_alba_save_v2'];
+
+// Claves con el nombre anterior del juego; su contenido se pasa a las claves nuevas.
+const RENAMED_KEYS: Array<[oldKey: string, newKey: string]> = [
+  ['bastion_del_alba_save_v3', STORAGE_KEY],
+  ['bastion_del_alba_active_run_v1', ACTIVE_RUN_KEY],
+];
 
 export class SaveManager {
   private data: SaveData;
 
   constructor() {
+    this.migrateRenamedKeys();
     this.clearLegacySaves();
     this.data = this.load();
+  }
+
+  private migrateRenamedKeys(): void {
+    try {
+      for (const [oldKey, newKey] of RENAMED_KEYS) {
+        const oldValue = window.localStorage.getItem(oldKey);
+        if (oldValue === null) continue;
+        if (window.localStorage.getItem(newKey) === null) {
+          window.localStorage.setItem(newKey, oldValue);
+        }
+        window.localStorage.removeItem(oldKey);
+      }
+    } catch {
+      // Ignore storage restrictions
+    }
   }
 
   private clearLegacySaves(): void {

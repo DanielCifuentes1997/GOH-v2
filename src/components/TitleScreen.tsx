@@ -72,7 +72,7 @@ export function TitleScreen({
         data-testid="title-intro-btn"
         onClick={onOpenIntro}
         aria-label="¿De qué trata el juego? Cómo jugar"
-        className={`bastion-btn-secondary pointer-events-auto flex items-center gap-1 rounded-lg text-xs font-bold text-[#93c5fd] cursor-pointer whitespace-nowrap ${
+        className={`goh-btn-secondary pointer-events-auto flex items-center gap-1 rounded-lg text-xs font-bold text-[#93c5fd] cursor-pointer whitespace-nowrap ${
           isCompactLandscape ? 'h-8 px-2 text-[11px]' : 'h-8 sm:h-10 px-2 sm:px-3'
         }`}
       >
@@ -84,7 +84,7 @@ export function TitleScreen({
         data-testid="title-codex-btn"
         onClick={onOpenCodex}
         aria-label="Abrir Guía Rápida y Códice (Tecla G)"
-        className={`bastion-btn-secondary pointer-events-auto flex items-center gap-1 rounded-lg text-xs font-bold text-[#fde68a] cursor-pointer whitespace-nowrap ${
+        className={`goh-btn-secondary pointer-events-auto flex items-center gap-1 rounded-lg text-xs font-bold text-[#fde68a] cursor-pointer whitespace-nowrap ${
           isCompactLandscape ? 'h-8 px-2 text-[11px]' : 'h-8 sm:h-10 px-2.5 sm:px-3'
         }`}
       >
@@ -93,7 +93,7 @@ export function TitleScreen({
         {!isCompactLandscape && <span className="hidden sm:inline">[G]</span>}
       </button>
       <div
-        className={`bastion-panel-soft pointer-events-auto flex items-center gap-1 rounded-lg ${
+        className={`goh-panel-soft pointer-events-auto flex items-center gap-1 rounded-lg ${
           isCompactLandscape ? 'h-8 px-2 text-xs' : 'h-8 sm:h-10 px-2.5 sm:px-3.5 text-xs sm:text-sm'
         }`}
       >
@@ -107,7 +107,7 @@ export function TitleScreen({
         onClick={onToggleMusic}
         aria-label={musicMuted ? 'Activar música' : 'Silenciar música'}
         title={musicMuted ? 'Activar música adaptativa' : 'Silenciar música adaptativa'}
-        className={`bastion-btn-secondary pointer-events-auto flex items-center justify-center rounded-lg cursor-pointer shrink-0 ${
+        className={`goh-btn-secondary pointer-events-auto flex items-center justify-center rounded-lg cursor-pointer shrink-0 ${
           isCompactLandscape ? 'h-8 w-8' : 'h-8 w-8 sm:h-10 sm:w-10'
         }`}
       >
@@ -117,7 +117,7 @@ export function TitleScreen({
         type="button"
         onClick={onToggleMute}
         aria-label={muted ? 'Activar audio' : 'Silenciar audio'}
-        className={`bastion-btn-secondary pointer-events-auto flex items-center justify-center rounded-lg cursor-pointer shrink-0 ${
+        className={`goh-btn-secondary pointer-events-auto flex items-center justify-center rounded-lg cursor-pointer shrink-0 ${
           isCompactLandscape ? 'h-8 w-8' : 'h-8 w-8 sm:h-10 sm:w-10'
         }`}
       >
@@ -180,6 +180,9 @@ export function TitleScreen({
               <span className="hidden md:inline font-display text-[10px] font-bold tracking-[0.16em] text-[#f5e7c6] hud-text-stroke uppercase whitespace-nowrap truncate">
                 GUARDIANS OF THE HOLD
               </span>
+              <span data-testid="app-version" className="font-mono-num text-[9px] text-[#f5e7c6]/60 whitespace-nowrap">
+                v{__APP_VERSION__}
+              </span>
             </div>
           </div>
           {topUtilityBar}
@@ -204,7 +207,7 @@ export function TitleScreen({
                 type="button"
                 data-testid="open-commanders-btn"
                 onClick={onOpenCommanders}
-                className="bastion-btn-secondary rounded-md px-2 py-1 text-[10px] font-bold whitespace-nowrap cursor-pointer shrink-0"
+                className="goh-btn-secondary rounded-md px-2 py-1 text-[10px] font-bold whitespace-nowrap cursor-pointer shrink-0"
               >
                 Cambiar (5)
               </button>
@@ -259,7 +262,7 @@ export function TitleScreen({
                 type="button"
                 data-start="true"
                 onClick={onQuickPlay}
-                className="bastion-btn-primary rounded-lg px-3.5 py-2 text-left font-display text-xs font-bold tracking-wide flex items-center justify-between gap-1.5 cursor-pointer whitespace-nowrap"
+                className="goh-btn-primary rounded-lg px-3.5 py-2 text-left font-display text-xs font-bold tracking-wide flex items-center justify-between gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <span className="truncate">{savedRunSummary ? 'Nueva Partida' : 'Jugar — Isla Esmeralda'}</span>
                 <Shield className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -270,7 +273,7 @@ export function TitleScreen({
               <button
                 type="button"
                 onClick={onOpenBiomes}
-                className="bastion-btn-secondary rounded-lg px-2.5 py-1.5 text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="goh-btn-secondary rounded-lg px-2.5 py-1.5 text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <Compass className="w-3.5 h-3.5 text-[#f0c76e] shrink-0" aria-hidden="true" />
                 <span>Biomas (3)</span>
@@ -278,7 +281,7 @@ export function TitleScreen({
               <button
                 type="button"
                 onClick={onOpenArmory}
-                className="bastion-btn-secondary rounded-lg px-2.5 py-1.5 text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="goh-btn-secondary rounded-lg px-2.5 py-1.5 text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <Crown className="w-3.5 h-3.5 text-[#f0c76e] shrink-0" aria-hidden="true" />
                 <span>Armería</span>
@@ -286,7 +289,7 @@ export function TitleScreen({
               <button
                 type="button"
                 onClick={onStartInfinite}
-                className="bastion-btn-secondary rounded-lg px-2.5 py-1.5 text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="goh-btn-secondary rounded-lg px-2.5 py-1.5 text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <InfinityIcon className="w-3.5 h-3.5 text-[#f0c76e] shrink-0" aria-hidden="true" />
                 <span>Infinito</span>
@@ -294,7 +297,7 @@ export function TitleScreen({
               <button
                 type="button"
                 onClick={onOpenControls}
-                className="bastion-btn-secondary rounded-lg px-2.5 py-1.5 text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="goh-btn-secondary rounded-lg px-2.5 py-1.5 text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <Keyboard className="w-3.5 h-3.5 text-[#f0c76e] shrink-0" aria-hidden="true" />
                 <span>Controles</span>
@@ -382,6 +385,9 @@ export function TitleScreen({
             </span>
             <span className="h-[1px] flex-1 bg-gradient-to-r from-[#d6b370]/70 to-transparent" aria-hidden="true" />
           </div>
+          <div data-testid="app-version" className="mt-1 font-mono-num text-[10px] text-[#f5e7c6]/60">
+            v{__APP_VERSION__}
+          </div>
 
           <p className="mt-2 sm:mt-2.5 text-xs sm:text-sm text-[#f0e6d2] hud-text-stroke max-w-[38ch] leading-relaxed">
             Construye tu fortaleza donde elijas, comanda infantería, arqueros, caballería y bestias, y defiende el bastión en 3 biomas.
@@ -405,7 +411,7 @@ export function TitleScreen({
             type="button"
             data-testid="open-commanders-btn"
             onClick={onOpenCommanders}
-            className="bastion-btn-secondary rounded-md px-2.5 py-1.5 text-[11px] font-bold whitespace-nowrap cursor-pointer shrink-0"
+            className="goh-btn-secondary rounded-md px-2.5 py-1.5 text-[11px] font-bold whitespace-nowrap cursor-pointer shrink-0"
           >
             Cambiar (5)
           </button>
@@ -467,7 +473,7 @@ export function TitleScreen({
             type="button"
             data-start="true"
             onClick={onQuickPlay}
-            className="bastion-btn-primary w-full rounded-lg px-4 py-3 text-left font-display text-sm sm:text-base font-bold tracking-wide flex items-center justify-between gap-2 cursor-pointer whitespace-nowrap"
+            className="goh-btn-primary w-full rounded-lg px-4 py-3 text-left font-display text-sm sm:text-base font-bold tracking-wide flex items-center justify-between gap-2 cursor-pointer whitespace-nowrap"
           >
             <span>{savedRunSummary ? 'Nueva Partida' : 'Jugar — Isla Esmeralda'}</span>
             <Shield className="w-5 h-5 shrink-0" aria-hidden="true" />
@@ -476,7 +482,7 @@ export function TitleScreen({
           <button
             type="button"
             onClick={onOpenBiomes}
-            className="bastion-btn-secondary w-full rounded-lg px-4 py-2 text-xs sm:text-sm font-semibold flex items-center justify-between cursor-pointer whitespace-nowrap"
+            className="goh-btn-secondary w-full rounded-lg px-4 py-2 text-xs sm:text-sm font-semibold flex items-center justify-between cursor-pointer whitespace-nowrap"
           >
             <span>Selector de Biomas (3)</span>
             <Compass className="w-4 h-4 text-[#f0c76e] shrink-0" aria-hidden="true" />
@@ -485,7 +491,7 @@ export function TitleScreen({
           <button
             type="button"
             onClick={onOpenArmory}
-            className="bastion-btn-secondary w-full rounded-lg px-4 py-2 text-xs sm:text-sm font-semibold flex items-center justify-between cursor-pointer whitespace-nowrap"
+            className="goh-btn-secondary w-full rounded-lg px-4 py-2 text-xs sm:text-sm font-semibold flex items-center justify-between cursor-pointer whitespace-nowrap"
           >
             <span>Armería y Mejoras (T)</span>
             <Crown className="w-4 h-4 text-[#f0c76e] shrink-0" aria-hidden="true" />
@@ -495,7 +501,7 @@ export function TitleScreen({
             <button
               type="button"
               onClick={onStartInfinite}
-              className="bastion-btn-secondary rounded-lg px-3 py-2 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className="goh-btn-secondary rounded-lg px-3 py-2 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <InfinityIcon className="w-4 h-4 text-[#f0c76e] shrink-0" aria-hidden="true" />
               <span>Modo Infinito</span>
@@ -504,7 +510,7 @@ export function TitleScreen({
             <button
               type="button"
               onClick={onOpenControls}
-              className="bastion-btn-secondary rounded-lg px-3 py-2 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className="goh-btn-secondary rounded-lg px-3 py-2 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <Keyboard className="w-4 h-4 text-[#f0c76e] shrink-0" aria-hidden="true" />
               <span>Controles</span>

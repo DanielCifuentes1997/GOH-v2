@@ -21,7 +21,7 @@ export function CommanderModal({ selectedId, onSelect, onClose }: CommanderModal
       aria-modal="true"
       aria-label="Selector de Comandantes"
     >
-      <div className="bastion-panel w-full max-w-5xl max-h-[92dvh] flex flex-col overflow-hidden rounded-xl text-[#f4eee1]">
+      <div className="goh-panel w-full max-w-5xl max-h-[92dvh] flex flex-col overflow-hidden rounded-xl text-[#f4eee1]">
         <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-2.5 sm:px-5 sm:py-3.5 border-b border-[#d6b370]/25 bg-[#121720]">
           <div className="min-w-0">
             <h2 className="font-display text-base sm:text-xl font-bold text-[#fbf5e8] truncate">
@@ -35,7 +35,7 @@ export function CommanderModal({ selectedId, onSelect, onClose }: CommanderModal
             type="button"
             onClick={onClose}
             aria-label="Cerrar Selector de Comandantes"
-            className="bastion-btn-secondary flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg cursor-pointer shrink-0"
+            className="goh-btn-secondary flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -147,7 +147,7 @@ export function LordLevelUpModal({
       aria-modal="true"
       aria-label="Nivel del Señor — Elegir Mejora"
     >
-      <div className="bastion-panel w-full max-w-3xl max-h-[92dvh] flex flex-col overflow-hidden rounded-xl text-[#f4eee1]">
+      <div className="goh-panel w-full max-w-3xl max-h-[92dvh] flex flex-col overflow-hidden rounded-xl text-[#f4eee1]">
         <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-2.5 sm:px-5 sm:py-3.5 border-b border-[#d6b370]/25 bg-[#121720]">
           <div className="min-w-0">
             <div className="text-[11px] font-bold uppercase tracking-wider text-[#facc15] flex items-center gap-1.5">
@@ -162,7 +162,7 @@ export function LordLevelUpModal({
             type="button"
             onClick={onClose}
             aria-label="Elegir más tarde"
-            className="bastion-btn-secondary flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg cursor-pointer shrink-0"
+            className="goh-btn-secondary flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -198,7 +198,7 @@ export function LordLevelUpModal({
                   <p className="mt-2 text-xs text-[#cbd5e1] leading-relaxed">{cfg.description}</p>
                 </div>
 
-                <div className="bastion-btn-primary w-full rounded-lg py-2 text-center text-xs font-bold uppercase tracking-wider">
+                <div className="goh-btn-primary w-full rounded-lg py-2 text-center text-xs font-bold uppercase tracking-wider">
                   Elegir Mejora
                 </div>
               </button>
@@ -242,7 +242,7 @@ export function DawnEventModal({ night, gold, weatherId, event, onChooseOption }
       aria-modal="true"
       aria-label={`Evento al Amanecer: ${event.title}`}
     >
-      <div className="bastion-panel w-full max-w-2xl max-h-[92dvh] flex flex-col overflow-hidden rounded-xl text-[#f4eee1]">
+      <div className="goh-panel w-full max-w-2xl max-h-[92dvh] flex flex-col overflow-hidden rounded-xl text-[#f4eee1]">
         <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:px-5 sm:py-3 border-b border-[#d6b370]/25 bg-[#121720]">
           <div className="min-w-0">
             <div className="text-[10px] font-bold uppercase tracking-wider text-[#f0c76e]">
@@ -286,7 +286,7 @@ export function DawnEventModal({ night, gold, weatherId, event, onChooseOption }
                   </div>
                   <div className="text-xs text-[#fde047] mt-1 font-medium">{opt.effectSummary}</div>
                 </div>
-                <span className="bastion-btn-primary rounded-lg px-3.5 py-2 text-xs font-bold whitespace-nowrap shrink-0">
+                <span className="goh-btn-primary rounded-lg px-3.5 py-2 text-xs font-bold whitespace-nowrap shrink-0">
                   {cantAfford ? `Falta Oro (${gold}/${opt.goldCost})` : 'Decidir'}
                 </span>
               </button>

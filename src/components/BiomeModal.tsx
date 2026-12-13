@@ -33,7 +33,7 @@ export function BiomeModal({ save, onSelectBiome, onChangeDifficulty, onClose }:
       aria-modal="true"
       aria-label="Selector de Biomas"
     >
-      <div className="bastion-panel w-full max-w-4xl max-h-[92dvh] flex flex-col overflow-hidden rounded-xl text-[#f4eee1]">
+      <div className="goh-panel w-full max-w-4xl max-h-[92dvh] flex flex-col overflow-hidden rounded-xl text-[#f4eee1]">
         <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-2.5 sm:px-5 sm:py-3.5 border-b border-[#d6b370]/25 bg-[#121720]">
           <div className="min-w-0">
             <h2 className="font-display text-base sm:text-xl font-bold text-[#fbf5e8] truncate">
@@ -47,7 +47,7 @@ export function BiomeModal({ save, onSelectBiome, onChangeDifficulty, onClose }:
             type="button"
             onClick={onClose}
             aria-label="Cerrar Selector de Biomas"
-            className="bastion-btn-secondary flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg cursor-pointer shrink-0"
+            className="goh-btn-secondary flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -181,7 +181,7 @@ export function BiomeModal({ save, onSelectBiome, onChangeDifficulty, onClose }:
                   <button
                     type="button"
                     onClick={() => onSelectBiome(id, infiniteMode)}
-                    className="bastion-btn-primary w-full rounded-lg px-4 py-2.5 text-xs font-bold uppercase tracking-wider cursor-pointer whitespace-nowrap"
+                    className="goh-btn-primary w-full rounded-lg px-4 py-2.5 text-xs font-bold uppercase tracking-wider cursor-pointer whitespace-nowrap"
                   >
                     {infiniteMode ? `Desafiar ${b.name}` : `Jugar ${b.name}`}
                   </button>

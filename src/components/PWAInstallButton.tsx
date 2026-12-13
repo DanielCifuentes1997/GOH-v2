@@ -75,7 +75,7 @@ export function PWAInstallButton({ variant = 'header' }: PWAInstallButtonProps) 
 
         {showIOSGuide && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 sm:p-4 pointer-events-auto">
-            <div className="bastion-panel w-full max-w-sm max-h-[92dvh] overflow-y-auto rounded-xl p-4 sm:p-5 text-[#f5efe6] shadow-2xl">
+            <div className="goh-panel w-full max-w-sm max-h-[92dvh] overflow-y-auto rounded-xl p-4 sm:p-5 text-[#f5efe6] shadow-2xl">
               <div className="flex items-start justify-between gap-2 mb-3">
                 <div>
                   <h3 className="font-display text-lg font-bold text-[#fbf5e8]">
@@ -89,7 +89,7 @@ export function PWAInstallButton({ variant = 'header' }: PWAInstallButtonProps) 
                   type="button"
                   onClick={() => setShowIOSGuide(false)}
                   aria-label="Cerrar guía de instalación"
-                  className="bastion-btn-secondary h-8 w-8 rounded-lg flex items-center justify-center cursor-pointer shrink-0"
+                  className="goh-btn-secondary h-8 w-8 rounded-lg flex items-center justify-center cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -119,7 +119,7 @@ export function PWAInstallButton({ variant = 'header' }: PWAInstallButtonProps) 
               <button
                 type="button"
                 onClick={() => setShowIOSGuide(false)}
-                className="bastion-btn-primary mt-4 w-full rounded-lg py-2.5 text-xs font-bold cursor-pointer"
+                className="goh-btn-primary mt-4 w-full rounded-lg py-2.5 text-xs font-bold cursor-pointer"
               >
                 ¡Entendido!
               </button>

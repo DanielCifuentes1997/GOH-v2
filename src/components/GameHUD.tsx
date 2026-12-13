@@ -241,7 +241,7 @@ export function GameHUD({
       >
         {/* TOP-LEFT: Hero HP, Castle HP, Gold, Crowns, Location & Army */}
         <div
-          className={`bastion-panel-soft pointer-events-auto rounded-xl order-2 sm:order-1 ${
+          className={`goh-panel-soft pointer-events-auto rounded-xl order-2 sm:order-1 ${
             touchMode
               ? 'px-2.5 py-1.5 w-full sm:w-[206px] space-y-1'
               : 'px-2.5 py-2 sm:px-4 sm:py-3 w-full sm:w-[256px] space-y-1.5 sm:space-y-2'
@@ -523,7 +523,7 @@ export function GameHUD({
 
         {/* TOP-CENTER: Day / Night Indicator, Controls, Wave Preview & Boss Bar */}
         <div className="flex flex-col items-center gap-1.5 sm:gap-2 w-full sm:w-auto max-w-[560px] order-1 sm:order-2">
-          <div className="bastion-panel-soft pointer-events-auto rounded-xl px-2.5 py-1.5 sm:px-4 sm:py-2 w-full sm:w-auto flex items-center justify-between sm:justify-center gap-2 sm:gap-3">
+          <div className="goh-panel-soft pointer-events-auto rounded-xl px-2.5 py-1.5 sm:px-4 sm:py-2 w-full sm:w-auto flex items-center justify-between sm:justify-center gap-2 sm:gap-3">
             <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
               {hud.phase === 'night' ? (
                 <Moon className="w-4 h-4 text-[#93c5fd] shrink-0" aria-hidden="true" />
@@ -687,7 +687,7 @@ export function GameHUD({
 
           {/* Slim 3-Phase Boss HP Bar (Only shows for Night Boss or Nearby Wild Boss <=28m!) */}
           {hud.bossActive && (
-            <div data-testid="boss-hp-bar" className="bastion-panel w-full max-w-[420px] rounded-lg px-3.5 py-2">
+            <div data-testid="boss-hp-bar" className="goh-panel w-full max-w-[420px] rounded-lg px-3.5 py-2">
               <div className="flex items-center justify-between gap-2 text-xs mb-1">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span className="font-display font-bold tracking-wider text-[#fca5a5] truncate">
@@ -727,7 +727,7 @@ export function GameHUD({
           {hud.bannerMessage &&
             (!hud.bossActive || /FASE|JEFE/i.test(hud.bannerMessage)) && (
               <div
-                className={`bastion-panel-soft rounded-md font-semibold text-[#f7e5b7] tracking-wide text-center ${
+                className={`goh-panel-soft rounded-md font-semibold text-[#f7e5b7] tracking-wide text-center ${
                   touchMode
                     ? 'px-2.5 py-0.5 text-[10px] max-w-[300px] truncate'
                     : 'px-3.5 py-1 text-[11px]'
@@ -755,7 +755,7 @@ export function GameHUD({
           aria-modal="true"
           aria-label="Misiones y Ejército"
         >
-          <div className="bastion-panel w-full max-w-2xl max-h-[92dvh] flex flex-col overflow-hidden rounded-xl text-[#f4eee1]">
+          <div className="goh-panel w-full max-w-2xl max-h-[92dvh] flex flex-col overflow-hidden rounded-xl text-[#f4eee1]">
             <div className="shrink-0 flex items-center justify-between gap-2 px-4 py-2.5 sm:px-5 sm:py-3.5 border-b border-[#d6b370]/25 bg-[#121720]">
               <div className="min-w-0">
                 <h2 className="font-display text-base sm:text-xl font-bold text-[#fbf5e8] truncate">
@@ -769,7 +769,7 @@ export function GameHUD({
                 type="button"
                 onClick={onToggleMissions}
                 aria-label="Cerrar misiones"
-                className="bastion-btn-secondary h-8 w-8 rounded-lg flex items-center justify-center cursor-pointer shrink-0"
+                className="goh-btn-secondary h-8 w-8 rounded-lg flex items-center justify-center cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -881,7 +881,7 @@ export function GameHUD({
                     type="button"
                     disabled={hud.totalSoldiersAvailable <= 0}
                     onClick={() => onSetAllSquad(true)}
-                    className="bastion-btn-secondary rounded-md px-2.5 py-1 text-[11px] font-bold cursor-pointer disabled:opacity-40"
+                    className="goh-btn-secondary rounded-md px-2.5 py-1 text-[11px] font-bold cursor-pointer disabled:opacity-40"
                   >
                     Todos
                   </button>
@@ -889,7 +889,7 @@ export function GameHUD({
                     type="button"
                     disabled={hud.squadCount <= 0}
                     onClick={() => onSetAllSquad(false)}
-                    className="bastion-btn-secondary rounded-md px-2.5 py-1 text-[11px] font-bold cursor-pointer disabled:opacity-40"
+                    className="goh-btn-secondary rounded-md px-2.5 py-1 text-[11px] font-bold cursor-pointer disabled:opacity-40"
                   >
                     Ninguno
                   </button>
@@ -926,7 +926,7 @@ export function GameHUD({
                         disabled={row.selected <= 0}
                         onClick={() => onSetUnitSquadCount(row.type, row.selected - 1)}
                         aria-label={`Reducir ${row.label}`}
-                        className="bastion-btn-secondary h-6 w-6 rounded flex items-center justify-center cursor-pointer disabled:opacity-35"
+                        className="goh-btn-secondary h-6 w-6 rounded flex items-center justify-center cursor-pointer disabled:opacity-35"
                       >
                         <Minus className="w-3 h-3" />
                       </button>
@@ -938,7 +938,7 @@ export function GameHUD({
                         disabled={row.selected >= row.available}
                         onClick={() => onSetUnitSquadCount(row.type, row.selected + 1)}
                         aria-label={`Aumentar ${row.label}`}
-                        className="bastion-btn-secondary h-6 w-6 rounded flex items-center justify-center cursor-pointer disabled:opacity-35"
+                        className="goh-btn-secondary h-6 w-6 rounded flex items-center justify-center cursor-pointer disabled:opacity-35"
                       >
                         <Plus className="w-3 h-3" />
                       </button>
@@ -1030,7 +1030,7 @@ export function GameHUD({
           aria-modal="true"
           aria-label="Viaje en Barco"
         >
-          <div className="bastion-panel w-full max-w-lg max-h-[92dvh] flex flex-col overflow-hidden rounded-xl text-[#f4eee1]">
+          <div className="goh-panel w-full max-w-lg max-h-[92dvh] flex flex-col overflow-hidden rounded-xl text-[#f4eee1]">
             <div className="shrink-0 flex items-center justify-between gap-2 px-4 py-2.5 sm:px-5 sm:py-3.5 border-b border-[#d6b370]/25 bg-[#121720]">
               <div className="flex items-center gap-2 min-w-0">
                 <Anchor className="w-4 h-4 sm:w-5 sm:h-5 text-[#f0c76e] shrink-0" aria-hidden="true" />
@@ -1047,7 +1047,7 @@ export function GameHUD({
                 type="button"
                 onClick={onCloseBoatMenu}
                 aria-label="Cerrar menú del barco"
-                className="bastion-btn-secondary h-8 w-8 rounded-lg flex items-center justify-center cursor-pointer shrink-0"
+                className="goh-btn-secondary h-8 w-8 rounded-lg flex items-center justify-center cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1082,7 +1082,7 @@ export function GameHUD({
                         isCurrent
                           ? 'bg-[#1b222c] text-[#86efac] border border-[#4ade80]/30 cursor-default'
                           : opt.unlocked
-                            ? 'bastion-btn-primary'
+                            ? 'goh-btn-primary'
                             : 'bg-[#1a1f28] text-[#64748b] cursor-not-allowed'
                       }`}
                     >
@@ -1108,7 +1108,7 @@ export function GameHUD({
               : 'fixed bottom-24 left-1/2 -translate-x-1/2 z-30 pointer-events-auto w-[min(760px,95vw)]'
           }
         >
-          <div className="bastion-panel w-full max-w-3xl max-h-[90dvh] sm:max-h-[76dvh] flex flex-col overflow-hidden rounded-xl text-[#f4eee1]">
+          <div className="goh-panel w-full max-w-3xl max-h-[90dvh] sm:max-h-[76dvh] flex flex-col overflow-hidden rounded-xl text-[#f4eee1]">
             <div className="shrink-0 flex items-center justify-between gap-2 px-3.5 py-2.5 sm:px-4 sm:py-3 border-b border-[#d6b370]/25 bg-[#121720]">
               <div className="min-w-0">
                 <h3 className="font-display text-sm sm:text-base font-bold text-[#fbf5e8] truncate">
@@ -1130,7 +1130,7 @@ export function GameHUD({
                 type="button"
                 onClick={onCloseFoundation}
                 aria-label="Cerrar menú de construcción"
-                className="bastion-btn-secondary h-8 w-8 rounded-lg flex items-center justify-center cursor-pointer shrink-0"
+                className="goh-btn-secondary h-8 w-8 rounded-lg flex items-center justify-center cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1171,7 +1171,7 @@ export function GameHUD({
                         onClick={onUpgradeFoundation}
                         className={`rounded-lg px-4 py-2.5 text-xs font-bold whitespace-nowrap cursor-pointer ${
                           canAfford
-                            ? 'bastion-btn-primary'
+                            ? 'goh-btn-primary'
                             : 'bg-[#1c222b] text-[#7c8594] border border-white/10 cursor-not-allowed'
                         }`}
                       >
@@ -1280,7 +1280,7 @@ export function GameHUD({
                         onClick={onUpgradeFoundation}
                         className={`rounded-lg px-4 py-2.5 text-xs font-bold whitespace-nowrap cursor-pointer ${
                           canAfford
-                            ? 'bastion-btn-primary'
+                            ? 'goh-btn-primary'
                             : 'bg-[#1c222b] text-[#7c8594] border border-white/10 cursor-not-allowed'
                         }`}
                       >
@@ -1349,7 +1349,7 @@ export function GameHUD({
           (hud.nearbyInteractHint.startsWith('🔒') || hud.nearbyInteractHint.includes('Se desbloquea') ? (
             <div
               data-testid="interact-hint"
-              className="bastion-panel-soft rounded-md px-3.5 py-1 text-xs font-semibold text-[#fca5a5] border-[#ef4444]/45"
+              className="goh-panel-soft rounded-md px-3.5 py-1 text-xs font-semibold text-[#fca5a5] border-[#ef4444]/45"
             >
               {hud.nearbyInteractHint}
             </div>
@@ -1375,7 +1375,7 @@ export function GameHUD({
           !hud.selectedFoundation &&
           !hud.boatMenuOpen &&
           !missionsOpen && (
-            <div className="bastion-panel-soft pointer-events-auto rounded-lg px-2 py-1 flex items-center gap-1.5">
+            <div className="goh-panel-soft pointer-events-auto rounded-lg px-2 py-1 flex items-center gap-1.5">
               <button
                 type="button"
                 tabIndex={-1}
@@ -1408,7 +1408,7 @@ export function GameHUD({
         {hud.squadCount > 0 && !hud.selectedFoundation && !hud.boatMenuOpen && !missionsOpen && (
           <div
             data-testid="squad-orders-bar"
-            className="bastion-panel-soft pointer-events-auto rounded-lg px-2 py-1 flex items-center gap-1"
+            className="goh-panel-soft pointer-events-auto rounded-lg px-2 py-1 flex items-center gap-1"
           >
             <span className="text-[10px] font-bold uppercase tracking-wider text-[#93c5fd] px-1.5 flex items-center gap-1 whitespace-nowrap">
               <Users className="w-3 h-3" aria-hidden="true" />
@@ -1463,7 +1463,7 @@ export function GameHUD({
 
         <div className="flex flex-wrap xl:flex-nowrap items-center justify-center gap-1.5 pointer-events-auto">
           {/* Weapons Switcher (1 / 2 / 3) */}
-          <div className="bastion-panel-soft rounded-xl p-1 flex items-center gap-1">
+          <div className="goh-panel-soft rounded-xl p-1 flex items-center gap-1">
             {WEAPON_ORDER.map((wId) => {
               const cfg = WEAPONS[wId];
               const unlocked = save.weaponsUnlocked[wId];
@@ -1495,7 +1495,7 @@ export function GameHUD({
           </div>
 
           {/* Combat Actions: Atacar | Especial | Dash | Comandante */}
-          <div className="bastion-panel-soft rounded-xl p-1 flex items-center gap-1">
+          <div className="goh-panel-soft rounded-xl p-1 flex items-center gap-1">
             <button
               type="button"
               tabIndex={-1}
@@ -1572,7 +1572,7 @@ export function GameHUD({
           </div>
 
           {/* Place Foundation, Missions/Army, Armory */}
-          <div className="bastion-panel-soft rounded-xl p-1 flex items-center gap-1">
+          <div className="goh-panel-soft rounded-xl p-1 flex items-center gap-1">
             {hud.phase === 'day' && hud.locationKind === 'main' && (
               <button
                 type="button"
@@ -1644,8 +1644,8 @@ export function GameHUD({
               }}
               className={`rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-display font-bold tracking-wide flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 hud.locationKind === 'main'
-                  ? 'bastion-btn-primary'
-                  : 'bastion-btn-secondary opacity-70'
+                  ? 'goh-btn-primary'
+                  : 'goh-btn-secondary opacity-70'
               }`}
             >
               <Bell className="w-4 h-4" aria-hidden="true" />
@@ -1654,7 +1654,7 @@ export function GameHUD({
           )}
 
           {hud.phase === 'night' && (
-            <div className="bastion-panel-soft rounded-xl px-3.5 py-2 text-xs font-semibold text-[#fca5a5] flex items-center gap-1.5 whitespace-nowrap">
+            <div className="goh-panel-soft rounded-xl px-3.5 py-2 text-xs font-semibold text-[#fca5a5] flex items-center gap-1.5 whitespace-nowrap">
               <Shield className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Defendiendo Bastión</span>
             </div>

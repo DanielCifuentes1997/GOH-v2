@@ -135,7 +135,7 @@ export function CodexModal({ ownedRelics, activeCommanderId, onClose }: CodexMod
       aria-modal="true"
       aria-label="Guía Rápida y Códice de GOH — Guardians of the Hold"
     >
-      <div className="bastion-panel w-full max-w-4xl max-h-[92dvh] flex flex-col rounded-xl text-[#f4eee1] overflow-hidden">
+      <div className="goh-panel w-full max-w-4xl max-h-[92dvh] flex flex-col rounded-xl text-[#f4eee1] overflow-hidden">
         {/* Header */}
         <div className="shrink-0 flex items-center justify-between gap-2.5 px-3.5 py-2.5 sm:px-5 sm:py-3.5 border-b border-[#d6b370]/28 bg-[#121720]">
           <div className="flex items-center gap-2 min-w-0">
@@ -153,7 +153,7 @@ export function CodexModal({ ownedRelics, activeCommanderId, onClose }: CodexMod
             type="button"
             onClick={onClose}
             aria-label="Cerrar guía rápida"
-            className="bastion-btn-secondary h-8 w-8 sm:h-9 sm:w-9 rounded-lg flex items-center justify-center cursor-pointer shrink-0"
+            className="goh-btn-secondary h-8 w-8 sm:h-9 sm:w-9 rounded-lg flex items-center justify-center cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -496,7 +496,7 @@ export function CodexModal({ ownedRelics, activeCommanderId, onClose }: CodexMod
           <button
             type="button"
             onClick={onClose}
-            className="bastion-btn-primary rounded-lg px-4 py-1.5 text-xs font-bold cursor-pointer shrink-0"
+            className="goh-btn-primary rounded-lg px-4 py-1.5 text-xs font-bold cursor-pointer shrink-0"
           >
             Volver al Campo
           </button>
