@@ -10,7 +10,8 @@ export const WALL_HALF_THICKNESS = 0.9;
 export const WALL_SEGMENT_CAP = [35, 55, 80] as const;
 // Costo fijo para subir toda la muralla al nivel 2 y al nivel 3; cada nivel pide el castillo al mismo nivel.
 export const WALL_LEVEL_UPGRADE_COST = { 2: 90, 3: 160 } as const;
-export const WALL_SEGMENT_HP = [300, 520, 850] as const;
+// Vida de cada tramo por nivel: medida para que, sin defensas, aguante unos 20-25 s una oleada de su nivel.
+export const WALL_SEGMENT_HP = [3500, 6000, 9000] as const;
 export const WALL_GATE_HP_MULT = 2;
 
 const CASTLE_CLEAR_RADIUS = 8.4;

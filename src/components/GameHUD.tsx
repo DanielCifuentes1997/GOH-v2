@@ -24,6 +24,8 @@ export function GameHUD({
   onToggleWallMode,
   onConfirmWall,
   onResetWall,
+  onUpgradeWall,
+  onRepairWall,
   onSailTo,
   onCloseBoatMenu,
   onStartNight,
@@ -144,6 +146,8 @@ export function GameHUD({
           onBuildOnFoundation={onBuildOnFoundation}
           onUpgradeFoundation={onUpgradeFoundation}
           onCloseFoundation={onCloseFoundation}
+          onUpgradeWall={onUpgradeWall}
+          onRepairWall={onRepairWall}
         />
       )}
 

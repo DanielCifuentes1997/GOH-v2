@@ -869,6 +869,9 @@ export const BUILDING_ORDER: BuildingType[] = [
   'siege_workshop',
 ];
 
+// Edificios del menú de construcción. La muralla sobre cimiento ya no se ofrece: la reemplaza la muralla por tramos.
+export const BUILD_MENU_ORDER: BuildingType[] = BUILDING_ORDER.filter((type) => type !== 'wall');
+
 // ----------------------------------------------------------------------------
 // 4. WEAPONS
 // ----------------------------------------------------------------------------

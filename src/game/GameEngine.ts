@@ -92,6 +92,7 @@ import type {
   UpgradeId,
   Vec2,
   WallDraftInfo,
+  WallInfo,
   WaveDefinition,
   WeaponId,
   WeatherId,
@@ -107,6 +108,8 @@ import {
   resolveWallCollision,
   wallBuildCost,
   wallRepairCost,
+  wallSegmentMaxHp,
+  wallUpgradeCost,
   type WallLayoutCheck,
 } from './WallPlan';
 import { WorldGenerator, type WorldChest } from './WorldGenerator';
@@ -960,7 +963,8 @@ export class GameEngine {
         this.hero.heal(amount, this.combat, this.camera, this.viewportW, this.viewportH, true),
       healNearbySoldiers: (radius, ratio) =>
         this.buildings.healNearbySoldiers(this.hero.pos, locKey, radius, ratio, this.combat),
-      healAllBuildings: (ratio) => this.buildings.healAllLivingBuildings(ratio, this.combat),
+      healAllBuildings: (ratio) =>
+        this.buildings.healAllLivingBuildings(ratio, this.combat) + this.buildings.wall.healStanding(ratio),
       damageEnemy: (enemy, damage, knockbackDir, knockbackStrength, slowFactor, slowDuration, source) =>
         this.enemies.applyDamage(
           enemy,
@@ -1493,6 +1497,75 @@ export class GameEngine {
     this.audio.playBuild();
     this.cancelWallMode();
     this.showBanner(`¡Muralla levantada! ${count} tramos (-${cost} Oro)`, 3.0);
+    this.emitHud();
+    this.emitMinimap();
+  }
+
+  private buildWallInfo(): WallInfo {
+    const wall = this.buildings.wall;
+    const nextLevel = wall.level + 1;
+    return {
+      exists: wall.hasWall(),
+      level: wall.level,
+      segments: wall.segments.length,
+      ownedSegments: wall.ownedSegments,
+      segmentMaxHp: wallSegmentMaxHp(wall.level, false),
+      repairCost: wall.hasWall() ? wallRepairCost(wall.segments) : 0,
+      upgradeCost: wallUpgradeCost(wall.level, this.buildings.castleLevel),
+      nextLevelCastleRequired: nextLevel <= 3 ? nextLevel : null,
+    };
+  }
+
+  // Sube toda la muralla un nivel a costo fijo; pide que el castillo ya tenga ese nivel.
+  public upgradeWall(): void {
+    if (this.screen !== 'playing') return;
+    const wall = this.buildings.wall;
+    if (this.phase !== 'day') {
+      this.showBanner('Solo puedes mejorar la muralla durante el Día', 2.4);
+    } else if (!wall.hasWall()) {
+      this.showBanner('Primero construye la muralla con el botón Muralla', 2.4);
+    } else if (wall.level >= 3) {
+      this.showBanner('La muralla ya está en el nivel máximo', 2.4);
+    } else {
+      const cost = wallUpgradeCost(wall.level, this.buildings.castleLevel);
+      if (cost === null) {
+        this.showBanner(`Para la muralla nivel ${wall.level + 1} necesitas el castillo en nivel ${wall.level + 1}`, 2.8);
+      } else if (this.gold < cost) {
+        this.showBanner(`Necesitas ${cost} Oro para mejorar la muralla`, 2.4);
+      } else {
+        this.gold -= cost;
+        wall.setLevel(wall.level + 1);
+        this.audio.playUpgrade();
+        this.showBanner(`¡Muralla mejorada a nivel ${wall.level}! (-${cost} Oro)`, 3.0);
+      }
+    }
+    this.emitHud();
+  }
+
+  // Repara la muralla con el oro que alcance: primero los huecos y luego los tramos más dañados.
+  public repairWall(): void {
+    if (this.screen !== 'playing') return;
+    const wall = this.buildings.wall;
+    const total = wall.hasWall() ? wallRepairCost(wall.segments) : 0;
+    if (this.phase !== 'day') {
+      this.showBanner('Solo puedes reparar la muralla durante el Día', 2.4);
+    } else if (total === 0) {
+      this.showBanner('La muralla no tiene daños', 2.2);
+    } else {
+      const { spent, repaired } = wall.repair(this.gold);
+      if (repaired === 0) {
+        this.showBanner(`Necesitas oro para reparar la muralla (total ${total} Oro)`, 2.6);
+      } else {
+        this.gold -= spent;
+        this.audio.playBuild();
+        this.showBanner(
+          spent < total
+            ? `Reparaste ${repaired} tramos (-${spent} Oro). Falta oro para el resto`
+            : `Muralla reparada (-${spent} Oro)`,
+          3.0,
+        );
+      }
+    }
     this.emitHud();
     this.emitMinimap();
   }
@@ -2640,12 +2713,7 @@ export class GameEngine {
       terrainRegion,
       controlScheme: this.getControlScheme(),
       wallDraft: this.buildWallDraftInfo(),
-      wall: {
-        exists: this.buildings.wall.hasWall(),
-        level: this.buildings.wall.level,
-        segments: this.buildings.wall.segments.length,
-        ownedSegments: this.buildings.wall.ownedSegments,
-      },
+      wall: this.buildWallInfo(),
     });
   }
 

@@ -2,7 +2,7 @@ import {
   Lock,
   X,
 } from 'lucide-react';
-import { BUILDINGS, BUILDING_ORDER, CASTLE_LEVELS } from '../../game/config';
+import { BUILDINGS, BUILD_MENU_ORDER, CASTLE_LEVELS } from '../../game/config';
 import { getBuildingActionCost, getCastleUpgradeCost, isBuildingUnlocked } from '../../game/rules';
 import type { BuildingCategory } from '../../game/types';
 import type { GameHUDProps } from './hudProps';
@@ -21,6 +21,8 @@ type BuildPanelProps = Pick<
   | 'onBuildOnFoundation'
   | 'onUpgradeFoundation'
   | 'onCloseFoundation'
+  | 'onUpgradeWall'
+  | 'onRepairWall'
 >;
 
 // Panel de construcción: mejorar el castillo, elegir edificio para un cimiento o mejorar uno existente.
@@ -31,6 +33,8 @@ export function BuildPanel({
   onBuildOnFoundation,
   onUpgradeFoundation,
   onCloseFoundation,
+  onUpgradeWall,
+  onRepairWall,
 }: BuildPanelProps) {
   const selected = hud.selectedFoundation;
   if (!selected) return null;
@@ -52,7 +56,7 @@ export function BuildPanel({
                 ? `Castillo Central (Nivel ${selected.level}/3)`
                 : selected.buildingType
                   ? `${BUILDINGS[selected.buildingType].name} (Nivel ${selected.level}/3)`
-                  : 'Cimiento de Construcción (18 Edificios)'}
+                  : `Cimiento de Construcción (${BUILD_MENU_ORDER.length} Edificios)`}
             </h3>
             <p className="text-[11px] text-[#b8ae9c] truncate">
               {selected.isCastle
@@ -119,11 +123,62 @@ export function BuildPanel({
           </div>
         )}
 
+        {selected.isCastle && (
+          <div data-testid="castle-wall-section" className="mt-3 pt-3 border-t border-[#d6b370]/20 flex flex-col gap-2">
+            <div className="text-xs font-bold text-[#f0c76e]">Muralla</div>
+            {!hud.wall.exists ? (
+              <div className="text-xs text-[#b8ae9c]">Aún no tienes muralla. Constrúyela con el botón Muralla.</div>
+            ) : (
+              <>
+                <div className="text-xs text-[#d6cbb8]">
+                  Nivel <span className="font-mono-num font-bold text-white">{hud.wall.level}/3</span> ·{' '}
+                  <span className="font-mono-num font-bold text-white">{hud.wall.segments}</span> tramos · Vida por tramo{' '}
+                  <span className="font-mono-num font-bold text-white">{hud.wall.segmentMaxHp}</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {hud.wall.level >= 3 ? (
+                    <span className="text-xs text-[#86efac] font-semibold">Muralla en nivel máximo</span>
+                  ) : (
+                    <button
+                      type="button"
+                      data-testid="wall-upgrade-btn"
+                      disabled={hud.wall.upgradeCost === null || hud.gold < hud.wall.upgradeCost}
+                      onClick={onUpgradeWall}
+                      className={`rounded-lg px-3 py-2 text-xs font-bold whitespace-nowrap ${
+                        hud.wall.upgradeCost !== null && hud.gold >= hud.wall.upgradeCost
+                          ? 'goh-btn-primary cursor-pointer'
+                          : 'bg-[#1c222b] text-[#7c8594] border border-white/10 cursor-not-allowed'
+                      }`}
+                    >
+                      {hud.wall.upgradeCost === null
+                        ? `Subir muralla: requiere castillo nivel ${hud.wall.nextLevelCastleRequired}`
+                        : `Subir nivel de muralla · ${hud.wall.upgradeCost} Oro`}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    data-testid="wall-repair-btn"
+                    disabled={hud.wall.repairCost === 0}
+                    onClick={onRepairWall}
+                    className={`rounded-lg px-3 py-2 text-xs font-bold whitespace-nowrap ${
+                      hud.wall.repairCost > 0
+                        ? 'goh-btn-secondary cursor-pointer'
+                        : 'bg-[#1c222b] text-[#7c8594] border border-white/10 cursor-not-allowed'
+                    }`}
+                  >
+                    {hud.wall.repairCost > 0 ? `Reparar muralla · ${hud.wall.repairCost} Oro` : 'Muralla sin daños'}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
         {/* Case B: Empty Foundation -> 11 Buildings grouped by Economía / Defensa / Ejército */}
         {!selected.isCastle && !selected.buildingType && (
           <div className="mt-3 space-y-3">
             {BUILDING_GROUPS.map((grp) => {
-              const groupItems = BUILDING_ORDER.filter((b) => BUILDINGS[b].category === grp.key);
+              const groupItems = BUILD_MENU_ORDER.filter((b) => BUILDINGS[b].category === grp.key);
               return (
                 <div key={grp.key}>
                   <div className={`text-[11px] font-bold uppercase tracking-wider mb-1.5 ${grp.colorClass}`}>

@@ -112,8 +112,8 @@ test('la mejora de la muralla tiene costo fijo y pide el castillo al mismo nivel
   assert.equal(wallUpgradeCost(2, 2), null);
   assert.equal(wallUpgradeCost(2, 3), 160);
   assert.equal(wallUpgradeCost(3, 3), null);
-  assert.deepEqual([1, 2, 3].map((l) => wallSegmentMaxHp(l, false)), [300, 520, 850]);
-  assert.equal(wallSegmentMaxHp(2, true), 1040);
+  assert.deepEqual([1, 2, 3].map((l) => wallSegmentMaxHp(l, false)), [3500, 6000, 9000]);
+  assert.equal(wallSegmentMaxHp(2, true), 12000);
 });
 
 test('reparar cobra la vida perdida de cada tramo y la puerta destruida a su precio', () => {

@@ -391,6 +391,7 @@ export function DesktopActionBar({
             >
               <Castle className="w-3.5 h-3.5 text-[#f0c76e]" aria-hidden="true" />
               <span>{hud.wallDraft ? 'Cancelar muralla' : hud.wall.exists ? 'Reorganizar muralla' : 'Muralla'}</span>
+              {!hud.wallDraft && hud.wall.repairCost > 0 && <span className="text-[#fbbf24] font-bold">(dañada)</span>}
             </button>
           )}
 

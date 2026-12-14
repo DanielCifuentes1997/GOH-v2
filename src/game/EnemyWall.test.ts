@@ -23,13 +23,29 @@ function circlePath(radius: number, steps = 90): { gate: Vec2; path: Vec2[] } {
   return { gate: { x: radius, z: 0 }, path };
 }
 
+// Para no simular minutos, los tramos usan una vida baja fija: 300 y la puerta el doble.
 function simulate(type: EnemyType, seconds: number, prepare?: (b: BuildingSystem) => void, gateSide = false) {
   const buildings = new BuildingSystem('emerald');
   const { gate, path } = gateSide ? { gate: { x: 0, z: 22 }, path: rotatedCircle(22) } : circlePath(22);
   buildings.wall.build(gate, path);
+  for (const s of buildings.wall.segments) {
+    s.maxHp = s.isGate ? 600 : 300;
+    s.hp = s.maxHp;
+  }
   prepare?.(buildings);
 
-  const enemies = new EnemyManager('emerald', [portal], 'normal');
+  // Con la puerta en el camino, el portal apunta al centro de la puerta para no caer justo en una esquina.
+  let usedPortal = portal;
+  if (gateSide) {
+    const g = buildings.wall.segments.find((s) => s.isGate)!;
+    const mid = { x: (g.a.x + g.b.x) / 2, z: (g.a.z + g.b.z) / 2 };
+    const r = Math.hypot(mid.x, mid.z);
+    usedPortal = {
+      pos: new THREE.Vector3((mid.x / r) * 60, 0, (mid.z / r) * 60),
+      waypoints: [{ x: (mid.x / r) * 30, z: (mid.z / r) * 30 }, { x: 0, z: 0 }],
+    } as unknown as WorldPortal;
+  }
+  const enemies = new EnemyManager('emerald', [usedPortal], 'normal');
   const wave = {
     night: 1,
     factionId: 'iron_legion',

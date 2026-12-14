@@ -301,6 +301,8 @@ export default function App() {
           onToggleWallMode={() => engineRef.current?.toggleWallMode()}
           onConfirmWall={() => engineRef.current?.confirmWall()}
           onResetWall={() => engineRef.current?.resetWallDraft()}
+          onUpgradeWall={() => engineRef.current?.upgradeWall()}
+          onRepairWall={() => engineRef.current?.repairWall()}
           onSailTo={(destId) => engineRef.current?.sailToDestination(destId)}
           onCloseBoatMenu={() => engineRef.current?.closeBoatMenu()}
           onStartNight={() => engineRef.current?.triggerStartNight()}

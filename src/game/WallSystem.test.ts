@@ -21,8 +21,8 @@ test('construir la muralla deja todos los tramos con vida completa y la puerta c
   assert.equal(wall.ownedSegments, 34);
   assert.equal(wall.gateOwned, true);
   assert.equal(wall.segments[0].isGate, true);
-  assert.equal(wall.segments[0].maxHp, 600);
-  assert.ok(wall.segments.slice(1).every((s) => s.hp === 300 && s.maxHp === 300));
+  assert.equal(wall.segments[0].maxHp, 7000);
+  assert.ok(wall.segments.slice(1).every((s) => s.hp === 3500 && s.maxHp === 3500));
 });
 
 test('guardar y restaurar conserva forma, nivel, saldo y daño de cada tramo', () => {

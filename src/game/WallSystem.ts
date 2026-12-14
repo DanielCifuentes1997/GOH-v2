@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { groundHeightAt } from './rules';
 import type { BiomeId, SavedWallState, Vec2 } from './types';
 import {
+  WALL_GATE_COST,
   WALL_SEGMENT_CAP,
+  WALL_SEGMENT_COST,
   buildWallSegments,
   wallSegmentMaxHp,
   type WallSegmentGeometry,
@@ -102,6 +104,46 @@ export class WallSystem {
     this.ownedSegments = Math.max(this.ownedSegments, segments.length - 1);
     this.gateOwned = true;
     this.rebuildMeshes();
+  }
+
+  // Sube toda la muralla de nivel: los tramos en pie ganan la vida extra del nivel; los huecos siguen siendo huecos.
+  setLevel(level: number): void {
+    this.level = level;
+    for (const s of this.segments) {
+      const newMax = wallSegmentMaxHp(level, s.isGate);
+      if (s.hp > 0) s.hp = Math.min(newMax, s.hp + (newMax - s.maxHp));
+      s.maxHp = newMax;
+    }
+    this.rebuildMeshes();
+  }
+
+  // Repara con el oro disponible: primero los huecos y luego los tramos más dañados. Devuelve el oro gastado.
+  repair(availableGold: number): { spent: number; repaired: number } {
+    const damaged = this.segments
+      .filter((s) => s.hp < s.maxHp)
+      .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp);
+    let spent = 0;
+    let repaired = 0;
+    for (const s of damaged) {
+      const price = Math.ceil((s.isGate ? WALL_GATE_COST : WALL_SEGMENT_COST) * (1 - Math.max(0, s.hp) / s.maxHp));
+      if (spent + price > availableGold) continue;
+      spent += price;
+      s.hp = s.maxHp;
+      repaired++;
+    }
+    if (repaired > 0) this.rebuildMeshes();
+    return { spent, repaired };
+  }
+
+  // Cura una fracción de la vida máxima a los tramos en pie que estén dañados. Devuelve cuántos curó.
+  healStanding(ratio: number): number {
+    let healed = 0;
+    for (const s of this.segments) {
+      if (s.hp <= 0 || s.hp >= s.maxHp) continue;
+      s.hp = Math.min(s.maxHp, s.hp + s.maxHp * ratio);
+      healed++;
+    }
+    return healed;
   }
 
   // Daña un tramo; al llegar a cero queda un hueco en la muralla.
