@@ -33,7 +33,6 @@ import {
 import { addLordXp, applyDawnOptionBonuses } from './Phase4Progression';
 import { createPlacementPreviewPad } from './ProceduralModels';
 import {
-  clampToCircleArea,
   clampToPlayableIsland,
   computeCrownBankingOnDawn,
   computeDawnCrownReward,
@@ -53,8 +52,6 @@ import {
   groundHeightAt,
   isInsideSwampLakeAmbush,
   pickDawnEvent,
-  remoteIslandGroundHeight,
-  resolveObstacleCollisions,
   rollDawnWeather,
   rollLordUpgradeChoices,
   rollRelicDrop,
@@ -101,7 +98,9 @@ import type {
   WorldZoneLocation,
 } from './types';
 import { WeatherFX } from './WeatherFX';
-import { WorldGenerator } from './WorldGenerator';
+import { getCaveExitSpawn, getSailingPose, planVoyage } from './Voyage';
+import { WorldGenerator, type WorldChest } from './WorldGenerator';
+import { clampToLocation, findInteractTarget, getGroundYAt, getLocationKey, getLocationLabel } from './WorldLocation';
 
 export interface EngineCallbacks {
   onHudUpdate: (hud: HudSnapshot) => void;
@@ -367,61 +366,18 @@ export class GameEngine {
   // --------------------------------------------------------------------------
 
   private getCurrentLocationKey(): string {
-    if (this.location.kind === 'cave') return this.location.caveId;
-    if (this.location.kind === 'island') return this.location.islandId;
-    return 'main';
+    return getLocationKey(this.location);
   }
 
   private getLocationLabel(): string {
-    if (this.location.kind === 'cave') {
-      return this.world.getCaveById(this.location.caveId)?.layout.name ?? 'Cueva Subterránea';
-    }
-    if (this.location.kind === 'island') {
-      return this.world.getBoatIslandById(this.location.islandId)?.layout.name ?? 'Isla Remota';
-    }
-    return BIOMES[this.biomeId].name;
+    return getLocationLabel(this.location, this.world, this.biomeId);
   }
 
-  private getGroundYForLocation = (x: number, z: number): number => {
-    if (this.location.kind === 'cave') return 0;
-    if (this.location.kind === 'island') {
-      const isl = this.world.getBoatIslandById(this.location.islandId);
-      if (isl) {
-        return remoteIslandGroundHeight(x - isl.layout.center.x, z - isl.layout.center.z, isl.layout.radius);
-      }
-    }
-    return groundHeightAt(x, z, this.biomeId);
-  };
+  private getGroundYForLocation = (x: number, z: number): number =>
+    getGroundYAt(this.location, this.world, this.biomeId, x, z);
 
-  private clampPosForLocation = (x: number, z: number, pad: number): Vec2 => {
-    const skipSolidProps = pad < 0;
-    const effectivePad = Math.abs(pad);
-    let cx = x;
-    let cz = z;
-
-    if (!skipSolidProps) {
-      const locKey = this.getCurrentLocationKey();
-      const solids = this.world.solidObstaclesByLocation[locKey];
-      if (solids && solids.length > 0) {
-        const resolved = resolveObstacleCollisions(cx, cz, effectivePad, solids);
-        cx = resolved.x;
-        cz = resolved.z;
-      }
-    }
-
-    if (this.location.kind === 'cave') {
-      const cave = this.world.getCaveById(this.location.caveId);
-      const r = cave ? cave.layout.roomRadius - 1.5 - effectivePad : 21;
-      return clampToCircleArea(cx, cz, 0, 0, r);
-    }
-    if (this.location.kind === 'island') {
-      const isl = this.world.getBoatIslandById(this.location.islandId);
-      if (isl) {
-        return clampToCircleArea(cx, cz, isl.layout.center.x, isl.layout.center.z, isl.layout.radius - 3.5 - effectivePad);
-      }
-    }
-    return clampToPlayableIsland(cx, cz, this.biomeId, effectivePad);
-  };
+  private clampPosForLocation = (x: number, z: number, pad: number): Vec2 =>
+    clampToLocation(this.location, this.world, this.biomeId, x, z, pad);
 
   // --------------------------------------------------------------------------
   // BIOME LOADING & MATCH START / RESET
@@ -1516,20 +1472,8 @@ export class GameEngine {
     this.enemies.setActiveLocation(parentLoc);
 
     if (cave) {
-      let targetX = 0;
-      let targetZ = 0;
-      if (parentLoc !== 'main') {
-        const isl = this.world.getBoatIslandById(parentLoc);
-        if (isl) {
-          targetX = isl.layout.center.x;
-          targetZ = isl.layout.center.z;
-        }
-      }
-      const inwardDir = new THREE.Vector2(targetX - cave.entrancePos.x, targetZ - cave.entrancePos.z).normalize();
-      const sx = cave.entrancePos.x + inwardDir.x * 6.5;
-      const sz = cave.entrancePos.z + inwardDir.y * 6.5;
-      const sy = this.getGroundYForLocation(sx, sz);
-      this.hero.teleportTo(sx, sy, sz, Math.atan2(inwardDir.x, inwardDir.y));
+      const spawn = getCaveExitSpawn(cave, this.world);
+      this.hero.teleportTo(spawn.x, this.getGroundYForLocation(spawn.x, spawn.z), spawn.z, spawn.yaw);
     } else {
       this.hero.teleportTo(0, groundHeightAt(0, 8.2, this.biomeId), 8.2, 0);
     }
@@ -1569,70 +1513,34 @@ export class GameEngine {
     this.placingFoundation = false;
     this.placementGhost.group.visible = false;
 
-    const startPos = this.world.boatGroup.position.clone();
-    let endPos: THREE.Vector3;
-    let disembarkPos: THREE.Vector3;
-
-    if (destId === 'main') {
-      endPos = this.world.mainBoatAnchorPos.clone();
-      disembarkPos = this.world.mainDockPos.clone().add(new THREE.Vector3(-2.5, 0, -4.5));
-      disembarkPos.y = groundHeightAt(disembarkPos.x, disembarkPos.z, this.biomeId);
-    } else {
-      const targetIsl = this.world.getBoatIslandById(destId)!;
-      endPos = targetIsl.boatAnchorPos.clone();
-      const towardCenter = new THREE.Vector2(
-        targetIsl.layout.center.x - targetIsl.dockPos.x,
-        targetIsl.layout.center.z - targetIsl.dockPos.z,
-      ).normalize();
-      const dx = targetIsl.dockPos.x + towardCenter.x * 5.2;
-      const dz = targetIsl.dockPos.z + towardCenter.y * 5.2;
-      disembarkPos = new THREE.Vector3(
-        dx,
-        remoteIslandGroundHeight(dx - targetIsl.layout.center.x, dz - targetIsl.layout.center.z, targetIsl.layout.radius),
-        dz,
-      );
-    }
-
+    const plan = planVoyage(destId, this.world, this.biomeId);
+    if (!plan) return;
     this.sailing = {
       targetId: destId,
-      startPos,
-      endPos,
-      disembarkPos,
+      startPos: this.world.boatGroup.position.clone(),
+      endPos: plan.endPos,
+      disembarkPos: plan.disembarkPos,
       progress: 0,
       duration: 2.35,
       wakeTimer: 0,
     };
 
-    const destLabel =
-      destId === 'main'
-        ? BIOMES[this.biomeId].name
-        : this.world.getBoatIslandById(destId)?.layout.name ?? 'Isla Remota';
     this.audio.playDash();
-    this.showBanner(`Zarpando hacia ${destLabel}...`, 2.4);
+    this.showBanner(`Zarpando hacia ${plan.destinationLabel}...`, 2.4);
     this.emitHud();
   }
 
   private updateSailing(dt: number): void {
     if (!this.sailing) return;
     this.sailing.progress = Math.min(1, this.sailing.progress + dt / this.sailing.duration);
-    const t = this.sailing.progress;
-    const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-
-    const bx = THREE.MathUtils.lerp(this.sailing.startPos.x, this.sailing.endPos.x, eased);
-    const bz = THREE.MathUtils.lerp(this.sailing.startPos.z, this.sailing.endPos.z, eased);
-    const by = -0.2 + Math.sin(this.elapsed * 5.0) * 0.14;
-    const yaw = Math.atan2(
-      this.sailing.endPos.x - this.sailing.startPos.x,
-      this.sailing.endPos.z - this.sailing.startPos.z,
-    );
+    const pose = getSailingPose(this.sailing.startPos, this.sailing.endPos, this.sailing.progress, this.elapsed);
+    const { boatX: bx, boatY: by, boatZ: bz, yaw } = pose;
 
     this.world.boatGroup.position.set(bx, by, bz);
     this.world.boatGroup.rotation.y = yaw;
-    this.world.boatGroup.rotation.z = Math.sin(this.elapsed * 4.2) * 0.06;
+    this.world.boatGroup.rotation.z = pose.roll;
 
-    const heroX = bx + Math.sin(yaw) * 1.4;
-    const heroZ = bz + Math.cos(yaw) * 1.4;
-    this.hero.teleportTo(heroX, by + 1.0, heroZ, yaw);
+    this.hero.teleportTo(pose.heroX, by + 1.0, pose.heroZ, yaw);
     this.buildings.positionSquadOnBoat(this.world.boatGroup.position, yaw);
 
     this.sailing.wakeTimer -= dt;
@@ -1679,97 +1587,35 @@ export class GameEngine {
       return;
     }
 
+    const target = findInteractTarget({
+      heroPos: this.hero.pos,
+      location: this.location,
+      world: this.world,
+      buildings: this.buildings,
+      foundationRadius: 5.8,
+    });
     const locKey = this.getCurrentLocationKey();
 
-    // 1. Check nearby unopened treasure chest in current location
-    for (const c of this.world.chests) {
-      if (c.opened || c.locationKey !== locKey) continue;
-      const openRadius = c.tier === 'boss' ? 5.2 : 4.5;
-      if (Math.hypot(this.hero.pos.x - c.pos.x, this.hero.pos.z - c.pos.z) <= openRadius) {
-        const remainingGuards = countRemainingChestGuardians(c.pos, c.tier, locKey, this.enemies.enemies);
-        if (remainingGuards > 0) {
-          this.enemies.alertGuardiansNear(locKey, c.pos.x, c.pos.z, 20, 10);
-          this.combat.spawnGroundRing(c.pos.x, c.pos.y, c.pos.z, 3.8, 0xef4444, 0.5, undefined, true);
-          this.audio.playHitImpact(false);
-          this.showBanner(
-            remainingGuards === 1
-              ? 'Cofre sellado — Derrota al guardián que lo protege antes de abrirlo'
-              : `Cofre sellado — Derrota a los ${remainingGuards} guardianes que lo protegen`,
-            2.8,
-          );
-          this.emitHud();
-          return;
-        }
-        c.opened = true;
-        this.runChestsOpened += 1;
-        this.audio.playChestOpen();
-        const diff = DIFFICULTIES[this.difficulty];
-        const goldAmt = Math.max(6, Math.round(c.gold * diff.killGoldMult));
-        this.addGold(goldAmt, c.pos);
-        if (c.crowns > 0) this.addCrowns(c.crowns, c.pos);
-        const xpGain = c.tier === 'boss' ? 55 : c.tier === 'epic' ? 35 : c.tier === 'hard' ? 22 : 12;
-        this.grantLordXp(xpGain, c.pos);
-        this.combat.spawnBurst(
-          c.pos.clone().add(new THREE.Vector3(0, 1.4, 0)),
-          c.tier === 'boss' ? 0xff4560 : 0xffd24c,
-          c.tier === 'boss' ? 36 : 22,
-          c.tier === 'boss' ? 9.5 : 7.5,
-          c.tier === 'boss' ? 1.3 : 1.0,
-          0.65,
-        );
-        const droppedRelic =
-          c.tier === 'boss' ||
-          (c.tier === 'epic' && Math.random() < 0.65) ||
-          (c.tier === 'hard' && Math.random() < 0.25)
-            ? this.grantRelicFrom(c.tier === 'boss' ? 'boss' : 'high_chest', c.pos)
-            : null;
-        if (!droppedRelic) {
-          this.showBanner(
-            c.crowns > 0
-              ? `¡${c.label}: +${goldAmt} Oro y +${c.crowns} Coronas!`
-              : `¡${c.label}: +${goldAmt} Oro!`,
-            3.4,
-          );
-        }
-        this.evaluateMissions();
-        this.emitHud();
-        this.emitMinimap();
-        return;
-      }
-    }
-
-    // 2. If inside Cave: check Exit Portal
-    if (this.location.kind === 'cave') {
-      const cave = this.world.getCaveById(this.location.caveId);
-      if (cave && Math.hypot(this.hero.pos.x - cave.exitPortalPos.x, this.hero.pos.z - cave.exitPortalPos.z) <= 5.5) {
-        this.exitCaveToSurface();
-        return;
-      }
+    if (target?.kind === 'chest') {
+      this.openChest(target.chest, locKey);
       return;
     }
-
-    // 3. Check Cave Entrances in current surface location (Main Island OR Remote Boat Island!)
-    for (const cave of this.world.caves) {
-      if (cave.parentLocation !== locKey) continue;
-      if (Math.hypot(this.hero.pos.x - cave.entrancePos.x, this.hero.pos.z - cave.entrancePos.z) <= 6.2) {
-        this.enterCave(cave.layout.id);
-        return;
-      }
-    }
-
-    // 4. If on Remote Boat Island: check Island Dock -> return menu
-    if (this.location.kind === 'island') {
-      const isl = this.world.getBoatIslandById(this.location.islandId);
-      if (isl && Math.hypot(this.hero.pos.x - isl.dockPos.x, this.hero.pos.z - isl.dockPos.z) <= 6.8) {
-        this.boatMenuOpen = !this.boatMenuOpen;
-        this.emitHud();
-        return;
-      }
+    if (target?.kind === 'caveExit') {
+      this.exitCaveToSurface();
       return;
     }
-
-    // 5. On Main Island: Check Harbor Dock
-    if (Math.hypot(this.hero.pos.x - this.world.mainDockPos.x, this.hero.pos.z - this.world.mainDockPos.z) <= 7.0) {
+    if (this.location.kind === 'cave') return;
+    if (target?.kind === 'caveEntrance') {
+      this.enterCave(target.cave.layout.id);
+      return;
+    }
+    if (target?.kind === 'islandDock') {
+      this.boatMenuOpen = !this.boatMenuOpen;
+      this.emitHud();
+      return;
+    }
+    if (this.location.kind === 'island') return;
+    if (target?.kind === 'mainDock') {
       if (this.phase !== 'day') {
         this.showBanner('Solo puedes zarpar en barco durante el Día', 2.4);
       } else {
@@ -1779,13 +1625,11 @@ export class GameEngine {
       return;
     }
 
-    // 6. Check nearby Foundation or Castle (Build / Upgrade Menu)
-    const near = this.buildings.getNearestFoundation(this.hero.pos, 5.8);
-    if (near === 'castle') {
+    if (target?.kind === 'castle') {
       this.selectedFoundationId = this.selectedFoundationId === 'castle' ? null : 'castle';
       this.emitHud();
-    } else if (near) {
-      this.selectedFoundationId = this.selectedFoundationId === near.id ? null : near.id;
+    } else if (target?.kind === 'foundation') {
+      this.selectedFoundationId = this.selectedFoundationId === target.slot.id ? null : target.slot.id;
       this.emitHud();
     } else {
       const kl = getControlKeyLabels(this.getControlScheme());
@@ -1795,6 +1639,58 @@ export class GameEngine {
       );
       this.emitHud();
     }
+  }
+
+  // Abre el cofre si ya no lo protege ningún guardián: oro, coronas, XP del Señor y posible reliquia.
+  private openChest(c: WorldChest, locKey: string): void {
+    const remainingGuards = countRemainingChestGuardians(c.pos, c.tier, locKey, this.enemies.enemies);
+    if (remainingGuards > 0) {
+      this.enemies.alertGuardiansNear(locKey, c.pos.x, c.pos.z, 20, 10);
+      this.combat.spawnGroundRing(c.pos.x, c.pos.y, c.pos.z, 3.8, 0xef4444, 0.5, undefined, true);
+      this.audio.playHitImpact(false);
+      this.showBanner(
+        remainingGuards === 1
+          ? 'Cofre sellado — Derrota al guardián que lo protege antes de abrirlo'
+          : `Cofre sellado — Derrota a los ${remainingGuards} guardianes que lo protegen`,
+        2.8,
+      );
+      this.emitHud();
+      return;
+    }
+    c.opened = true;
+    this.runChestsOpened += 1;
+    this.audio.playChestOpen();
+    const diff = DIFFICULTIES[this.difficulty];
+    const goldAmt = Math.max(6, Math.round(c.gold * diff.killGoldMult));
+    this.addGold(goldAmt, c.pos);
+    if (c.crowns > 0) this.addCrowns(c.crowns, c.pos);
+    const xpGain = c.tier === 'boss' ? 55 : c.tier === 'epic' ? 35 : c.tier === 'hard' ? 22 : 12;
+    this.grantLordXp(xpGain, c.pos);
+    this.combat.spawnBurst(
+      c.pos.clone().add(new THREE.Vector3(0, 1.4, 0)),
+      c.tier === 'boss' ? 0xff4560 : 0xffd24c,
+      c.tier === 'boss' ? 36 : 22,
+      c.tier === 'boss' ? 9.5 : 7.5,
+      c.tier === 'boss' ? 1.3 : 1.0,
+      0.65,
+    );
+    const droppedRelic =
+      c.tier === 'boss' ||
+      (c.tier === 'epic' && Math.random() < 0.65) ||
+      (c.tier === 'hard' && Math.random() < 0.25)
+        ? this.grantRelicFrom(c.tier === 'boss' ? 'boss' : 'high_chest', c.pos)
+        : null;
+    if (!droppedRelic) {
+      this.showBanner(
+        c.crowns > 0
+          ? `¡${c.label}: +${goldAmt} Oro y +${c.crowns} Coronas!`
+          : `¡${c.label}: +${goldAmt} Oro!`,
+        3.4,
+      );
+    }
+    this.evaluateMissions();
+    this.emitHud();
+    this.emitMinimap();
   }
 
   private getNearbyInteractHint(): string | null {
@@ -1809,7 +1705,6 @@ export class GameEngine {
       difficulty: this.difficulty,
       heroPos: this.hero.pos,
       location: this.location,
-      locationKey: this.getCurrentLocationKey(),
       night: this.night,
       world: this.world,
       enemies: this.enemies,

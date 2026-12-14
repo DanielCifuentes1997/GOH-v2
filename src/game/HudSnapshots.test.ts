@@ -37,7 +37,6 @@ function hintContext(overrides: Partial<InteractHintContext> = {}): InteractHint
     difficulty: 'normal',
     heroPos: new THREE.Vector3(0, 0, 0),
     location: { kind: 'main' },
-    locationKey: 'main',
     night: 1,
     world: fakeWorld(),
     enemies: { enemies: [], getLivingCountInLocation: () => 0 } as unknown as InteractHintContext['enemies'],

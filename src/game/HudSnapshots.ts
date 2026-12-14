@@ -16,6 +16,7 @@ import type {
   WorldZoneLocation,
 } from './types';
 import type { WorldGenerator } from './WorldGenerator';
+import { findInteractTarget, getLocationKey } from './WorldLocation';
 
 type WorldView = Pick<
   WorldGenerator,
@@ -93,7 +94,6 @@ export interface InteractHintContext {
   difficulty: DifficultyId;
   heroPos: THREE.Vector3;
   location: WorldZoneLocation;
-  locationKey: string;
   night: number;
   world: WorldView;
   enemies: EnemiesView;
@@ -102,70 +102,57 @@ export interface InteractHintContext {
 
 // Texto de la acción disponible cerca del héroe (abrir cofre, entrar a cueva, zarpar, construir...).
 export function getNearbyInteractHint(ctx: InteractHintContext): string | null {
-  const { heroPos, location, locationKey, world, buildings } = ctx;
   if (ctx.screen !== 'playing' || !ctx.heroAlive || ctx.isSailing) return null;
 
   const kl = getControlKeyLabels(ctx.controlScheme);
   const ik = kl.interact;
 
   if (ctx.placingFoundation) {
-    const cost = getFoundationCost(ctx.difficulty, buildings.foundations.length);
+    const cost = getFoundationCost(ctx.difficulty, ctx.buildings.foundations.length);
     return ctx.placementValid
       ? `[${kl.moveShort}] Mover · [${kl.confirmFoundation}] Colocar Cimiento (${cost} Oro) · [${kl.foundation}] Cancelar`
       : `No válido: ${ctx.placementReason ?? 'Terreno bloqueado'} · [${kl.moveShort}] Mover · [${kl.foundation}] Cancelar`;
   }
 
-  for (const c of world.chests) {
-    const openRadius = c.tier === 'boss' ? 5.2 : 4.5;
-    if (!c.opened && c.locationKey === locationKey && Math.hypot(heroPos.x - c.pos.x, heroPos.z - c.pos.z) <= openRadius) {
-      const remainingGuards = countRemainingChestGuardians(c.pos, c.tier, locationKey, ctx.enemies.enemies);
+  const target = findInteractTarget({
+    heroPos: ctx.heroPos,
+    location: ctx.location,
+    world: ctx.world,
+    buildings: ctx.buildings,
+    foundationRadius: 5.5,
+  });
+  if (!target) return null;
+
+  switch (target.kind) {
+    case 'chest': {
+      const c = target.chest;
+      const remainingGuards = countRemainingChestGuardians(c.pos, c.tier, getLocationKey(ctx.location), ctx.enemies.enemies);
       if (remainingGuards > 0) {
         return `🔒 Cofre sellado — Derrota a ${remainingGuards === 1 ? '1 guardián' : `${remainingGuards} guardianes`} para abrirlo`;
       }
       const tag = c.tier === 'boss' ? 'COFRE DE JEFE' : 'Cofre';
       return `[${ik}] Abrir ${tag}: ${c.label}`;
     }
-  }
-
-  if (location.kind === 'cave') {
-    const cave = world.getCaveById(location.caveId);
-    if (cave && Math.hypot(heroPos.x - cave.exitPortalPos.x, heroPos.z - cave.exitPortalPos.z) <= 5.5) {
+    case 'caveExit':
       return `[${ik}] Salir de la Caverna a la superficie`;
-    }
-    return null;
-  }
-
-  for (const cave of world.caves) {
-    if (cave.parentLocation !== locationKey) continue;
-    if (Math.hypot(heroPos.x - cave.entrancePos.x, heroPos.z - cave.entrancePos.z) <= 6.2) {
-      if (ctx.night < cave.layout.unlockNight) {
-        return `${cave.layout.name} (Se desbloquea en Noche ${cave.layout.unlockNight})`;
+    case 'caveEntrance': {
+      const layout = target.cave.layout;
+      if (ctx.night < layout.unlockNight) {
+        return `${layout.name} (Se desbloquea en Noche ${layout.unlockNight})`;
       }
-      return `[${ik}] Entrar a ${cave.layout.name} (${cave.layout.difficultyLabel})`;
+      return `[${ik}] Entrar a ${layout.name} (${layout.difficultyLabel})`;
     }
-  }
-
-  if (location.kind === 'island') {
-    const isl = world.getBoatIslandById(location.islandId);
-    if (isl && Math.hypot(heroPos.x - isl.dockPos.x, heroPos.z - isl.dockPos.z) <= 6.8) {
+    case 'islandDock':
       return `[${ik}] Subir al Barco (Volver o cambiar isla)`;
-    }
-    return null;
+    case 'mainDock':
+      return `[${ik}] Puerto del Alba — Zarpar en Barco`;
+    case 'castle':
+      return ctx.buildings.castleLevel < 3 ? `[${ik}] Mejorar Castillo` : null;
+    case 'foundation':
+      if (!target.slot.buildingType) return `[${ik}] Abrir menú de Construcción`;
+      if (target.slot.level < 3) return `[${ik}] Mejorar edificio (Nv.${target.slot.level})`;
+      return null;
   }
-
-  if (Math.hypot(heroPos.x - world.mainDockPos.x, heroPos.z - world.mainDockPos.z) <= 7.0) {
-    return `[${ik}] Puerto del Alba — Zarpar en Barco`;
-  }
-
-  const near = buildings.getNearestFoundation(heroPos, 5.5);
-  if (near === 'castle') {
-    return buildings.castleLevel < 3 ? `[${ik}] Mejorar Castillo` : null;
-  }
-  if (near) {
-    if (!near.buildingType) return `[${ik}] Abrir menú de Construcción`;
-    if (near.level < 3) return `[${ik}] Mejorar edificio (Nv.${near.level})`;
-  }
-  return null;
 }
 
 // Estado de cada misión para el panel de misiones.

@@ -19,8 +19,9 @@ async function goldValue(page: Page): Promise<number> {
 
 async function run(page: Page): Promise<void> {
   step = 'pantalla de título';
-  await page.goto(URL, { waitUntil: 'load', timeout: 60_000 });
-  await page.getByText('¡Entendido, a jugar!').click({ timeout: 60_000 });
+  // Con el render por software y el equipo cargado la primera carga puede tardar más de un minuto.
+  await page.goto(URL, { waitUntil: 'commit', timeout: 120_000 });
+  await page.getByText('¡Entendido, a jugar!').click({ timeout: 180_000 });
   await page.getByText('Jugar — Isla Esmeralda').first().click();
 
   step = 'entrar a la partida';
@@ -33,6 +34,15 @@ async function run(page: Page): Promise<void> {
   await page.waitForTimeout(2500);
   await page.keyboard.up('KeyS');
   log('héroe movido');
+
+  step = 'interactuar';
+  await page.keyboard.press('KeyE');
+  await page.waitForTimeout(600);
+  if (await page.getByTestId('build-menu-panel').isVisible()) {
+    await page.keyboard.press('Escape');
+    await page.getByTestId('build-menu-panel').waitFor({ state: 'hidden', timeout: 5_000 });
+  }
+  log('interacción con E');
 
   step = 'colocar cimiento';
   const buildMenu = page.getByTestId('build-menu-panel');
