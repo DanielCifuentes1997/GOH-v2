@@ -72,7 +72,6 @@ import type {
   CommanderId,
   ControlScheme,
   DangerZoneInfo,
-  DangerZoneTier,
   DawnEventConfig,
   DayCheckpoint,
   DayNightPhase,
@@ -194,7 +193,6 @@ export class GameEngine {
   private selectedFoundationId: string | null = null;
   private bannerMessage: string | null = null;
   private bannerTimer = 0;
-  private lastDangerTier: DangerZoneTier = 0;
 
   // Phase 4: Commander, Relics (6 slots), Lord Leveling, Weather 3D & Dawn Events
   private weatherFX!: WeatherFX;
@@ -436,7 +434,6 @@ export class GameEngine {
     this.lakeAmbushActive = false;
     this.pendingCrowns = 0;
     this.modalPaused = false;
-    this.lastDangerTier = 0;
 
     // Reset Phase 4 run state
     this.commanderId = save.settings.commanderId ?? 'aldric';
@@ -715,7 +712,6 @@ export class GameEngine {
       this.audio,
       cp.squadOrder ?? 'follow',
     );
-    this.lastDangerTier = 0;
     this.enemies.setActiveLocation('main');
 
     this.activeDawnEvent = null;
@@ -2202,8 +2198,6 @@ export class GameEngine {
       this.hudThrottleTimer += realDt;
       if (this.hudThrottleTimer >= 0.1) {
         this.hudThrottleTimer = 0;
-        const currentDz = this.computeCurrentDangerZone();
-        this.lastDangerTier = currentDz.tier;
         this.emitHud();
       }
       this.minimapThrottleTimer += realDt;
