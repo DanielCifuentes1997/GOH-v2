@@ -2426,89 +2426,10 @@ export class GameEngine {
             },
           );
 
-          // Southwest Swamp Ambush Lake: wading splash FX + aquatic monster ambush + clear reward!
-          if (this.location.kind === 'main' && this.hero.isAlive()) {
-            const hx = this.hero.pos.x;
-            const hz = this.hero.pos.z;
-            const distLake = Math.hypot(hx - SWAMP_AMBUSH_LAKE.x, hz - SWAMP_AMBUSH_LAKE.z);
-            if (distLake <= SWAMP_AMBUSH_LAKE.outerRadius && (Math.abs(moveX) > 0.05 || Math.abs(moveZ) > 0.05)) {
-              if (Math.random() < simDt * 8) {
-                this.combat.spawnBurst(
-                  new THREE.Vector3(hx, SWAMP_AMBUSH_LAKE.waterY + 0.06, hz),
-                  0x5eead4,
-                  3,
-                  3.2,
-                  0.45,
-                  0.32,
-                  3,
-                );
-              }
-            }
-            if (
-              isInsideSwampLakeAmbush(hx, hz, this.location.kind) &&
-              this.lakeAmbushTriggeredCycle < this.chestRespawnCycle
-            ) {
-              this.lakeAmbushTriggeredCycle = this.chestRespawnCycle;
-              this.lakeAmbushActive = true;
-              const cycleScale = getChestCycleScaling(this.chestRespawnCycle).guardianScaleMult;
-              this.enemies.spawnLakeAmbush(
-                SWAMP_AMBUSH_LAKE.x,
-                SWAMP_AMBUSH_LAKE.z,
-                SWAMP_AMBUSH_LAKE.waterY,
-                hx,
-                hz,
-                this.night,
-                cycleScale,
-                this.combat,
-                this.audio,
-              );
-              this.combat.addShake(0.48);
-              this.showBanner('¡EMBOSCADA EN EL LAGO! ¡Monstruos emergen del agua!', 3.8);
-            }
-            if (this.lakeAmbushActive && !this.enemies.hasAliveLakeAmbushers()) {
-              this.lakeAmbushActive = false;
-              const rewardPos = this.hero.pos.clone();
-              this.addGold(45, rewardPos);
-              this.addCrowns(8, rewardPos);
-              this.grantLordXp(35, rewardPos);
-              this.combat.spawnBurst(rewardPos.clone().add(new THREE.Vector3(0, 1.4, 0)), 0xfacc15, 22, 7.5, 1.0, 0.65, 5);
-              this.audio.playChestOpen();
-              this.showBanner('¡Lago Sombrío despejado! +45 Oro y +8 Coronas', 3.4);
-            }
-          }
+          this.updateSwampLakeAmbush(simDt, moveX, moveZ);
         }
 
-        // Check Defeat (Castle destroyed)
-        if (this.buildings.castleHp <= 0) {
-          if (this.defeatBeatTimer === 0) {
-            this.defeatBeatTimer = 0.55;
-            this.combat.addShake(0.75);
-            this.combat.spawnBurst(new THREE.Vector3(0, 4.5, 0), 0xff5a1f, 38, 11, 1.4, 0.75);
-          } else {
-            this.defeatBeatTimer -= realDt;
-            if (this.defeatBeatTimer <= 0) {
-              this.finishRun(false);
-            }
-          }
-        }
-
-        // Check Night Clear -> Dawn Transition
-        if (this.phase === 'night' && this.enemies.getRemainingNightEnemies() === 0 && this.buildings.castleHp > 0) {
-          this.triggerDawnSequence();
-        }
-
-        // Dawn sequence -> Next Day OR Victory!
-        if (this.phase === 'dawn') {
-          this.dawnTimer -= realDt;
-          if (this.dawnTimer <= 0) {
-            const biome = BIOMES[this.biomeId];
-            if (!this.isInfinite && this.night >= biome.nights) {
-              this.finishRun(true);
-            } else {
-              this.prepareDayWave(this.night + 1);
-            }
-          }
-        }
+        this.updateRunOutcome(realDt);
       }
 
       this.input.dashQueued = false;
@@ -2540,6 +2461,94 @@ export class GameEngine {
       this.frameId = requestAnimationFrame(this.tick);
     }
   };
+
+  // Lago del pantano: salpicaduras al caminar, emboscada una vez por ciclo de cofres y premio al despejarla.
+  private updateSwampLakeAmbush(simDt: number, moveX: number, moveZ: number): void {
+    if (this.location.kind === 'main' && this.hero.isAlive()) {
+      const hx = this.hero.pos.x;
+      const hz = this.hero.pos.z;
+      const distLake = Math.hypot(hx - SWAMP_AMBUSH_LAKE.x, hz - SWAMP_AMBUSH_LAKE.z);
+      if (distLake <= SWAMP_AMBUSH_LAKE.outerRadius && (Math.abs(moveX) > 0.05 || Math.abs(moveZ) > 0.05)) {
+        if (Math.random() < simDt * 8) {
+          this.combat.spawnBurst(
+            new THREE.Vector3(hx, SWAMP_AMBUSH_LAKE.waterY + 0.06, hz),
+            0x5eead4,
+            3,
+            3.2,
+            0.45,
+            0.32,
+            3,
+          );
+        }
+      }
+      if (
+        isInsideSwampLakeAmbush(hx, hz, this.location.kind) &&
+        this.lakeAmbushTriggeredCycle < this.chestRespawnCycle
+      ) {
+        this.lakeAmbushTriggeredCycle = this.chestRespawnCycle;
+        this.lakeAmbushActive = true;
+        const cycleScale = getChestCycleScaling(this.chestRespawnCycle).guardianScaleMult;
+        this.enemies.spawnLakeAmbush(
+          SWAMP_AMBUSH_LAKE.x,
+          SWAMP_AMBUSH_LAKE.z,
+          SWAMP_AMBUSH_LAKE.waterY,
+          hx,
+          hz,
+          this.night,
+          cycleScale,
+          this.combat,
+          this.audio,
+        );
+        this.combat.addShake(0.48);
+        this.showBanner('¡EMBOSCADA EN EL LAGO! ¡Monstruos emergen del agua!', 3.8);
+      }
+      if (this.lakeAmbushActive && !this.enemies.hasAliveLakeAmbushers()) {
+        this.lakeAmbushActive = false;
+        const rewardPos = this.hero.pos.clone();
+        this.addGold(45, rewardPos);
+        this.addCrowns(8, rewardPos);
+        this.grantLordXp(35, rewardPos);
+        this.combat.spawnBurst(rewardPos.clone().add(new THREE.Vector3(0, 1.4, 0)), 0xfacc15, 22, 7.5, 1.0, 0.65, 5);
+        this.audio.playChestOpen();
+        this.showBanner('¡Lago Sombrío despejado! +45 Oro y +8 Coronas', 3.4);
+      }
+    }
+  }
+
+  // Derrota si cae el castillo, amanecer al limpiar la noche y paso al día siguiente o victoria.
+  private updateRunOutcome(realDt: number): void {
+    // Check Defeat (Castle destroyed)
+    if (this.buildings.castleHp <= 0) {
+      if (this.defeatBeatTimer === 0) {
+        this.defeatBeatTimer = 0.55;
+        this.combat.addShake(0.75);
+        this.combat.spawnBurst(new THREE.Vector3(0, 4.5, 0), 0xff5a1f, 38, 11, 1.4, 0.75);
+      } else {
+        this.defeatBeatTimer -= realDt;
+        if (this.defeatBeatTimer <= 0) {
+          this.finishRun(false);
+        }
+      }
+    }
+
+    // Check Night Clear -> Dawn Transition
+    if (this.phase === 'night' && this.enemies.getRemainingNightEnemies() === 0 && this.buildings.castleHp > 0) {
+      this.triggerDawnSequence();
+    }
+
+    // Dawn sequence -> Next Day OR Victory!
+    if (this.phase === 'dawn') {
+      this.dawnTimer -= realDt;
+      if (this.dawnTimer <= 0) {
+        const biome = BIOMES[this.biomeId];
+        if (!this.isInfinite && this.night >= biome.nights) {
+          this.finishRun(true);
+        } else {
+          this.prepareDayWave(this.night + 1);
+        }
+      }
+    }
+  }
 
   // --------------------------------------------------------------------------
   // HUD & MINIMAP SNAPSHOT EMISSION
