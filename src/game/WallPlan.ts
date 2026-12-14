@@ -245,6 +245,35 @@ export function findBlockingSegment<T extends WallSegmentGeometry & { hp: number
   return best;
 }
 
+// Centro del hueco (tramo destruido) más cercano dentro de maxDist; null si no hay ninguno.
+export function nearestWallGap<T extends WallSegmentGeometry & { hp: number }>(
+  from: Vec2,
+  segments: T[],
+  maxDist: number,
+): Vec2 | null {
+  let best: Vec2 | null = null;
+  let bestDist = maxDist;
+  for (const s of segments) {
+    if (s.hp > 0) continue;
+    const mid = { x: (s.a.x + s.b.x) / 2, z: (s.a.z + s.b.z) / 2 };
+    const d = dist(from, mid);
+    if (d <= bestDist) {
+      bestDist = d;
+      best = mid;
+    }
+  }
+  return best;
+}
+
+// Punto del tramo más cercano a una posición.
+export function closestPointOnSegment(p: Vec2, a: Vec2, b: Vec2): Vec2 {
+  const abx = b.x - a.x;
+  const abz = b.z - a.z;
+  const lenSq = abx * abx + abz * abz;
+  const t = lenSq === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * abx + (p.z - a.z) * abz) / lenSq));
+  return { x: a.x + abx * t, z: a.z + abz * t };
+}
+
 // Empuja un punto fuera de los tramos en pie (con su grosor). Si allowGate es true, la puerta no bloquea.
 export function resolveWallCollision<T extends WallSegmentGeometry & { hp: number }>(
   x: number,

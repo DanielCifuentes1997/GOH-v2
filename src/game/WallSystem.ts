@@ -45,6 +45,7 @@ export class WallSystem {
   gate: Vec2 | null = null;
   path: Vec2[] = [];
   segments: WallSegmentState[] = [];
+  onSegmentDestroyed: ((segment: WallSegmentState) => void) | null = null;
 
   private bodies: THREE.InstancedMesh;
   private merlons: THREE.InstancedMesh;
@@ -101,6 +102,16 @@ export class WallSystem {
     this.ownedSegments = Math.max(this.ownedSegments, segments.length - 1);
     this.gateOwned = true;
     this.rebuildMeshes();
+  }
+
+  // Daña un tramo; al llegar a cero queda un hueco en la muralla.
+  damageSegment(segment: WallSegmentState, amount: number): void {
+    if (segment.hp <= 0 || amount <= 0) return;
+    segment.hp = Math.max(0, segment.hp - amount);
+    if (segment.hp === 0) {
+      this.rebuildMeshes();
+      this.onSegmentDestroyed?.(segment);
+    }
   }
 
   private placeSegment(mesh: THREE.InstancedMesh, index: number, seg: WallSegmentGeometry, height: number, depth: number, lift = 0): void {

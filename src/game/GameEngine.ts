@@ -104,6 +104,7 @@ import {
   WALL_SEGMENT_CAP,
   checkWallLayout,
   distancePointToSegment,
+  resolveWallCollision,
   wallBuildCost,
   wallRepairCost,
   type WallLayoutCheck,
@@ -394,8 +395,19 @@ export class GameEngine {
   private getGroundYForLocation = (x: number, z: number): number =>
     getGroundYAt(this.location, this.world, this.biomeId, x, z);
 
+  // Aliados y héroe: la muralla los frena pero la puerta los deja pasar.
   private clampPosForLocation = (x: number, z: number, pad: number): Vec2 =>
-    clampToLocation(this.location, this.world, this.biomeId, x, z, pad);
+    this.applyWallCollision(clampToLocation(this.location, this.world, this.biomeId, x, z, pad), pad, true);
+
+  // Enemigos: la puerta también los frena. Los voladores (pad negativo) pasan por encima.
+  private clampEnemyPosForLocation = (x: number, z: number, pad: number): Vec2 =>
+    this.applyWallCollision(clampToLocation(this.location, this.world, this.biomeId, x, z, pad), pad, false);
+
+  private applyWallCollision(p: Vec2, pad: number, allowGate: boolean): Vec2 {
+    const wall = this.buildings?.wall;
+    if (pad < 0 || this.location.kind !== 'main' || !wall?.hasWall()) return p;
+    return resolveWallCollision(p.x, p.z, Math.abs(pad), wall.segments, allowGate);
+  }
 
   // --------------------------------------------------------------------------
   // BIOME LOADING & MATCH START / RESET
@@ -429,6 +441,9 @@ export class GameEngine {
     this.scene.add(this.world.root);
 
     this.buildings = new BuildingSystem(biomeId);
+    this.buildings.wall.onSegmentDestroyed = (segment) => {
+      this.showBanner(segment.isGate ? '¡Derribaron la puerta de la muralla!' : '¡Un tramo de la muralla cayó!', 2.6);
+    };
     this.scene.add(this.buildings.root);
     this.scene.add(this.buildings.soldiersRoot);
 
@@ -2350,7 +2365,7 @@ export class GameEngine {
             this.combat,
             this.audio,
             this.getGroundYForLocation,
-            this.clampPosForLocation,
+            this.clampEnemyPosForLocation,
             (lostName) => {
               this.showBanner(`¡${lostName} destruido permanentemente! (Cimiento intacto)`, 3.2);
             },

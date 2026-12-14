@@ -33,6 +33,8 @@ import type {
   Vec2,
   WaveDefinition,
 } from './types';
+import { WALL_HALF_THICKNESS, closestPointOnSegment, findBlockingSegment, nearestWallGap } from './WallPlan';
+import type { WallSegmentState } from './WallSystem';
 import type { WorldPortal } from './WorldGenerator';
 
 export interface ActiveEnemy {
@@ -89,6 +91,17 @@ interface PendingSpawn {
   portalIndex: number;
   spawnAt: number;
 }
+
+type NightTarget = {
+  kind: 'castle' | 'building' | 'soldier' | 'hero';
+  pos: THREE.Vector3;
+  extraRadius: number;
+  building?: FoundationSlot;
+  soldier?: AlliedSoldier;
+};
+
+// Radio en el que un enemigo frenado por la muralla busca un hueco antes de ponerse a romperla.
+const WALL_GAP_SEARCH_RADIUS = 35;
 
 export interface HeroDamageInterface {
   pos: THREE.Vector3;
@@ -719,8 +732,21 @@ export class EnemyManager {
       const dz = target.pos.z - e.pos.z;
       const distToTarget = Math.hypot(dx, dz);
       const effectiveAttackDist = e.attackRange + target.extraRadius;
+      const wallPlan = this.planAroundWall(e, target, distToTarget <= effectiveAttackDist, buildings);
 
-      if (distToTarget <= effectiveAttackDist) {
+      if (wallPlan?.kind === 'attack') {
+        const cp = closestPointOnSegment(e.pos, wallPlan.segment.a, wallPlan.segment.b);
+        const dSeg = Math.hypot(cp.x - e.pos.x, cp.z - e.pos.z);
+        if (dSeg <= e.attackRange + WALL_HALF_THICKNESS + 0.4) {
+          e.rig.root.rotation.y = Math.atan2(cp.x - e.pos.x, cp.z - e.pos.z);
+          if (e.attackTimer <= 0) {
+            e.attackTimer = e.attackCooldown;
+            this.attackWallSegment(e, wallPlan.segment, cp, buildings, soldiers, hero, combat, audio, onBuildingPermanentLoss);
+          }
+        } else {
+          this.stepToward(e, cp.x, cp.z, dt);
+        }
+      } else if (distToTarget <= effectiveAttackDist) {
         e.rig.root.rotation.y = Math.atan2(dx, dz);
         if (e.attackTimer <= 0) {
           e.attackTimer = e.attackCooldown;
@@ -754,6 +780,10 @@ export class EnemyManager {
             moveX = wp.x;
             moveZ = wp.z;
           }
+        }
+        if (wallPlan?.kind === 'detour') {
+          moveX = wallPlan.goal.x;
+          moveZ = wallPlan.goal.z;
         }
 
         const mdx = moveX - e.pos.x;
@@ -1201,18 +1231,81 @@ export class EnemyManager {
     e.rig.visualGroup.rotation.z = Math.sin(elapsed * 2 + e.id) * 0.04;
   }
 
+  // Si un tramo en pie le tapa el camino a un enemigo de tierra, busca un hueco cercano o ataca ese tramo.
+  // Los enemigos a distancia que ya tienen el objetivo a su alcance disparan por encima de la muralla.
+  private planAroundWall(
+    e: ActiveEnemy,
+    target: NightTarget,
+    targetInRange: boolean,
+    buildings: BuildingSystem,
+  ): { kind: 'attack'; segment: WallSegmentState } | { kind: 'detour'; goal: Vec2 } | null {
+    const wall = buildings.wall;
+    if (e.isFlying || !wall.hasWall()) return null;
+    if (targetInRange && ENEMIES[e.type].projectileKind) return null;
+
+    let goal: Vec2 = target.pos;
+    if (target.kind === 'castle' && e.waypointIndex < e.waypoints.length) {
+      goal = e.waypoints[e.waypointIndex];
+    }
+    const blocking = findBlockingSegment(e.pos, goal, wall.segments);
+    if (!blocking) return null;
+
+    const gap = nearestWallGap(e.pos, wall.segments, WALL_GAP_SEARCH_RADIUS);
+    if (gap && !findBlockingSegment(e.pos, gap, wall.segments)) {
+      return { kind: 'detour', goal: gap };
+    }
+    return { kind: 'attack', segment: blocking };
+  }
+
+  private stepToward(e: ActiveEnemy, x: number, z: number, dt: number): void {
+    const mdx = x - e.pos.x;
+    const mdz = z - e.pos.z;
+    const mDist = Math.hypot(mdx, mdz) || 1;
+    const moveStep = e.speed * e.slowFactor * this.weatherSpeedMult * dt;
+    e.pos.x += (mdx / mDist) * Math.min(moveStep, mDist);
+    e.pos.z += (mdz / mDist) * Math.min(moveStep, mDist);
+    e.rig.root.rotation.y = Math.atan2(mdx, mdz);
+    e.walkCycle += moveStep * 1.8;
+  }
+
+  private attackWallSegment(
+    e: ActiveEnemy,
+    segment: WallSegmentState,
+    point: Vec2,
+    buildings: BuildingSystem,
+    soldiers: AlliedSoldier[],
+    hero: HeroDamageInterface,
+    combat: CombatAndFX,
+    audio: AudioManager,
+    onBuildingPermanentLoss: (name: string) => void,
+  ): void {
+    const cfg = ENEMIES[e.type];
+    const gy = groundHeightAt(point.x, point.z, this.biomeId);
+    if (cfg.projectileKind) {
+      this.fireEnemyProjectile(
+        e,
+        cfg.projectileKind,
+        { kind: 'wall', pos: new THREE.Vector3(point.x, gy + 1.2, point.z), wallSegment: segment },
+        buildings,
+        soldiers,
+        hero,
+        combat,
+        audio,
+        onBuildingPermanentLoss,
+      );
+      return;
+    }
+    const dmg = e.type === 'brute' ? Math.round(e.damage * 1.85) : e.damage;
+    buildings.wall.damageSegment(segment, dmg);
+    combat.spawnBurst(new THREE.Vector3(point.x, gy + 1.3, point.z), 0xd6d3d1, 5, 4, 0.6, 0.28);
+  }
+
   private pickNightTarget(
     e: ActiveEnemy,
     buildings: BuildingSystem,
     soldiers: AlliedSoldier[],
     hero: HeroDamageInterface,
-  ): {
-    kind: 'castle' | 'building' | 'soldier' | 'hero';
-    pos: THREE.Vector3;
-    extraRadius: number;
-    building?: FoundationSlot;
-    soldier?: AlliedSoldier;
-  } {
+  ): NightTarget {
     const cfg = ENEMIES[e.type];
     const priority = cfg.targetPriority;
 
@@ -1312,10 +1405,11 @@ export class EnemyManager {
     e: ActiveEnemy,
     kind: 'darkBolt' | 'javelin' | 'arrow' | 'fireBomb',
     target: {
-      kind: 'castle' | 'building' | 'soldier' | 'hero';
+      kind: 'castle' | 'building' | 'soldier' | 'hero' | 'wall';
       pos: THREE.Vector3;
       building?: FoundationSlot;
       soldier?: AlliedSoldier;
+      wallSegment?: WallSegmentState;
     },
     buildings: BuildingSystem,
     soldiers: AlliedSoldier[],
@@ -1381,6 +1475,9 @@ export class EnemyManager {
               buildings.damageCastle(e.damage, combat);
             }
           }
+          if (target.kind === 'wall' && target.wallSegment) {
+            buildings.wall.damageSegment(target.wallSegment, e.damage);
+          }
           return;
         }
 
@@ -1392,6 +1489,8 @@ export class EnemyManager {
           buildings.damageSoldier(target.soldier, e.damage, combat, true);
         } else if (target.kind === 'castle') {
           buildings.damageCastle(e.damage, combat);
+        } else if (target.kind === 'wall' && target.wallSegment) {
+          buildings.wall.damageSegment(target.wallSegment, e.damage);
         }
       },
     });
