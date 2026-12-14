@@ -30,7 +30,7 @@ interface TouchControlsProps {
   onInteract: () => void;
   onConfirmPlacement: () => void;
   onTogglePlacementMode: () => void;
-  onToggleWallMode: () => void;
+  onWallButton: () => void;
   onSelectWeapon: (id: WeaponId) => void;
   onToggleMissions: () => void;
   onStartNight: () => void;
@@ -49,7 +49,7 @@ export function TouchControls({
   onInteract,
   onConfirmPlacement,
   onTogglePlacementMode,
-  onToggleWallMode,
+  onWallButton,
   onSelectWeapon,
   onToggleMissions,
   onStartNight,
@@ -223,10 +223,10 @@ export function TouchControls({
           <button
             type="button"
             data-testid="touch-wall-mode-btn"
-            onClick={onToggleWallMode}
-            aria-label={hud.wall.exists ? 'Reorganizar la muralla' : 'Construir la muralla'}
+            onClick={onWallButton}
+            aria-label={hud.wall.exists ? 'Abrir el menú de la muralla' : 'Construir la muralla'}
             className={`h-9 rounded-lg px-2.5 text-[11px] font-bold flex items-center gap-1 border ${
-              hud.wallDraft
+              hud.wallDraft || hud.wall.menuOpen
                 ? 'bg-[#065f46] text-[#d1fae5] border-[#34d399]'
                 : 'bg-[#151c26]/92 text-[#fde68a] border-[#d6b370]/35'
             }`}

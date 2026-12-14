@@ -18,6 +18,9 @@ export interface GameHUDProps {
   onResetWall: () => void;
   onUpgradeWall: () => void;
   onRepairWall: () => void;
+  onWallButton: () => void;
+  onReorganizeWall: () => void;
+  onCloseWallMenu: () => void;
   onSailTo: (destId: 'main' | string) => void;
   onCloseBoatMenu: () => void;
   onStartNight: () => void;

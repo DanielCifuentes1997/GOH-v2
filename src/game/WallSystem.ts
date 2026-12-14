@@ -2,10 +2,9 @@ import * as THREE from 'three';
 import { groundHeightAt } from './rules';
 import type { BiomeId, SavedWallState, Vec2 } from './types';
 import {
-  WALL_GATE_COST,
   WALL_SEGMENT_CAP,
-  WALL_SEGMENT_COST,
   buildWallSegments,
+  segmentRepairPrice,
   wallSegmentMaxHp,
   type WallSegmentGeometry,
   type WallSegmentIssue,
@@ -62,6 +61,7 @@ export class WallSystem {
       stoneMaterial(0x646b75),
       MAX_SEGMENTS * MERLONS_PER_SEGMENT,
     );
+    this.bodies.userData.foundationId = 'wall';
     for (const mesh of [this.bodies, this.merlons]) {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
@@ -86,6 +86,13 @@ export class WallSystem {
     );
     this.previewGate.visible = false;
     this.previewRoot.add(this.previewGate);
+  }
+
+  // Piezas de la muralla que responden al clic o al toque para abrir su menú.
+  clickTargets(): THREE.Object3D[] {
+    const targets: THREE.Object3D[] = [this.bodies];
+    if (this.gateGroup) targets.push(...this.gateGroup.children);
+    return targets;
   }
 
   hasWall(): boolean {
@@ -122,17 +129,17 @@ export class WallSystem {
     const damaged = this.segments
       .filter((s) => s.hp < s.maxHp)
       .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp);
-    let spent = 0;
+    let exact = 0;
     let repaired = 0;
     for (const s of damaged) {
-      const price = Math.ceil((s.isGate ? WALL_GATE_COST : WALL_SEGMENT_COST) * (1 - Math.max(0, s.hp) / s.maxHp));
-      if (spent + price > availableGold) continue;
-      spent += price;
+      const price = segmentRepairPrice(s);
+      if (Math.ceil(exact + price - 1e-9) > availableGold) continue;
+      exact += price;
       s.hp = s.maxHp;
       repaired++;
     }
     if (repaired > 0) this.rebuildMeshes();
-    return { spent, repaired };
+    return { spent: Math.ceil(exact - 1e-9), repaired };
   }
 
   // Cura una fracción de la vida máxima a los tramos en pie que estén dañados. Devuelve cuántos curó.
@@ -203,6 +210,9 @@ export class WallSystem {
     const gateSeg = this.segments.find((s) => s.isGate);
     if (gateSeg && gateSeg.hp > 0) {
       this.gateGroup = this.createGateModel(gateSeg, h);
+      this.gateGroup.traverse((o) => {
+        o.userData.foundationId = 'wall';
+      });
       this.root.add(this.gateGroup);
     }
   }

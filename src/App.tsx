@@ -303,6 +303,9 @@ export default function App() {
           onResetWall={() => engineRef.current?.resetWallDraft()}
           onUpgradeWall={() => engineRef.current?.upgradeWall()}
           onRepairWall={() => engineRef.current?.repairWall()}
+          onWallButton={() => engineRef.current?.pressWallButton()}
+          onReorganizeWall={() => engineRef.current?.reorganizeWall()}
+          onCloseWallMenu={() => engineRef.current?.closeWallMenu()}
           onSailTo={(destId) => engineRef.current?.sailToDestination(destId)}
           onCloseBoatMenu={() => engineRef.current?.closeBoatMenu()}
           onStartNight={() => engineRef.current?.triggerStartNight()}
@@ -363,7 +366,7 @@ export default function App() {
             onInteract={() => engineRef.current?.triggerInteractFromHud()}
             onConfirmPlacement={() => engineRef.current?.confirmPlacementFromHud()}
             onTogglePlacementMode={() => engineRef.current?.togglePlacementMode()}
-            onToggleWallMode={() => engineRef.current?.toggleWallMode()}
+            onWallButton={() => engineRef.current?.pressWallButton()}
             onSelectWeapon={(wId) => engineRef.current?.selectWeapon(wId)}
             onToggleMissions={() => {
               setShowArmory(false);

@@ -68,3 +68,16 @@ test('la muralla vieja sobre cimiento ya no aparece en el menú de construcción
   assert.ok(!BUILD_MENU_ORDER.includes('wall'));
   assert.equal(BUILD_MENU_ORDER.length, BUILDING_ORDER.length - 1);
 });
+
+test('los rasguños se cobran en proporción y se redondea una sola vez, no 1 de oro por tramo', () => {
+  const wall = builtWall();
+  for (let i = 1; i <= 10; i++) wall.segments[i].hp = 3500 * 0.99;
+  assert.equal(wallRepairCost(wall.segments), 1);
+  assert.deepEqual(wall.repair(1), { spent: 1, repaired: 10 });
+});
+
+test('reparar nunca cuesta más que construir esos tramos', () => {
+  const wall = builtWall();
+  for (const s of wall.segments) s.hp = 0;
+  assert.equal(wallRepairCost(wall.segments), 30 + (wall.segments.length - 1) * 4);
+});

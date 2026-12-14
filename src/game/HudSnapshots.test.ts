@@ -44,6 +44,7 @@ function hintContext(overrides: Partial<InteractHintContext> = {}): InteractHint
       foundations: [],
       castleLevel: 1,
       getNearestFoundation: () => null,
+      wall: { segments: [] },
     } as unknown as InteractHintContext['buildings'],
     ...overrides,
   };
@@ -154,6 +155,7 @@ test('cerca del castillo sin mejorar al máximo se ofrece mejorarlo', () => {
         foundations: [],
         castleLevel: 1,
         getNearestFoundation: () => 'castle',
+        wall: { segments: [] },
       } as unknown as InteractHintContext['buildings'],
     }),
   );

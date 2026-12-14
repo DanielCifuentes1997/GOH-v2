@@ -214,15 +214,19 @@ export interface WallSegmentHealth {
   isGate: boolean;
 }
 
-// Reparar cuesta la fracción de vida perdida por el precio del tramo (o de la puerta); un tramo destruido, el precio completo.
+// Precio exacto de reparar un tramo: la fracción de vida perdida por su precio (4 el tramo, 30 la puerta).
+export function segmentRepairPrice(s: WallSegmentHealth): number {
+  if (s.hp >= s.maxHp) return 0;
+  const price = s.isGate ? WALL_GATE_COST : WALL_SEGMENT_COST;
+  return price * (1 - Math.max(0, s.hp) / s.maxHp);
+}
+
+// Reparar cobra solo los tramos dañados, en proporción al daño, y se redondea una vez sobre el total;
+// así nunca cuesta más que construir esos tramos.
 export function wallRepairCost(segments: WallSegmentHealth[]): number {
   let total = 0;
-  for (const s of segments) {
-    if (s.hp >= s.maxHp) continue;
-    const price = s.isGate ? WALL_GATE_COST : WALL_SEGMENT_COST;
-    total += Math.ceil(price * (1 - Math.max(0, s.hp) / s.maxHp));
-  }
-  return total;
+  for (const s of segments) total += segmentRepairPrice(s);
+  return Math.ceil(total - 1e-9);
 }
 
 // Primer tramo en pie que corta la línea entre dos puntos (el más cercano al origen); null si el paso está libre.

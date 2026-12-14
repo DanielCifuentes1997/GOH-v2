@@ -37,7 +37,7 @@ type DesktopActionBarProps = Pick<
   | 'onSetAllSquad'
   | 'onSetSquadOrder'
   | 'onTogglePlacementMode'
-  | 'onToggleWallMode'
+  | 'onWallButton'
   | 'onStartNight'
   | 'onSelectWeapon'
   | 'onAttack'
@@ -58,7 +58,7 @@ export function DesktopActionBar({
   onSetAllSquad,
   onSetSquadOrder,
   onTogglePlacementMode,
-  onToggleWallMode,
+  onWallButton,
   onStartNight,
   onSelectWeapon,
   onAttack,
@@ -380,17 +380,17 @@ export function DesktopActionBar({
               data-testid="wall-mode-btn"
               onClick={(e) => {
                 e.currentTarget.blur();
-                onToggleWallMode();
+                onWallButton();
               }}
-              aria-label={hud.wall.exists ? 'Reorganizar la muralla' : 'Construir la muralla'}
+              aria-label={hud.wall.exists ? 'Abrir el menú de la muralla' : 'Construir la muralla'}
               className={`rounded-lg px-2.5 py-2 text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap border ${
-                hud.wallDraft
+                hud.wallDraft || hud.wall.menuOpen
                   ? 'bg-[#065f46] text-[#d1fae5] border-[#34d399]'
                   : 'bg-[#1a212b] hover:bg-[#242e3d] text-[#f3e6cc] border-[#d6b370]/30'
               }`}
             >
               <Castle className="w-3.5 h-3.5 text-[#f0c76e]" aria-hidden="true" />
-              <span>{hud.wallDraft ? 'Cancelar muralla' : hud.wall.exists ? 'Reorganizar muralla' : 'Muralla'}</span>
+              <span>{hud.wallDraft ? 'Cancelar muralla' : 'Muralla'}</span>
               {!hud.wallDraft && hud.wall.repairCost > 0 && <span className="text-[#fbbf24] font-bold">(dañada)</span>}
             </button>
           )}

@@ -72,3 +72,10 @@ test('el muelle principal y el castillo respetan sus distancias', () => {
   assert.equal(findInteractTarget(search(v(0, 5.7)))?.kind, 'castle');
   assert.equal(findInteractTarget(search(v(0, 5.7), { foundationRadius: 5.5 })), null);
 });
+
+test('junto a la muralla se ofrece su menú, salvo que haya algo más prioritario cerca', () => {
+  const wallSegments = [{ a: v(10, 20), b: v(14, 20), isGate: false, hp: 3500 }];
+  assert.equal(findInteractTarget(search(v(12, 22), { wallSegments }))?.kind, 'wall');
+  assert.equal(findInteractTarget(search(v(12, 26), { wallSegments })), null);
+  assert.equal(findInteractTarget(search(v(0, 5), { wallSegments }))?.kind, 'castle');
+});

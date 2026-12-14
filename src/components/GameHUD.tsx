@@ -5,6 +5,7 @@ import { ArmyMissionsModal } from './hud/ArmyMissionsModal';
 import { BoatTravelModal } from './hud/BoatTravelModal';
 import { BuildPanel } from './hud/BuildPanel';
 import { DesktopActionBar } from './hud/DesktopActionBar';
+import { WallMenu } from './hud/WallMenu';
 import { WallPanel } from './hud/WallPanel';
 import type { GameHUDProps } from './hud/hudProps';
 
@@ -26,6 +27,9 @@ export function GameHUD({
   onResetWall,
   onUpgradeWall,
   onRepairWall,
+  onWallButton,
+  onReorganizeWall,
+  onCloseWallMenu,
   onSailTo,
   onCloseBoatMenu,
   onStartNight,
@@ -146,10 +150,17 @@ export function GameHUD({
           onBuildOnFoundation={onBuildOnFoundation}
           onUpgradeFoundation={onUpgradeFoundation}
           onCloseFoundation={onCloseFoundation}
-          onUpgradeWall={onUpgradeWall}
-          onRepairWall={onRepairWall}
         />
       )}
+
+      <WallMenu
+        hud={hud}
+        touchMode={touchMode}
+        onRepairWall={onRepairWall}
+        onUpgradeWall={onUpgradeWall}
+        onReorganizeWall={onReorganizeWall}
+        onCloseWallMenu={onCloseWallMenu}
+      />
 
       <WallPanel
         hud={hud}
@@ -169,7 +180,7 @@ export function GameHUD({
           onSetAllSquad={onSetAllSquad}
           onSetSquadOrder={onSetSquadOrder}
           onTogglePlacementMode={onTogglePlacementMode}
-          onToggleWallMode={onToggleWallMode}
+          onWallButton={onWallButton}
           onStartNight={onStartNight}
           onSelectWeapon={onSelectWeapon}
           onAttack={onAttack}

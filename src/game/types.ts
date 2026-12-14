@@ -891,4 +891,7 @@ export interface WallInfo {
   repairCost: number;
   upgradeCost: number | null;
   nextLevelCastleRequired: number | null;
+  damagedSegments: number;
+  destroyedSegments: number;
+  menuOpen: boolean;
 }

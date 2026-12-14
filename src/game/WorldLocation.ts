@@ -9,6 +9,7 @@ import {
   resolveObstacleCollisions,
 } from './rules';
 import type { BiomeId, Vec2, WorldZoneLocation } from './types';
+import { distancePointToSegment, type WallSegmentGeometry } from './WallPlan';
 import type { WorldCave, WorldChest, WorldGenerator } from './WorldGenerator';
 
 type LocationWorld = Pick<WorldGenerator, 'getCaveById' | 'getBoatIslandById' | 'solidObstaclesByLocation'>;
@@ -91,7 +92,8 @@ export type InteractTarget =
   | { kind: 'islandDock' }
   | { kind: 'mainDock' }
   | { kind: 'castle' }
-  | { kind: 'foundation'; slot: FoundationSlot };
+  | { kind: 'foundation'; slot: FoundationSlot }
+  | { kind: 'wall' };
 
 export interface InteractSearch {
   heroPos: THREE.Vector3;
@@ -99,7 +101,11 @@ export interface InteractSearch {
   world: Pick<WorldGenerator, 'chests' | 'caves' | 'mainDockPos' | 'getCaveById' | 'getBoatIslandById'>;
   buildings: Pick<BuildingSystem, 'getNearestFoundation'>;
   foundationRadius: number;
+  wallSegments?: Array<WallSegmentGeometry & { hp: number }>;
 }
+
+// Distancia a la que el héroe puede abrir el menú de la muralla.
+const WALL_INTERACT_RADIUS = 3.2;
 
 // Lo que hay al alcance del héroe, en orden de prioridad: cofre, salida o entrada de cueva, muelle y
 // por último el castillo o un cimiento. Dentro de una cueva o en una isla remota solo se buscan sus objetos.
@@ -132,5 +138,9 @@ export function findInteractTarget(search: InteractSearch): InteractTarget | nul
   const foundation = search.buildings.getNearestFoundation(heroPos, search.foundationRadius);
   if (foundation === 'castle') return { kind: 'castle' };
   if (foundation) return { kind: 'foundation', slot: foundation };
+
+  if (search.wallSegments?.some((s) => distancePointToSegment(heroPos, s.a, s.b) <= WALL_INTERACT_RADIUS)) {
+    return { kind: 'wall' };
+  }
   return null;
 }

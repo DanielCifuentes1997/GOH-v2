@@ -97,7 +97,7 @@ export interface InteractHintContext {
   night: number;
   world: WorldView;
   enemies: EnemiesView;
-  buildings: Pick<BuildingSystem, 'foundations' | 'castleLevel' | 'getNearestFoundation'>;
+  buildings: Pick<BuildingSystem, 'foundations' | 'castleLevel' | 'getNearestFoundation' | 'wall'>;
 }
 
 // Texto de la acción disponible cerca del héroe (abrir cofre, entrar a cueva, zarpar, construir...).
@@ -120,6 +120,7 @@ export function getNearbyInteractHint(ctx: InteractHintContext): string | null {
     world: ctx.world,
     buildings: ctx.buildings,
     foundationRadius: 5.5,
+    wallSegments: ctx.buildings.wall.segments,
   });
   if (!target) return null;
 
@@ -152,6 +153,8 @@ export function getNearbyInteractHint(ctx: InteractHintContext): string | null {
       if (!target.slot.buildingType) return `[${ik}] Abrir menú de Construcción`;
       if (target.slot.level < 3) return `[${ik}] Mejorar edificio (Nv.${target.slot.level})`;
       return null;
+    case 'wall':
+      return `[${ik}] Opciones de la muralla`;
   }
 }
 
