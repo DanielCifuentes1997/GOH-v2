@@ -130,6 +130,9 @@ npm test
 
 # Verificación completa: tipos + pruebas + compilación
 npm run check
+
+# Prueba de humo: compila, abre el juego en Edge sin ventana y juega un recorrido corto
+npm run smoke
 ```
 
 ---
@@ -272,6 +275,9 @@ npm test
 
 # Full check: types + tests + production build
 npm run check
+
+# Smoke test: builds, opens the game in headless Edge and plays a short run
+npm run smoke
 ```
 
 ---

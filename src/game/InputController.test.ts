@@ -1,0 +1,247 @@
+import assert from 'node:assert/strict';
+import { beforeEach, test } from 'node:test';
+import * as THREE from 'three';
+import { CameraRig } from './CameraRig';
+import {
+  InputController,
+  isRepeatBlocked,
+  resolveGameplayKey,
+  resolveWeaponKey,
+  type InputHost,
+} from './InputController';
+import type { ControlScheme, GameScreenState } from './types';
+
+let modalOpen = false;
+(globalThis as { document?: unknown }).document = {
+  querySelector: () => (modalOpen ? {} : null),
+};
+
+interface FakeState {
+  screen: GameScreenState;
+  scheme: ControlScheme;
+  placing: boolean;
+  sailing: boolean;
+  modalPaused: boolean;
+  calls: string[];
+}
+
+function fakeHost(state: FakeState): InputHost {
+  const log = (name: string) => () => state.calls.push(name);
+  return {
+    getScreen: () => state.screen,
+    isModalPaused: () => state.modalPaused,
+    getControlScheme: () => state.scheme,
+    isPlacingFoundation: () => state.placing,
+    isSailing: () => state.sailing,
+    getLocationKind: () => 'main',
+    getClickProxies: () => [],
+    unlockAudio: () => {},
+    startFromTitle: log('startFromTitle'),
+    handleEscape: log('handleEscape'),
+    toggleMute: log('toggleMute'),
+    selectWeapon: (w) => state.calls.push(`weapon:${w}`),
+    runKeyAction: (a) => state.calls.push(a.kind === 'squadOrder' ? `order:${a.order}` : a.kind),
+    updatePlacementPreview: log('preview'),
+    commitPlacement: log('commit'),
+    cancelPlacement: log('cancel'),
+    toggleFoundationSelection: (fid) => state.calls.push(`select:${fid}`),
+    clearSelection: log('clearSelection'),
+    clearSelectionAndBoatMenu: log('clearSelectionAndBoatMenu'),
+  };
+}
+
+let state: FakeState;
+let rig: CameraRig;
+let input: InputController;
+
+// Acceso a los manejadores privados para simular eventos sin navegador.
+function handlers() {
+  return input as unknown as Record<string, (e: unknown) => void>;
+}
+
+function key(code: string, repeat = false) {
+  handlers().onKeyDown({ code, repeat, preventDefault: () => {} });
+}
+
+function pointer(type: 'onPointerDown' | 'onPointerMove' | 'onPointerUp', init: Record<string, unknown>) {
+  handlers()[type]({ pointerType: 'mouse', pointerId: 1, clientX: 400, clientY: 300, button: 0, ...init });
+}
+
+beforeEach(() => {
+  modalOpen = false;
+  state = { screen: 'playing', scheme: 'wasd', placing: false, sailing: false, modalPaused: false, calls: [] };
+  const camera = new THREE.PerspectiveCamera(46, 800 / 600, 0.5, 940);
+  camera.position.set(0, 20, 20);
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld();
+  rig = new CameraRig(camera);
+  const dom = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }) } as unknown as HTMLElement;
+  input = new InputController(dom, camera, rig, fakeHost(state));
+});
+
+test('esquema WASD: cada tecla dispara la misma acción que en el código original', () => {
+  const expected: Record<string, string> = {
+    Space: 'dash',
+    ShiftLeft: 'dash',
+    ShiftRight: 'dash',
+    KeyQ: 'special',
+    KeyR: 'commanderSkill',
+    KeyE: 'interactOrConfirm',
+    KeyB: 'togglePlacement',
+    KeyN: 'startNight',
+    KeyJ: 'attack',
+    KeyZ: 'squadOrder:follow',
+    KeyX: 'squadOrder:charge',
+    KeyC: 'squadOrder:hold',
+    KeyV: 'squadOrder:retreat',
+  };
+  for (const [code, action] of Object.entries(expected)) {
+    const r = resolveGameplayKey(code, 'wasd');
+    assert.equal(r && (r.kind === 'squadOrder' ? `squadOrder:${r.order}` : r.kind), action, code);
+  }
+  for (const code of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyK', 'KeyH']) {
+    assert.equal(resolveGameplayKey(code, 'wasd'), null, code);
+  }
+});
+
+test('esquema Flechas: cada tecla dispara la misma acción que en el código original', () => {
+  const expected: Record<string, string> = {
+    KeyA: 'attack',
+    KeyS: 'special',
+    Space: 'special',
+    KeyF: 'commanderSkill',
+    KeyD: 'dash',
+    KeyQ: 'togglePlacement',
+    KeyW: 'confirmPlacement',
+    KeyC: 'interact',
+    KeyK: 'startNight',
+    KeyE: 'squadOrder:follow',
+    KeyX: 'squadOrder:charge',
+    KeyH: 'squadOrder:hold',
+    KeyJ: 'squadOrder:retreat',
+  };
+  for (const [code, action] of Object.entries(expected)) {
+    const r = resolveGameplayKey(code, 'classic');
+    assert.equal(r && (r.kind === 'squadOrder' ? `squadOrder:${r.order}` : r.kind), action, code);
+  }
+  for (const code of ['KeyR', 'KeyB', 'KeyN', 'KeyZ', 'ShiftLeft']) {
+    assert.equal(resolveGameplayKey(code, 'classic'), null, code);
+  }
+});
+
+test('repetición de teclas: se ignora en acciones únicas y en S/D/W solo en Flechas', () => {
+  assert.equal(isRepeatBlocked('KeyE', 'wasd'), true);
+  assert.equal(isRepeatBlocked('KeyW', 'wasd'), false);
+  assert.equal(isRepeatBlocked('KeyW', 'classic'), true);
+  assert.equal(isRepeatBlocked('ArrowUp', 'classic'), false);
+  assert.equal(resolveWeaponKey('Digit2'), 'bow');
+  assert.equal(resolveWeaponKey('Digit4'), null);
+});
+
+test('teclado: dash, ataque y especial quedan en cola; las demás acciones van al motor', () => {
+  key('Space');
+  key('KeyJ');
+  key('KeyQ');
+  key('KeyR');
+  key('KeyC');
+  key('Digit3');
+  assert.equal(input.dashQueued, true);
+  assert.equal(input.attackQueued, true);
+  assert.equal(input.specialQueued, true);
+  assert.deepEqual(state.calls, ['commanderSkill', 'order:hold', 'weapon:staff']);
+  assert.ok(input.keysHeld.has('KeyJ'));
+
+  handlers().onKeyUp({ code: 'KeyJ' });
+  assert.ok(!input.keysHeld.has('KeyJ'));
+});
+
+test('teclado: fuera de juego o con ventana abierta no se registran teclas', () => {
+  state.modalPaused = true;
+  key('KeyW');
+  state.modalPaused = false;
+  state.screen = 'paused';
+  key('KeyW');
+  assert.equal(input.keysHeld.size, 0);
+  assert.deepEqual(state.calls, []);
+});
+
+test('teclado: Enter en el título empieza, Escape va a la cascada y M silencia, salvo con ventana abierta', () => {
+  state.screen = 'title';
+  key('Enter');
+  state.screen = 'playing';
+  key('Escape');
+  key('KeyP');
+  key('KeyM');
+  modalOpen = true;
+  key('Escape');
+  state.screen = 'title';
+  key('Enter');
+  assert.deepEqual(state.calls, ['startFromTitle', 'handleEscape', 'handleEscape', 'toggleMute']);
+});
+
+test('ratón: clic izquierdo en el suelo deselecciona y ataca; con cimiento en colocación lo confirma', () => {
+  pointer('onPointerDown', { button: 0 });
+  assert.deepEqual(state.calls, ['clearSelectionAndBoatMenu']);
+  assert.equal(input.attackQueued, true);
+  assert.equal(input.attackHeld, true);
+  pointer('onPointerUp', { button: 0 });
+  assert.equal(input.attackHeld, false);
+
+  state.calls.length = 0;
+  state.placing = true;
+  pointer('onPointerDown', { button: 0 });
+  assert.deepEqual(state.calls, ['preview', 'commit']);
+});
+
+test('ratón: clic derecho corto lanza el especial o cancela el cimiento; arrastrar gira la cámara', () => {
+  pointer('onPointerDown', { button: 2 });
+  pointer('onPointerUp', { button: 2 });
+  assert.equal(input.specialQueued, true);
+
+  state.placing = true;
+  pointer('onPointerDown', { button: 2 });
+  pointer('onPointerUp', { button: 2 });
+  assert.ok(state.calls.includes('cancel'));
+
+  state.placing = false;
+  input.specialQueued = false;
+  const yawBefore = rig.yaw;
+  pointer('onPointerDown', { button: 2, clientX: 400 });
+  pointer('onPointerMove', { clientX: 500 });
+  pointer('onPointerUp', { button: 2, clientX: 500 });
+  assert.equal(rig.yaw, yawBefore - 100 * 0.0075);
+  assert.equal(input.specialQueued, false);
+});
+
+test('rueda y pellizco ajustan la distancia de la cámara dentro de sus límites', () => {
+  handlers().onWheel({ deltaY: 100 });
+  assert.equal(rig.distance, 31.5);
+  handlers().onWheel({ deltaY: 10000 });
+  assert.equal(rig.distance, 64);
+
+  const touches = (d: number) => [
+    { clientX: 0, clientY: 0 },
+    { clientX: d, clientY: 0 },
+  ];
+  handlers().onTouchStart({ touches: touches(200) });
+  handlers().onTouchMove({ touches: touches(400) });
+  assert.equal(rig.distance, 32);
+  handlers().onTouchEnd({ touches: [] });
+  assert.equal(input.pinchStartDist, null);
+});
+
+test('táctil: un toque corto sin cimiento debajo limpia la selección; arrastrar gira la cámara', () => {
+  const touch = (type: 'onPointerDown' | 'onPointerMove' | 'onPointerUp', x: number) =>
+    handlers()[type]({ pointerType: 'touch', pointerId: 7, clientX: x, clientY: 300, button: 0 });
+
+  touch('onPointerDown', 400);
+  touch('onPointerUp', 402);
+  assert.deepEqual(state.calls, ['clearSelection']);
+
+  const yawBefore = rig.yaw;
+  touch('onPointerDown', 400);
+  touch('onPointerMove', 450);
+  touch('onPointerUp', 450);
+  assert.equal(rig.yaw, yawBefore - 50 * 0.008);
+  assert.deepEqual(state.calls, ['clearSelection']);
+});

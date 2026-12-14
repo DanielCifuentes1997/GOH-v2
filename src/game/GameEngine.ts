@@ -6,12 +6,23 @@
 
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { applyAtmosphere } from './Atmosphere';
 import { AudioManager } from './AudioManager';
-import { BuildingSystem, type FoundationSlot } from './BuildingSystem';
+import { BuildingSystem } from './BuildingSystem';
+import { CameraRig, getResponsiveFov } from './CameraRig';
 import { CombatAndFX } from './CombatAndFX';
-import { BIOMES, DANGER_RING_RADII, DIFFICULTIES, FACTIONS, MISSIONS, WEAPONS } from './config';
+import { castCommanderSkill } from './CommanderSkills';
+import { BIOMES, DIFFICULTIES, FACTIONS, MISSIONS, WEAPONS } from './config';
 import { EnemyManager, type ActiveEnemy } from './EnemyManager';
 import { HeroController } from './HeroController';
+import { InputController, type GameplayKeyAction, type InputHost } from './InputController';
+import {
+  buildBoatOptions,
+  buildMinimapSnapshot,
+  buildMissionSnapshot,
+  buildSelectedFoundationInfo,
+  getNearbyInteractHint,
+} from './HudSnapshots';
 import {
   COMMANDERS,
   LORD_UPGRADES,
@@ -19,9 +30,9 @@ import {
   RELICS,
   WEATHERS,
 } from './phase4Data';
+import { addLordXp, applyDawnOptionBonuses } from './Phase4Progression';
 import { createPlacementPreviewPad } from './ProceduralModels';
 import {
-  clampToCircleArea,
   clampToPlayableIsland,
   computeCrownBankingOnDawn,
   computeDawnCrownReward,
@@ -41,8 +52,6 @@ import {
   groundHeightAt,
   isInsideSwampLakeAmbush,
   pickDawnEvent,
-  remoteIslandGroundHeight,
-  resolveObstacleCollisions,
   rollDawnWeather,
   rollLordUpgradeChoices,
   rollRelicDrop,
@@ -53,6 +62,7 @@ import {
   validateFoundationPlacement,
   type Phase4EventAccumulatedBonuses,
 } from './rules';
+import { chooseRunToPersist, readRunProgress, readRunStats } from './RunPersistence';
 import { SaveManager } from './SaveManager';
 import type {
   AllyUnitType,
@@ -62,7 +72,6 @@ import type {
   CommanderId,
   ControlScheme,
   DangerZoneInfo,
-  DangerZoneTier,
   DawnEventConfig,
   DayCheckpoint,
   DayNightPhase,
@@ -71,7 +80,6 @@ import type {
   GameScreenState,
   HudSnapshot,
   LordUpgradeId,
-  MinimapEntity,
   MinimapSnapshot,
   MissionProgressItem,
   Phase4RuntimeModifiers,
@@ -88,8 +96,10 @@ import type {
   WeatherId,
   WorldZoneLocation,
 } from './types';
-import { WeatherFX, getWeatherAtmosphere } from './WeatherFX';
-import { WorldGenerator } from './WorldGenerator';
+import { WeatherFX } from './WeatherFX';
+import { getCaveExitSpawn, getSailingPose, planVoyage } from './Voyage';
+import { WorldGenerator, type WorldChest } from './WorldGenerator';
+import { clampToLocation, findInteractTarget, getGroundYAt, getLocationKey, getLocationLabel } from './WorldLocation';
 
 export interface EngineCallbacks {
   onHudUpdate: (hud: HudSnapshot) => void;
@@ -107,20 +117,6 @@ interface SailingState {
   duration: number;
   wakeTimer: number;
 }
-
-const _camTarget = new THREE.Vector3();
-const _camDesired = new THREE.Vector3();
-const _projVec = new THREE.Vector3();
-const _skyColorA = new THREE.Color();
-const _skyColorB = new THREE.Color();
-const _fogColorA = new THREE.Color();
-const _fogColorB = new THREE.Color();
-const _sunColorA = new THREE.Color();
-const _sunColorB = new THREE.Color();
-const _hemiSkyA = new THREE.Color();
-const _hemiSkyB = new THREE.Color();
-const _hemiGndA = new THREE.Color();
-const _hemiGndB = new THREE.Color();
 
 export class GameEngine {
   private container: HTMLElement;
@@ -197,7 +193,6 @@ export class GameEngine {
   private selectedFoundationId: string | null = null;
   private bannerMessage: string | null = null;
   private bannerTimer = 0;
-  private lastDangerTier: DangerZoneTier = 0;
 
   // Phase 4: Commander, Relics (6 slots), Lord Leveling, Weather 3D & Dawn Events
   private weatherFX!: WeatherFX;
@@ -222,37 +217,8 @@ export class GameEngine {
   private nextWaveHpReduction = 0;
   private phase4Mods!: Phase4RuntimeModifiers;
 
-  // Camera Rig
-  private camYaw = 0.55;
-  private camDistance = 30;
-  private camPitch = 0.72;
-  private pinchStartDist: number | null = null;
-  private pinchStartCamDist = 30;
-  private camLook = new THREE.Vector3(0, 1.6, 0);
-  private titleOrbitAngle = 0.4;
-
-  // Input State (Desktop + Mobile Virtual Joystick & Touch Camera)
-  private keysHeld = new Set<string>();
-  private virtualMoveX = 0;
-  private virtualMoveZ = 0;
-  private virtualAttackHeld = false;
-  private dashQueued = false;
-  private attackQueued = false;
-  private attackHeld = false;
-  private specialQueued = false;
-  private rightDragging = false;
-  private rightDownX = 0;
-  private rightDownY = 0;
-  private lastPointerX = 0;
-  private lastPointerY = 0;
-  private touchOrbitPointerId: number | null = null;
-  private touchOrbitLastX = 0;
-  private touchOrbitStartX = 0;
-  private touchOrbitStartY = 0;
-  private raycaster = new THREE.Raycaster();
-  private mouseNdc = new THREE.Vector2();
-  private groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.6);
-  private aimWorldPos = new THREE.Vector3();
+  private cameraRig: CameraRig;
+  private input: InputController;
 
   // Loop & Timers
   private frameId = 0;
@@ -325,11 +291,13 @@ export class GameEngine {
     pmrem.dispose();
 
     this.camera = new THREE.PerspectiveCamera(
-      this.getResponsiveFov(this.viewportW, this.viewportH),
+      getResponsiveFov(this.viewportW, this.viewportH),
       this.viewportW / this.viewportH,
       0.5,
       940,
     );
+    this.cameraRig = new CameraRig(this.camera);
+    this.input = new InputController(this.renderer.domElement, this.camera, this.cameraRig, this.createInputHost());
 
     this.hemiLight = new THREE.HemisphereLight(
       BIOMES.emerald.palette.hemiSkyDay,
@@ -396,61 +364,18 @@ export class GameEngine {
   // --------------------------------------------------------------------------
 
   private getCurrentLocationKey(): string {
-    if (this.location.kind === 'cave') return this.location.caveId;
-    if (this.location.kind === 'island') return this.location.islandId;
-    return 'main';
+    return getLocationKey(this.location);
   }
 
   private getLocationLabel(): string {
-    if (this.location.kind === 'cave') {
-      return this.world.getCaveById(this.location.caveId)?.layout.name ?? 'Cueva Subterránea';
-    }
-    if (this.location.kind === 'island') {
-      return this.world.getBoatIslandById(this.location.islandId)?.layout.name ?? 'Isla Remota';
-    }
-    return BIOMES[this.biomeId].name;
+    return getLocationLabel(this.location, this.world, this.biomeId);
   }
 
-  private getGroundYForLocation = (x: number, z: number): number => {
-    if (this.location.kind === 'cave') return 0;
-    if (this.location.kind === 'island') {
-      const isl = this.world.getBoatIslandById(this.location.islandId);
-      if (isl) {
-        return remoteIslandGroundHeight(x - isl.layout.center.x, z - isl.layout.center.z, isl.layout.radius);
-      }
-    }
-    return groundHeightAt(x, z, this.biomeId);
-  };
+  private getGroundYForLocation = (x: number, z: number): number =>
+    getGroundYAt(this.location, this.world, this.biomeId, x, z);
 
-  private clampPosForLocation = (x: number, z: number, pad: number): Vec2 => {
-    const skipSolidProps = pad < 0;
-    const effectivePad = Math.abs(pad);
-    let cx = x;
-    let cz = z;
-
-    if (!skipSolidProps) {
-      const locKey = this.getCurrentLocationKey();
-      const solids = this.world.solidObstaclesByLocation[locKey];
-      if (solids && solids.length > 0) {
-        const resolved = resolveObstacleCollisions(cx, cz, effectivePad, solids);
-        cx = resolved.x;
-        cz = resolved.z;
-      }
-    }
-
-    if (this.location.kind === 'cave') {
-      const cave = this.world.getCaveById(this.location.caveId);
-      const r = cave ? cave.layout.roomRadius - 1.5 - effectivePad : 21;
-      return clampToCircleArea(cx, cz, 0, 0, r);
-    }
-    if (this.location.kind === 'island') {
-      const isl = this.world.getBoatIslandById(this.location.islandId);
-      if (isl) {
-        return clampToCircleArea(cx, cz, isl.layout.center.x, isl.layout.center.z, isl.layout.radius - 3.5 - effectivePad);
-      }
-    }
-    return clampToPlayableIsland(cx, cz, this.biomeId, effectivePad);
-  };
+  private clampPosForLocation = (x: number, z: number, pad: number): Vec2 =>
+    clampToLocation(this.location, this.world, this.biomeId, x, z, pad);
 
   // --------------------------------------------------------------------------
   // BIOME LOADING & MATCH START / RESET
@@ -509,7 +434,6 @@ export class GameEngine {
     this.lakeAmbushActive = false;
     this.pendingCrowns = 0;
     this.modalPaused = false;
-    this.lastDangerTier = 0;
 
     // Reset Phase 4 run state
     this.commanderId = save.settings.commanderId ?? 'aldric';
@@ -558,7 +482,7 @@ export class GameEngine {
       this.prepareDayWave(1);
     }
 
-    this.camLook.copy(this.hero.pos);
+    this.cameraRig.look.copy(this.hero.pos);
     this.applyAtmosphere(this.nightBlend);
   }
 
@@ -606,23 +530,58 @@ export class GameEngine {
     if ((this.screen !== 'playing' && this.screen !== 'paused') || !this.buildings || this.buildings.castleHp <= 0) {
       return;
     }
-    // During a live Night wave, persist the clean Day N checkpoint so resuming never spawns mid-wave broken state
-    if (this.phase === 'night' && this.dayCheckpoint) {
-      this.saveManager.saveActiveRun({
-        ...this.dayCheckpoint,
-        biomeId: this.biomeId,
-        difficulty: this.difficulty,
-        isInfinite: this.isInfinite,
-        savedAt: Date.now(),
-        runElapsed: Math.round(this.runElapsed),
-        runEnemiesDefeated: this.runEnemiesDefeated,
-        runChestsOpened: this.runChestsOpened,
-        runGoldEarned: this.runGoldEarned,
-        runCrownsEarned: this.runCrownsEarned,
-      });
-      return;
+    this.saveManager.saveActiveRun(
+      chooseRunToPersist(
+        this.phase,
+        this.dayCheckpoint,
+        () => this.buildCurrentActiveRunSnapshot(),
+        {
+          biomeId: this.biomeId,
+          difficulty: this.difficulty,
+          isInfinite: this.isInfinite,
+          runElapsed: this.runElapsed,
+          runEnemiesDefeated: this.runEnemiesDefeated,
+          runChestsOpened: this.runChestsOpened,
+          runGoldEarned: this.runGoldEarned,
+          runCrownsEarned: this.runCrownsEarned,
+        },
+        Date.now(),
+      ),
+    );
+  }
+
+  // Restaura comandante, reliquias, Señor, clima, bonos de eventos y coronas pendientes desde una partida guardada.
+  private applyRunProgress(saved: DayCheckpoint): void {
+    const progress = readRunProgress(saved, this.commanderId);
+    this.commanderId = progress.commanderId;
+    this.relics = progress.relics;
+    this.lordLevel = progress.lordLevel;
+    this.lordXp = progress.lordXp;
+    this.lordUpgrades = progress.lordUpgrades;
+    this.pendingLordChoices = progress.pendingLordChoices;
+    this.weatherId = progress.weatherId;
+    this.weatherFX.setWeather(this.weatherId);
+    this.eventBonuses = progress.eventBonuses;
+    this.nextWaveHpReduction = progress.nextWaveHpReduction;
+    this.pendingCrowns = progress.pendingCrowns;
+    this.lakeAmbushTriggeredCycle = progress.lakeAmbushTriggeredCycle;
+    this.lakeAmbushActive = false;
+    this.recomputePhase4Modifiers();
+    if (progress.equippedWeapon) {
+      this.hero.equipWeapon(progress.equippedWeapon, this.saveManager.getData());
     }
-    this.saveManager.saveActiveRun(this.buildCurrentActiveRunSnapshot());
+  }
+
+  // Devuelve al héroe al castillo con vida completa y trae al escuadrón de expedición con él.
+  private resetHeroAtCastle(): void {
+    const startY = groundHeightAt(0, 8.2, this.biomeId);
+    this.hero.respawnTimer = 0;
+    this.hero.rig.bodyPivot.visible = true;
+    this.hero.syncWithSave(this.saveManager.getData());
+    this.hero.hp = this.hero.maxHp;
+    this.hero.teleportTo(0, startY, 8.2, 0);
+    this.buildings.relocateExpeditionSquad(this.hero.pos, 'main', this.getGroundYForLocation);
+    this.cameraRig.look.copy(this.hero.pos);
   }
 
   private captureDayCheckpoint(): void {
@@ -719,9 +678,9 @@ export class GameEngine {
       return;
     }
 
-    this.keysHeld.clear();
-    this.attackHeld = false;
-    this.rightDragging = false;
+    this.input.keysHeld.clear();
+    this.input.attackHeld = false;
+    this.input.rightDragging = false;
     this.modalPaused = false;
     this.sailing = null;
     this.boatMenuOpen = false;
@@ -753,47 +712,13 @@ export class GameEngine {
       this.audio,
       cp.squadOrder ?? 'follow',
     );
-    this.lastDangerTier = 0;
     this.enemies.setActiveLocation('main');
 
-    // Restore Phase 4 state cleanly from Day Checkpoint
-    this.commanderId = cp.commanderId ?? this.commanderId;
-    this.relics = cp.relics ? [...cp.relics] : [];
-    this.lordLevel = cp.lordLevel ?? 1;
-    this.lordXp = cp.lordXp ?? 0;
-    this.lordUpgrades = cp.lordUpgrades ? { ...cp.lordUpgrades } : {};
-    this.pendingLordChoices = cp.pendingLordChoices ? [...cp.pendingLordChoices] : [];
-    this.weatherId = cp.weatherId ?? 'clear';
-    this.weatherFX.setWeather(this.weatherId);
     this.activeDawnEvent = null;
     this.commanderSkillCooldown = 0;
     this.commanderBuffTimer = 0;
-    this.eventBonuses = {
-      supplies: cp.eventSuppliesBonus ?? 0,
-      heroMaxHp: cp.eventHeroMaxHpBonus ?? 0,
-      allyDamage: cp.eventAllyDamageBonus ?? 0,
-      allyHp: cp.eventAllyHpBonus ?? 0,
-      towerDamage: cp.eventTowerDamageBonus ?? 0,
-    };
-    this.nextWaveHpReduction = cp.nextWaveHpReduction ?? 0;
-    this.recomputePhase4Modifiers();
-
-    this.pendingCrowns = cp.pendingCrowns ?? 0;
-    this.lakeAmbushTriggeredCycle = cp.lakeAmbushTriggeredCycle ?? -1;
-    this.lakeAmbushActive = false;
-    if (cp.equippedWeapon) {
-      this.hero.equipWeapon(cp.equippedWeapon, this.saveManager.getData());
-    }
-
-    // Reset Hero safely at Castle full HP
-    const startY = groundHeightAt(0, 8.2, this.biomeId);
-    this.hero.respawnTimer = 0;
-    this.hero.rig.bodyPivot.visible = true;
-    this.hero.syncWithSave(this.saveManager.getData());
-    this.hero.hp = this.hero.maxHp;
-    this.hero.teleportTo(0, startY, 8.2, 0);
-    this.buildings.relocateExpeditionSquad(this.hero.pos, 'main', this.getGroundYForLocation);
-    this.camLook.copy(this.hero.pos);
+    this.applyRunProgress(cp);
+    this.resetHeroAtCastle();
 
     this.nightBlend = 0;
     this.dawnTimer = 0;
@@ -807,12 +732,12 @@ export class GameEngine {
   }
 
   public startGame(biomeId: BiomeId = this.biomeId, isInfinite = false): void {
-    this.keysHeld.clear();
-    this.virtualMoveX = 0;
-    this.virtualMoveZ = 0;
-    this.virtualAttackHeld = false;
-    this.attackHeld = false;
-    this.rightDragging = false;
+    this.input.keysHeld.clear();
+    this.input.virtualMoveX = 0;
+    this.input.virtualMoveZ = 0;
+    this.input.virtualAttackHeld = false;
+    this.input.attackHeld = false;
+    this.input.rightDragging = false;
     this.modalPaused = false;
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
@@ -835,12 +760,12 @@ export class GameEngine {
     const savedRun = this.saveManager.loadActiveRun();
     if (!savedRun) return false;
 
-    this.keysHeld.clear();
-    this.virtualMoveX = 0;
-    this.virtualMoveZ = 0;
-    this.virtualAttackHeld = false;
-    this.attackHeld = false;
-    this.rightDragging = false;
+    this.input.keysHeld.clear();
+    this.input.virtualMoveX = 0;
+    this.input.virtualMoveZ = 0;
+    this.input.virtualAttackHeld = false;
+    this.input.attackHeld = false;
+    this.input.rightDragging = false;
     this.modalPaused = false;
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
@@ -864,44 +789,14 @@ export class GameEngine {
       savedRun.squadOrder ?? 'follow',
     );
 
-    this.commanderId = savedRun.commanderId ?? this.commanderId;
-    this.relics = savedRun.relics ? [...savedRun.relics] : [];
-    this.lordLevel = savedRun.lordLevel ?? 1;
-    this.lordXp = savedRun.lordXp ?? 0;
-    this.lordUpgrades = savedRun.lordUpgrades ? { ...savedRun.lordUpgrades } : {};
-    this.pendingLordChoices = savedRun.pendingLordChoices ? [...savedRun.pendingLordChoices] : [];
-    this.weatherId = savedRun.weatherId ?? 'clear';
-    this.weatherFX.setWeather(this.weatherId);
-    this.eventBonuses = {
-      supplies: savedRun.eventSuppliesBonus ?? 0,
-      heroMaxHp: savedRun.eventHeroMaxHpBonus ?? 0,
-      allyDamage: savedRun.eventAllyDamageBonus ?? 0,
-      allyHp: savedRun.eventAllyHpBonus ?? 0,
-      towerDamage: savedRun.eventTowerDamageBonus ?? 0,
-    };
-    this.nextWaveHpReduction = savedRun.nextWaveHpReduction ?? 0;
-    this.pendingCrowns = savedRun.pendingCrowns ?? 0;
-    this.lakeAmbushTriggeredCycle = savedRun.lakeAmbushTriggeredCycle ?? -1;
-    this.lakeAmbushActive = false;
-    this.runElapsed = savedRun.runElapsed ?? 0;
-    this.runEnemiesDefeated = savedRun.runEnemiesDefeated ?? 0;
-    this.runChestsOpened = savedRun.runChestsOpened ?? 0;
-    this.runGoldEarned = savedRun.runGoldEarned ?? 0;
-    this.runCrownsEarned = savedRun.runCrownsEarned ?? 0;
-
-    this.recomputePhase4Modifiers();
-    if (savedRun.equippedWeapon) {
-      this.hero.equipWeapon(savedRun.equippedWeapon, this.saveManager.getData());
-    }
-
-    const startY = groundHeightAt(0, 8.2, this.biomeId);
-    this.hero.respawnTimer = 0;
-    this.hero.rig.bodyPivot.visible = true;
-    this.hero.syncWithSave(this.saveManager.getData());
-    this.hero.hp = this.hero.maxHp;
-    this.hero.teleportTo(0, startY, 8.2, 0);
-    this.buildings.relocateExpeditionSquad(this.hero.pos, 'main', this.getGroundYForLocation);
-    this.camLook.copy(this.hero.pos);
+    this.applyRunProgress(savedRun);
+    const stats = readRunStats(savedRun);
+    this.runElapsed = stats.runElapsed;
+    this.runEnemiesDefeated = stats.runEnemiesDefeated;
+    this.runChestsOpened = stats.runChestsOpened;
+    this.runGoldEarned = stats.runGoldEarned;
+    this.runCrownsEarned = stats.runCrownsEarned;
+    this.resetHeroAtCastle();
 
     this.nightBlend = 0;
     this.dawnTimer = 0;
@@ -968,14 +863,10 @@ export class GameEngine {
 
   private grantLordXp(amount: number, worldPos?: THREE.Vector3): void {
     if (amount <= 0) return;
-    this.lordXp += Math.round(amount);
-    let leveledUp = false;
-    while (this.lordXp >= getXpRequiredForLordLevel(this.lordLevel)) {
-      this.lordXp -= getXpRequiredForLordLevel(this.lordLevel);
-      this.lordLevel += 1;
-      leveledUp = true;
-    }
-    if (leveledUp) {
+    const result = addLordXp(this.lordLevel, this.lordXp, amount);
+    this.lordLevel = result.level;
+    this.lordXp = result.xp;
+    if (result.leveledUp) {
       if (this.pendingLordChoices.length === 0) {
         this.pendingLordChoices = rollLordUpgradeChoices(this.lordUpgrades);
       }
@@ -1017,172 +908,42 @@ export class GameEngine {
     this.audio.playSpecialAbility();
     this.combat.addShake(0.38);
 
-    if (this.commanderId === 'aldric') {
-      // Égida del Alba: Hero +35% HP, nearby soldiers +30% HP, protective shockwave pushback
-      this.hero.heal(Math.round(this.hero.maxHp * 0.35), this.combat, this.camera, this.viewportW, this.viewportH, true);
-      const healed = this.buildings.healNearbySoldiers(this.hero.pos, locKey, 16, 0.3, this.combat);
-      this.combat.spawnGroundRing(this.hero.pos.x, this.hero.pos.y, this.hero.pos.z, 10.5, 0x60a5fa, 0.65);
-      this.combat.spawnBurst(this.hero.pos.clone().add(new THREE.Vector3(0, 1.3, 0)), 0xfacc15, 28, 9.5, 1.2, 0.6);
-      for (const e of localEnemies) {
-        const dx = e.pos.x - this.hero.pos.x;
-        const dz = e.pos.z - this.hero.pos.z;
-        const d = Math.hypot(dx, dz);
-        if (d <= 10.5 + e.radius) {
-          const kb = new THREE.Vector3(dx / (d || 1), 0, dz / (d || 1));
-          this.enemies.applyDamage(
-            e,
-            Math.round(48 * this.phase4Mods.heroDamageMult),
-            true,
-            kb,
-            15,
-            this.combat,
-            this.audio,
-            this.camera,
-            this.viewportW,
-            this.viewportH,
-            this.onEnemyKilled,
-            0.65,
-            2.2,
-            'magic',
-          );
-        }
-      }
-      this.showBanner(`¡Égida del Alba! Héroe y ${healed} tropas restaurados`, 2.6);
-    } else if (this.commanderId === 'lyra') {
-      // Lluvia de Flechas: Piercing volley around nearest enemy or forward aim
-      let center = this.hero.pos.clone().add(new THREE.Vector3(Math.sin(this.hero.yaw) * 11, 0, Math.cos(this.hero.yaw) * 11));
-      let bestDist = 26;
-      for (const e of localEnemies) {
-        const d = Math.hypot(e.pos.x - this.hero.pos.x, e.pos.z - this.hero.pos.z);
-        if (d < bestDist) {
-          bestDist = d;
-          center = e.pos.clone();
-        }
-      }
-      const cy = this.getGroundYForLocation(center.x, center.z);
-      this.combat.spawnGroundRing(center.x, cy, center.z, 8.5, 0x4ade80, 0.85);
-      const dmg = Math.round(78 * this.phase4Mods.heroDamageMult * this.phase4Mods.rangedDamageMult);
-      for (let i = 0; i < 10; i++) {
-        const ang = (i / 10) * Math.PI * 2;
-        const rad = 1.4 + (i % 3) * 2.2;
-        const tx = center.x + Math.cos(ang) * rad;
-        const tz = center.z + Math.sin(ang) * rad;
-        this.combat.spawnProjectile({
-          kind: 'arrow',
-          start: new THREE.Vector3(tx + 2, cy + 16, tz - 2),
-          targetPos: new THREE.Vector3(tx, cy + 0.3, tz),
-          speed: 48,
-          arcHeight: 0,
-          damage: dmg,
-          onImpact: (p) => this.combat.spawnBurst(p, 0x86efac, 5, 4.5, 0.55, 0.28),
-        });
-      }
-      for (const e of localEnemies) {
-        if (Math.hypot(e.pos.x - center.x, e.pos.z - center.z) <= 8.8 + e.radius) {
-          this.enemies.applyDamage(
-            e,
-            dmg,
-            true,
-            null,
-            0,
-            this.combat,
-            this.audio,
-            this.camera,
-            this.viewportW,
-            this.viewportH,
-            this.onEnemyKilled,
-            0.55,
-            3.5,
-            'siege',
-          );
-        }
-      }
-      this.showBanner('¡Lluvia de Flechas perforantes lanzada!', 2.4);
-    } else if (this.commanderId === 'torvald') {
-      // Forja de Guerra: +22% heal to all living structures + 12s +40% tower damage buff
-      const repaired = this.buildings.healAllLivingBuildings(0.22, this.combat);
-      this.commanderBuffTimer = 12;
-      this.recomputePhase4Modifiers();
-      this.combat.spawnGroundRing(this.hero.pos.x, this.hero.pos.y, this.hero.pos.z, 7.5, 0xfb923c, 0.65);
-      this.combat.spawnBurst(this.hero.pos.clone().add(new THREE.Vector3(0, 1.4, 0)), 0xfb923c, 26, 9, 1.1, 0.55);
-      this.showBanner(`¡Forja de Guerra! +40% daño de Torres (12s) · ${repaired} estructuras reparadas`, 3.0);
-    } else if (this.commanderId === 'valerius') {
-      // Tormenta Estelar: 3 arcane meteors hitting clusters with magic damage + frost slow
-      const targets = [...localEnemies]
-        .sort((a, b) => a.pos.distanceToSquared(this.hero.pos) - b.pos.distanceToSquared(this.hero.pos))
-        .slice(0, 3);
-      const impactPoints =
-        targets.length > 0
-          ? targets.map((t) => t.pos.clone())
-          : [0, 1, 2].map((idx) => {
-              const ang = this.hero.yaw + (idx - 1) * 0.55;
-              return this.hero.pos.clone().add(new THREE.Vector3(Math.sin(ang) * 9, 0, Math.cos(ang) * 9));
-            });
-      const meteorDmg = Math.round(92 * this.phase4Mods.heroDamageMult * this.phase4Mods.magicDamageMult);
-      for (const pt of impactPoints) {
-        const py = this.getGroundYForLocation(pt.x, pt.z);
-        this.combat.spawnGroundRing(pt.x, py, pt.z, 5.5, 0xc084fc, 0.7);
-        this.combat.spawnProjectile({
-          kind: 'arcaneOrb',
-          start: new THREE.Vector3(pt.x - 4, py + 18, pt.z - 3),
-          targetPos: new THREE.Vector3(pt.x, py + 0.5, pt.z),
-          speed: 36,
-          arcHeight: 0,
-          damage: meteorDmg,
-          onImpact: (pos) => {
-            this.combat.spawnBurst(pos, 0xc084fc, 22, 9.5, 1.2, 0.55);
-            for (const e of localEnemies) {
-              if (e.alive && Math.hypot(e.pos.x - pos.x, e.pos.z - pos.z) <= 5.8 + e.radius) {
-                this.enemies.applyDamage(
-                  e,
-                  meteorDmg,
-                  true,
-                  null,
-                  0,
-                  this.combat,
-                  this.audio,
-                  this.camera,
-                  this.viewportW,
-                  this.viewportH,
-                  this.onEnemyKilled,
-                  0.5,
-                  3.5,
-                  'magic',
-                );
-              }
-            }
-          },
-        });
-      }
-      this.showBanner('¡Tormenta Estelar invocada!', 2.4);
-    } else if (this.commanderId === 'kaelen') {
-      // Aullido de la Manada: 12s +35% hero & ally damage + 25% ally speed + shockwave roar
-      this.commanderBuffTimer = 12;
-      this.recomputePhase4Modifiers();
-      this.combat.spawnGroundRing(this.hero.pos.x, this.hero.pos.y, this.hero.pos.z, 11, 0xf87171, 0.65);
-      this.combat.spawnBurst(this.hero.pos.clone().add(new THREE.Vector3(0, 1.4, 0)), 0xf87171, 28, 10, 1.2, 0.55);
-      for (const e of localEnemies) {
-        if (Math.hypot(e.pos.x - this.hero.pos.x, e.pos.z - this.hero.pos.z) <= 9.5 + e.radius) {
-          this.enemies.applyDamage(
-            e,
-            Math.round(52 * this.phase4Mods.heroDamageMult),
-            true,
-            null,
-            0,
-            this.combat,
-            this.audio,
-            this.camera,
-            this.viewportW,
-            this.viewportH,
-            this.onEnemyKilled,
-            0.7,
-            2.5,
-            'melee',
-          );
-        }
-      }
-      this.showBanner('¡Aullido de la Manada! +35% Daño y +25% Velocidad (12s)', 2.8);
-    }
+    castCommanderSkill(this.commanderId, {
+      heroPos: this.hero.pos,
+      heroYaw: this.hero.yaw,
+      heroMaxHp: this.hero.maxHp,
+      localEnemies,
+      combat: this.combat,
+      getMods: () => this.phase4Mods,
+      getGroundY: this.getGroundYForLocation,
+      healHero: (amount) =>
+        this.hero.heal(amount, this.combat, this.camera, this.viewportW, this.viewportH, true),
+      healNearbySoldiers: (radius, ratio) =>
+        this.buildings.healNearbySoldiers(this.hero.pos, locKey, radius, ratio, this.combat),
+      healAllBuildings: (ratio) => this.buildings.healAllLivingBuildings(ratio, this.combat),
+      damageEnemy: (enemy, damage, knockbackDir, knockbackStrength, slowFactor, slowDuration, source) =>
+        this.enemies.applyDamage(
+          enemy,
+          damage,
+          true,
+          knockbackDir,
+          knockbackStrength,
+          this.combat,
+          this.audio,
+          this.camera,
+          this.viewportW,
+          this.viewportH,
+          this.onEnemyKilled,
+          slowFactor,
+          slowDuration,
+          source,
+        ),
+      startBuff: (seconds) => {
+        this.commanderBuffTimer = seconds;
+        this.recomputePhase4Modifiers();
+      },
+      showBanner: (message, duration) => this.showBanner(message, duration),
+    });
 
     this.emitHud();
   }
@@ -1222,13 +983,10 @@ export class GameEngine {
     if (opt.goldCost) this.gold -= opt.goldCost;
     if (opt.goldDelta) this.addGold(opt.goldDelta, this.hero.pos, false);
     if (opt.crownsDelta) this.addCrowns(opt.crownsDelta, this.hero.pos);
-    if (opt.suppliesDelta) this.eventBonuses.supplies += opt.suppliesDelta;
-    if (opt.heroMaxHpDelta) this.eventBonuses.heroMaxHp += opt.heroMaxHpDelta;
-    if (opt.allyDamageBonus) this.eventBonuses.allyDamage += opt.allyDamageBonus;
-    if (opt.allyHpBonus) this.eventBonuses.allyHp += opt.allyHpBonus;
-    if (opt.towerDamageBonus) this.eventBonuses.towerDamage += opt.towerDamageBonus;
+    const applied = applyDawnOptionBonuses(this.eventBonuses, this.nextWaveHpReduction, opt);
+    this.eventBonuses = applied.bonuses;
+    this.nextWaveHpReduction = applied.nextWaveHpReduction;
     if (opt.weakenNextWavePct) {
-      this.nextWaveHpReduction = Math.min(0.35, this.nextWaveHpReduction + opt.weakenNextWavePct);
       this.enemies.nextWaveHpMult = 1 - this.nextWaveHpReduction;
     }
     if (opt.healAllBuildings) {
@@ -1261,9 +1019,9 @@ export class GameEngine {
   public setModalPaused(paused: boolean): void {
     this.modalPaused = paused;
     if (paused) {
-      this.keysHeld.clear();
-      this.attackHeld = false;
-      this.rightDragging = false;
+      this.input.keysHeld.clear();
+      this.input.attackHeld = false;
+      this.input.rightDragging = false;
     }
   }
 
@@ -1283,11 +1041,11 @@ export class GameEngine {
     } else if (this.screen === 'gameover') {
       this.saveManager.clearActiveRun();
     }
-    this.keysHeld.clear();
-    this.virtualMoveX = 0;
-    this.virtualMoveZ = 0;
-    this.virtualAttackHeld = false;
-    this.attackHeld = false;
+    this.input.keysHeld.clear();
+    this.input.virtualMoveX = 0;
+    this.input.virtualMoveZ = 0;
+    this.input.virtualAttackHeld = false;
+    this.input.attackHeld = false;
     this.modalPaused = false;
     this.selectedFoundationId = null;
     this.placingFoundation = false;
@@ -1300,11 +1058,11 @@ export class GameEngine {
   public togglePause(): void {
     if (this.screen === 'playing') {
       this.persistActiveRun();
-      this.keysHeld.clear();
-      this.virtualMoveX = 0;
-      this.virtualMoveZ = 0;
-      this.virtualAttackHeld = false;
-      this.attackHeld = false;
+      this.input.keysHeld.clear();
+      this.input.virtualMoveX = 0;
+      this.input.virtualMoveZ = 0;
+      this.input.virtualAttackHeld = false;
+      this.input.attackHeld = false;
       this.syncBodyState('paused');
       this.emitHud();
     } else if (this.screen === 'paused') {
@@ -1344,7 +1102,7 @@ export class GameEngine {
 
   public setControlScheme(scheme: ControlScheme): void {
     this.saveManager.setControlScheme(scheme);
-    this.keysHeld.clear();
+    this.input.keysHeld.clear();
     this.callbacks.onSaveChange({ ...this.saveManager.getData() });
     const kl = getControlKeyLabels(scheme);
     if (this.screen === 'playing' || this.screen === 'paused') {
@@ -1438,26 +1196,26 @@ export class GameEngine {
   }
 
   public triggerSpecialFromHud(): void {
-    if (this.screen === 'playing') this.specialQueued = true;
+    if (this.screen === 'playing') this.input.specialQueued = true;
   }
 
   public triggerDashFromHud(): void {
-    if (this.screen === 'playing') this.dashQueued = true;
+    if (this.screen === 'playing') this.input.dashQueued = true;
   }
 
   public triggerAttackFromHud(): void {
-    if (this.screen === 'playing') this.attackQueued = true;
+    if (this.screen === 'playing') this.input.attackQueued = true;
   }
 
   public setVirtualMove(x: number, z: number): void {
-    this.virtualMoveX = THREE.MathUtils.clamp(x, -1, 1);
-    this.virtualMoveZ = THREE.MathUtils.clamp(z, -1, 1);
+    this.input.virtualMoveX = THREE.MathUtils.clamp(x, -1, 1);
+    this.input.virtualMoveZ = THREE.MathUtils.clamp(z, -1, 1);
   }
 
   public setVirtualAttackHeld(held: boolean): void {
-    this.virtualAttackHeld = held;
+    this.input.virtualAttackHeld = held;
     if (held && this.screen === 'playing') {
-      this.attackQueued = true;
+      this.input.attackQueued = true;
     }
   }
 
@@ -1684,7 +1442,7 @@ export class GameEngine {
     this.hero.teleportTo(0, 0, spawnZ, Math.PI);
     this.buildings.clearHoldIfLocationMismatch(caveId);
     this.buildings.relocateExpeditionSquad(this.hero.pos, caveId, this.getGroundYForLocation);
-    this.camLook.copy(this.hero.pos);
+    this.cameraRig.look.copy(this.hero.pos);
 
     this.applyAtmosphere(this.nightBlend);
     this.audio.playNightBell();
@@ -1710,26 +1468,14 @@ export class GameEngine {
     this.enemies.setActiveLocation(parentLoc);
 
     if (cave) {
-      let targetX = 0;
-      let targetZ = 0;
-      if (parentLoc !== 'main') {
-        const isl = this.world.getBoatIslandById(parentLoc);
-        if (isl) {
-          targetX = isl.layout.center.x;
-          targetZ = isl.layout.center.z;
-        }
-      }
-      const inwardDir = new THREE.Vector2(targetX - cave.entrancePos.x, targetZ - cave.entrancePos.z).normalize();
-      const sx = cave.entrancePos.x + inwardDir.x * 6.5;
-      const sz = cave.entrancePos.z + inwardDir.y * 6.5;
-      const sy = this.getGroundYForLocation(sx, sz);
-      this.hero.teleportTo(sx, sy, sz, Math.atan2(inwardDir.x, inwardDir.y));
+      const spawn = getCaveExitSpawn(cave, this.world);
+      this.hero.teleportTo(spawn.x, this.getGroundYForLocation(spawn.x, spawn.z), spawn.z, spawn.yaw);
     } else {
       this.hero.teleportTo(0, groundHeightAt(0, 8.2, this.biomeId), 8.2, 0);
     }
     this.buildings.clearHoldIfLocationMismatch(parentLoc);
     this.buildings.relocateExpeditionSquad(this.hero.pos, parentLoc, this.getGroundYForLocation);
-    this.camLook.copy(this.hero.pos);
+    this.cameraRig.look.copy(this.hero.pos);
 
     this.applyAtmosphere(this.nightBlend);
     this.showBanner(`Has regresado a ${this.getLocationLabel()} a salvo`, 2.4);
@@ -1763,70 +1509,34 @@ export class GameEngine {
     this.placingFoundation = false;
     this.placementGhost.group.visible = false;
 
-    const startPos = this.world.boatGroup.position.clone();
-    let endPos: THREE.Vector3;
-    let disembarkPos: THREE.Vector3;
-
-    if (destId === 'main') {
-      endPos = this.world.mainBoatAnchorPos.clone();
-      disembarkPos = this.world.mainDockPos.clone().add(new THREE.Vector3(-2.5, 0, -4.5));
-      disembarkPos.y = groundHeightAt(disembarkPos.x, disembarkPos.z, this.biomeId);
-    } else {
-      const targetIsl = this.world.getBoatIslandById(destId)!;
-      endPos = targetIsl.boatAnchorPos.clone();
-      const towardCenter = new THREE.Vector2(
-        targetIsl.layout.center.x - targetIsl.dockPos.x,
-        targetIsl.layout.center.z - targetIsl.dockPos.z,
-      ).normalize();
-      const dx = targetIsl.dockPos.x + towardCenter.x * 5.2;
-      const dz = targetIsl.dockPos.z + towardCenter.y * 5.2;
-      disembarkPos = new THREE.Vector3(
-        dx,
-        remoteIslandGroundHeight(dx - targetIsl.layout.center.x, dz - targetIsl.layout.center.z, targetIsl.layout.radius),
-        dz,
-      );
-    }
-
+    const plan = planVoyage(destId, this.world, this.biomeId);
+    if (!plan) return;
     this.sailing = {
       targetId: destId,
-      startPos,
-      endPos,
-      disembarkPos,
+      startPos: this.world.boatGroup.position.clone(),
+      endPos: plan.endPos,
+      disembarkPos: plan.disembarkPos,
       progress: 0,
       duration: 2.35,
       wakeTimer: 0,
     };
 
-    const destLabel =
-      destId === 'main'
-        ? BIOMES[this.biomeId].name
-        : this.world.getBoatIslandById(destId)?.layout.name ?? 'Isla Remota';
     this.audio.playDash();
-    this.showBanner(`Zarpando hacia ${destLabel}...`, 2.4);
+    this.showBanner(`Zarpando hacia ${plan.destinationLabel}...`, 2.4);
     this.emitHud();
   }
 
   private updateSailing(dt: number): void {
     if (!this.sailing) return;
     this.sailing.progress = Math.min(1, this.sailing.progress + dt / this.sailing.duration);
-    const t = this.sailing.progress;
-    const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-
-    const bx = THREE.MathUtils.lerp(this.sailing.startPos.x, this.sailing.endPos.x, eased);
-    const bz = THREE.MathUtils.lerp(this.sailing.startPos.z, this.sailing.endPos.z, eased);
-    const by = -0.2 + Math.sin(this.elapsed * 5.0) * 0.14;
-    const yaw = Math.atan2(
-      this.sailing.endPos.x - this.sailing.startPos.x,
-      this.sailing.endPos.z - this.sailing.startPos.z,
-    );
+    const pose = getSailingPose(this.sailing.startPos, this.sailing.endPos, this.sailing.progress, this.elapsed);
+    const { boatX: bx, boatY: by, boatZ: bz, yaw } = pose;
 
     this.world.boatGroup.position.set(bx, by, bz);
     this.world.boatGroup.rotation.y = yaw;
-    this.world.boatGroup.rotation.z = Math.sin(this.elapsed * 4.2) * 0.06;
+    this.world.boatGroup.rotation.z = pose.roll;
 
-    const heroX = bx + Math.sin(yaw) * 1.4;
-    const heroZ = bz + Math.cos(yaw) * 1.4;
-    this.hero.teleportTo(heroX, by + 1.0, heroZ, yaw);
+    this.hero.teleportTo(pose.heroX, by + 1.0, pose.heroZ, yaw);
     this.buildings.positionSquadOnBoat(this.world.boatGroup.position, yaw);
 
     this.sailing.wakeTimer -= dt;
@@ -1873,97 +1583,35 @@ export class GameEngine {
       return;
     }
 
+    const target = findInteractTarget({
+      heroPos: this.hero.pos,
+      location: this.location,
+      world: this.world,
+      buildings: this.buildings,
+      foundationRadius: 5.8,
+    });
     const locKey = this.getCurrentLocationKey();
 
-    // 1. Check nearby unopened treasure chest in current location
-    for (const c of this.world.chests) {
-      if (c.opened || c.locationKey !== locKey) continue;
-      const openRadius = c.tier === 'boss' ? 5.2 : 4.5;
-      if (Math.hypot(this.hero.pos.x - c.pos.x, this.hero.pos.z - c.pos.z) <= openRadius) {
-        const remainingGuards = countRemainingChestGuardians(c.pos, c.tier, locKey, this.enemies.enemies);
-        if (remainingGuards > 0) {
-          this.enemies.alertGuardiansNear(locKey, c.pos.x, c.pos.z, 20, 10);
-          this.combat.spawnGroundRing(c.pos.x, c.pos.y, c.pos.z, 3.8, 0xef4444, 0.5, undefined, true);
-          this.audio.playHitImpact(false);
-          this.showBanner(
-            remainingGuards === 1
-              ? 'Cofre sellado — Derrota al guardián que lo protege antes de abrirlo'
-              : `Cofre sellado — Derrota a los ${remainingGuards} guardianes que lo protegen`,
-            2.8,
-          );
-          this.emitHud();
-          return;
-        }
-        c.opened = true;
-        this.runChestsOpened += 1;
-        this.audio.playChestOpen();
-        const diff = DIFFICULTIES[this.difficulty];
-        const goldAmt = Math.max(6, Math.round(c.gold * diff.killGoldMult));
-        this.addGold(goldAmt, c.pos);
-        if (c.crowns > 0) this.addCrowns(c.crowns, c.pos);
-        const xpGain = c.tier === 'boss' ? 55 : c.tier === 'epic' ? 35 : c.tier === 'hard' ? 22 : 12;
-        this.grantLordXp(xpGain, c.pos);
-        this.combat.spawnBurst(
-          c.pos.clone().add(new THREE.Vector3(0, 1.4, 0)),
-          c.tier === 'boss' ? 0xff4560 : 0xffd24c,
-          c.tier === 'boss' ? 36 : 22,
-          c.tier === 'boss' ? 9.5 : 7.5,
-          c.tier === 'boss' ? 1.3 : 1.0,
-          0.65,
-        );
-        const droppedRelic =
-          c.tier === 'boss' ||
-          (c.tier === 'epic' && Math.random() < 0.65) ||
-          (c.tier === 'hard' && Math.random() < 0.25)
-            ? this.grantRelicFrom(c.tier === 'boss' ? 'boss' : 'high_chest', c.pos)
-            : null;
-        if (!droppedRelic) {
-          this.showBanner(
-            c.crowns > 0
-              ? `¡${c.label}: +${goldAmt} Oro y +${c.crowns} Coronas!`
-              : `¡${c.label}: +${goldAmt} Oro!`,
-            3.4,
-          );
-        }
-        this.evaluateMissions();
-        this.emitHud();
-        this.emitMinimap();
-        return;
-      }
-    }
-
-    // 2. If inside Cave: check Exit Portal
-    if (this.location.kind === 'cave') {
-      const cave = this.world.getCaveById(this.location.caveId);
-      if (cave && Math.hypot(this.hero.pos.x - cave.exitPortalPos.x, this.hero.pos.z - cave.exitPortalPos.z) <= 5.5) {
-        this.exitCaveToSurface();
-        return;
-      }
+    if (target?.kind === 'chest') {
+      this.openChest(target.chest, locKey);
       return;
     }
-
-    // 3. Check Cave Entrances in current surface location (Main Island OR Remote Boat Island!)
-    for (const cave of this.world.caves) {
-      if (cave.parentLocation !== locKey) continue;
-      if (Math.hypot(this.hero.pos.x - cave.entrancePos.x, this.hero.pos.z - cave.entrancePos.z) <= 6.2) {
-        this.enterCave(cave.layout.id);
-        return;
-      }
-    }
-
-    // 4. If on Remote Boat Island: check Island Dock -> return menu
-    if (this.location.kind === 'island') {
-      const isl = this.world.getBoatIslandById(this.location.islandId);
-      if (isl && Math.hypot(this.hero.pos.x - isl.dockPos.x, this.hero.pos.z - isl.dockPos.z) <= 6.8) {
-        this.boatMenuOpen = !this.boatMenuOpen;
-        this.emitHud();
-        return;
-      }
+    if (target?.kind === 'caveExit') {
+      this.exitCaveToSurface();
       return;
     }
-
-    // 5. On Main Island: Check Harbor Dock
-    if (Math.hypot(this.hero.pos.x - this.world.mainDockPos.x, this.hero.pos.z - this.world.mainDockPos.z) <= 7.0) {
+    if (this.location.kind === 'cave') return;
+    if (target?.kind === 'caveEntrance') {
+      this.enterCave(target.cave.layout.id);
+      return;
+    }
+    if (target?.kind === 'islandDock') {
+      this.boatMenuOpen = !this.boatMenuOpen;
+      this.emitHud();
+      return;
+    }
+    if (this.location.kind === 'island') return;
+    if (target?.kind === 'mainDock') {
       if (this.phase !== 'day') {
         this.showBanner('Solo puedes zarpar en barco durante el Día', 2.4);
       } else {
@@ -1973,13 +1621,11 @@ export class GameEngine {
       return;
     }
 
-    // 6. Check nearby Foundation or Castle (Build / Upgrade Menu)
-    const near = this.buildings.getNearestFoundation(this.hero.pos, 5.8);
-    if (near === 'castle') {
+    if (target?.kind === 'castle') {
       this.selectedFoundationId = this.selectedFoundationId === 'castle' ? null : 'castle';
       this.emitHud();
-    } else if (near) {
-      this.selectedFoundationId = this.selectedFoundationId === near.id ? null : near.id;
+    } else if (target?.kind === 'foundation') {
+      this.selectedFoundationId = this.selectedFoundationId === target.slot.id ? null : target.slot.id;
       this.emitHud();
     } else {
       const kl = getControlKeyLabels(this.getControlScheme());
@@ -1991,72 +1637,75 @@ export class GameEngine {
     }
   }
 
+  // Abre el cofre si ya no lo protege ningún guardián: oro, coronas, XP del Señor y posible reliquia.
+  private openChest(c: WorldChest, locKey: string): void {
+    const remainingGuards = countRemainingChestGuardians(c.pos, c.tier, locKey, this.enemies.enemies);
+    if (remainingGuards > 0) {
+      this.enemies.alertGuardiansNear(locKey, c.pos.x, c.pos.z, 20, 10);
+      this.combat.spawnGroundRing(c.pos.x, c.pos.y, c.pos.z, 3.8, 0xef4444, 0.5, undefined, true);
+      this.audio.playHitImpact(false);
+      this.showBanner(
+        remainingGuards === 1
+          ? 'Cofre sellado — Derrota al guardián que lo protege antes de abrirlo'
+          : `Cofre sellado — Derrota a los ${remainingGuards} guardianes que lo protegen`,
+        2.8,
+      );
+      this.emitHud();
+      return;
+    }
+    c.opened = true;
+    this.runChestsOpened += 1;
+    this.audio.playChestOpen();
+    const diff = DIFFICULTIES[this.difficulty];
+    const goldAmt = Math.max(6, Math.round(c.gold * diff.killGoldMult));
+    this.addGold(goldAmt, c.pos);
+    if (c.crowns > 0) this.addCrowns(c.crowns, c.pos);
+    const xpGain = c.tier === 'boss' ? 55 : c.tier === 'epic' ? 35 : c.tier === 'hard' ? 22 : 12;
+    this.grantLordXp(xpGain, c.pos);
+    this.combat.spawnBurst(
+      c.pos.clone().add(new THREE.Vector3(0, 1.4, 0)),
+      c.tier === 'boss' ? 0xff4560 : 0xffd24c,
+      c.tier === 'boss' ? 36 : 22,
+      c.tier === 'boss' ? 9.5 : 7.5,
+      c.tier === 'boss' ? 1.3 : 1.0,
+      0.65,
+    );
+    const droppedRelic =
+      c.tier === 'boss' ||
+      (c.tier === 'epic' && Math.random() < 0.65) ||
+      (c.tier === 'hard' && Math.random() < 0.25)
+        ? this.grantRelicFrom(c.tier === 'boss' ? 'boss' : 'high_chest', c.pos)
+        : null;
+    if (!droppedRelic) {
+      this.showBanner(
+        c.crowns > 0
+          ? `¡${c.label}: +${goldAmt} Oro y +${c.crowns} Coronas!`
+          : `¡${c.label}: +${goldAmt} Oro!`,
+        3.4,
+      );
+    }
+    this.evaluateMissions();
+    this.emitHud();
+    this.emitMinimap();
+  }
+
   private getNearbyInteractHint(): string | null {
-    if (this.screen !== 'playing' || !this.hero.isAlive() || this.sailing) return null;
-
-    const kl = getControlKeyLabels(this.getControlScheme());
-    const ik = kl.interact;
-
-    if (this.placingFoundation) {
-      const cost = getFoundationCost(this.difficulty, this.buildings.foundations.length);
-      return this.placementValid
-        ? `[${kl.moveShort}] Mover · [${kl.confirmFoundation}] Colocar Cimiento (${cost} Oro) · [${kl.foundation}] Cancelar`
-        : `No válido: ${this.placementReason ?? 'Terreno bloqueado'} · [${kl.moveShort}] Mover · [${kl.foundation}] Cancelar`;
-    }
-
-    const locKey = this.getCurrentLocationKey();
-
-    for (const c of this.world.chests) {
-      const openRadius = c.tier === 'boss' ? 5.2 : 4.5;
-      if (!c.opened && c.locationKey === locKey && Math.hypot(this.hero.pos.x - c.pos.x, this.hero.pos.z - c.pos.z) <= openRadius) {
-        const remainingGuards = countRemainingChestGuardians(c.pos, c.tier, locKey, this.enemies.enemies);
-        if (remainingGuards > 0) {
-          return `🔒 Cofre sellado — Derrota a ${remainingGuards === 1 ? '1 guardián' : `${remainingGuards} guardianes`} para abrirlo`;
-        }
-        const tag = c.tier === 'boss' ? 'COFRE DE JEFE' : 'Cofre';
-        return `[${ik}] Abrir ${tag}: ${c.label}`;
-      }
-    }
-
-    if (this.location.kind === 'cave') {
-      const cave = this.world.getCaveById(this.location.caveId);
-      if (cave && Math.hypot(this.hero.pos.x - cave.exitPortalPos.x, this.hero.pos.z - cave.exitPortalPos.z) <= 5.5) {
-        return `[${ik}] Salir de la Caverna a la superficie`;
-      }
-      return null;
-    }
-
-    for (const cave of this.world.caves) {
-      if (cave.parentLocation !== locKey) continue;
-      if (Math.hypot(this.hero.pos.x - cave.entrancePos.x, this.hero.pos.z - cave.entrancePos.z) <= 6.2) {
-        if (this.night < cave.layout.unlockNight) {
-          return `${cave.layout.name} (Se desbloquea en Noche ${cave.layout.unlockNight})`;
-        }
-        return `[${ik}] Entrar a ${cave.layout.name} (${cave.layout.difficultyLabel})`;
-      }
-    }
-
-    if (this.location.kind === 'island') {
-      const isl = this.world.getBoatIslandById(this.location.islandId);
-      if (isl && Math.hypot(this.hero.pos.x - isl.dockPos.x, this.hero.pos.z - isl.dockPos.z) <= 6.8) {
-        return `[${ik}] Subir al Barco (Volver o cambiar isla)`;
-      }
-      return null;
-    }
-
-    if (Math.hypot(this.hero.pos.x - this.world.mainDockPos.x, this.hero.pos.z - this.world.mainDockPos.z) <= 7.0) {
-      return `[${ik}] Puerto del Alba — Zarpar en Barco`;
-    }
-
-    const near = this.buildings.getNearestFoundation(this.hero.pos, 5.5);
-    if (near === 'castle') {
-      return this.buildings.castleLevel < 3 ? `[${ik}] Mejorar Castillo` : null;
-    }
-    if (near) {
-      if (!near.buildingType) return `[${ik}] Abrir menú de Construcción`;
-      if (near.level < 3) return `[${ik}] Mejorar edificio (Nv.${near.level})`;
-    }
-    return null;
+    return getNearbyInteractHint({
+      screen: this.screen,
+      heroAlive: this.hero.isAlive(),
+      isSailing: this.sailing !== null,
+      controlScheme: this.getControlScheme(),
+      placingFoundation: this.placingFoundation,
+      placementValid: this.placementValid,
+      placementReason: this.placementReason,
+      difficulty: this.difficulty,
+      heroPos: this.hero.pos,
+      location: this.location,
+      night: this.night,
+      world: this.world,
+      enemies: this.enemies,
+      buildings: this.buildings,
+    });
   }
 
   // --------------------------------------------------------------------------
@@ -2097,66 +1746,11 @@ export class GameEngine {
   }
 
   private buildMissionSnapshot(): MissionProgressItem[] {
-    return MISSIONS.map((m) => {
-      const completed = this.completedMissionIds.has(m.id);
-      const unlocked = this.night >= m.unlockNight;
-
-      let progressText = '';
-      if (completed) {
-        progressText = 'Completada y recompensada';
-      } else if (!unlocked) {
-        progressText = `Se desbloquea en Noche ${m.unlockNight}`;
-      } else if (m.targetKind === 'chest' || m.targetKind === 'camp_clear') {
-        progressText = 'Pendiente: Abre el cofre custodiado';
-      } else {
-        const chests = this.world.chests.filter((c) => c.locationKey === m.targetId);
-        const opened = chests.filter((c) => c.opened).length;
-        const enemiesLeft = this.enemies.getLivingCountInLocation(m.targetId);
-        progressText = `Cofres ${opened}/${chests.length} · Guardianes restantes: ${enemiesLeft}`;
-      }
-
-      return {
-        id: m.id,
-        title: m.title,
-        description: m.description,
-        locationLabel: m.locationLabel,
-        unlockNight: m.unlockNight,
-        unlocked,
-        completed,
-        claimed: completed,
-        progressText,
-        rewardGold: m.rewardGold,
-        rewardCrowns: m.rewardCrowns,
-      };
-    });
+    return buildMissionSnapshot(this.completedMissionIds, this.night, this.world, this.enemies);
   }
 
   private buildBoatOptions(): BoatTravelOption[] {
-    const opts: BoatTravelOption[] = [
-      {
-        id: 'main',
-        name: `${BIOMES[this.biomeId].name} (Castillo)`,
-        difficultyLabel: 'Base',
-        description: 'Regresa al bastión principal para fortificar antes de la noche.',
-        unlockNight: 1,
-        unlocked: true,
-        isHome: true,
-      },
-    ];
-
-    for (const isl of this.world.boatIslands) {
-      const chestsLeft = this.world.chests.filter((c) => c.locationKey === isl.layout.id && !c.opened).length;
-      opts.push({
-        id: isl.layout.id,
-        name: isl.layout.name,
-        difficultyLabel: isl.layout.difficultyLabel,
-        description: `${isl.layout.description} (Cofres restantes: ${chestsLeft})`,
-        unlockNight: isl.layout.unlockNight,
-        unlocked: this.night >= isl.layout.unlockNight,
-        isHome: false,
-      });
-    }
-    return opts;
+    return buildBoatOptions(this.biomeId, this.night, this.world);
   }
 
   // --------------------------------------------------------------------------
@@ -2317,124 +1911,35 @@ export class GameEngine {
   // --------------------------------------------------------------------------
 
   private applyAtmosphere(nightBlend: number): void {
-    if (this.location.kind === 'cave') {
-      // Moody underground cavern lighting
-      (this.scene.background as THREE.Color).setHex(0x0c1018);
-      this.fog.color.setHex(0x0f1522);
-      this.fog.density = 0.011;
-      this.dirLight.color.setHex(0x88b4e6);
-      this.dirLight.intensity = 0.65;
-      this.hemiLight.color.setHex(0x4c688a);
-      this.hemiLight.groundColor.setHex(0x1b1e26);
-      this.hemiLight.intensity = 0.55;
-      this.scene.environmentIntensity = 0.14;
-      this.villageTorchLight.intensity = 0;
-      return;
-    }
-
-    const p = BIOMES[this.biomeId].palette;
-    const wAtmo = getWeatherAtmosphere(this.weatherId);
-
-    _skyColorA.setHex(p.skyDay);
-    _skyColorB.setHex(p.skyNight);
-    _skyColorA.lerp(_skyColorB, nightBlend);
-    if (wAtmo.skyTintStrength > 0) {
-      _skyColorA.lerp(wAtmo.skyTint, wAtmo.skyTintStrength);
-    }
-    (this.scene.background as THREE.Color).copy(_skyColorA);
-
-    _fogColorA.setHex(p.fogDay);
-    _fogColorB.setHex(p.fogNight);
-    _fogColorA.lerp(_fogColorB, nightBlend);
-    if (wAtmo.skyTintStrength > 0) {
-      _fogColorA.lerp(wAtmo.skyTint, wAtmo.skyTintStrength * 0.85);
-    }
-    this.fog.color.copy(_fogColorA);
-    this.fog.density = (0.0023 + nightBlend * 0.0024) * wAtmo.fogDensityMult;
-
-    _sunColorA.setHex(p.sunDay);
-    _sunColorB.setHex(p.moonNight);
-    _sunColorA.lerp(_sunColorB, nightBlend);
-    this.dirLight.color.copy(_sunColorA);
-    this.dirLight.intensity = (1.65 - nightBlend * 1.12) * wAtmo.sunIntensityMult;
-
-    _hemiSkyA.setHex(p.hemiSkyDay);
-    _hemiSkyB.setHex(p.hemiSkyNight);
-    _hemiSkyA.lerp(_hemiSkyB, nightBlend);
-    _hemiGndA.setHex(p.hemiGroundDay);
-    _hemiGndB.setHex(p.hemiGroundNight);
-    _hemiGndA.lerp(_hemiGndB, nightBlend);
-    this.hemiLight.color.copy(_hemiSkyA);
-    this.hemiLight.groundColor.copy(_hemiGndA);
-    this.hemiLight.intensity = 0.64 - nightBlend * 0.4;
-
-    this.scene.environmentIntensity = 0.36 * (1 - nightBlend) + 0.08 * nightBlend;
-    this.villageTorchLight.intensity = 0.25 + nightBlend * 24.0;
-  }
-
-  private getResponsiveFov(w: number, h: number): number {
-    if (w < h && w < 768) return 50; // Portrait phone: balanced framing without fisheye zoom-out
-    if (h < 520) return 46; // Landscape phone: keep hero bold and close
-    return 46; // Desktop
-  }
-
-  private getMobileCameraScale(): number {
-    if (this.viewportW < this.viewportH && this.viewportW < 768) return 1.05;
-    if (this.viewportH < 520) return 0.88; // Closer hero view on short landscape phones
-    return 1.0;
+    applyAtmosphere(
+      {
+        scene: this.scene,
+        fog: this.fog,
+        sun: this.dirLight,
+        hemi: this.hemiLight,
+        villageTorch: this.villageTorchLight,
+      },
+      this.biomeId,
+      this.weatherId,
+      this.location.kind === 'cave',
+      nightBlend,
+    );
   }
 
   private updateCamera(realDt: number): void {
-    const mobileScale = this.getMobileCameraScale();
-    if (this.screen === 'title') {
-      this.titleOrbitAngle += realDt * 0.14;
-      const isCompactLandscape = this.viewportH < 520 && this.viewportW > this.viewportH;
-      const dist = isCompactLandscape ? 33 : 36;
-      this.camera.position.set(
-        Math.sin(this.titleOrbitAngle) * dist,
-        isCompactLandscape ? 19 + Math.sin(this.titleOrbitAngle * 0.5) * 1.8 : 21 + Math.sin(this.titleOrbitAngle * 0.5) * 2.2,
-        Math.cos(this.titleOrbitAngle) * dist,
-      );
-      this.camera.lookAt(isCompactLandscape ? 0 : this.viewportW < 768 ? 0 : -5.5, 3.2, 0);
-      return;
-    }
-
-    // Smooth camera rotation with Brackets or Right-Click Drag (KeyR rotates only in Classic Arrows mode)
     const scheme = this.getControlScheme();
-    if (this.keysHeld.has('BracketLeft')) {
-      this.camYaw -= realDt * 1.95;
-    }
-    if ((scheme === 'classic' && this.keysHeld.has('KeyR')) || this.keysHeld.has('BracketRight')) {
-      this.camYaw += realDt * 1.95;
-    }
-
-    const dampFactor = 1 - Math.exp(-8.5 * realDt);
-    if (this.placingFoundation) {
-      _camTarget.set(this.placementPos.x, this.placementPos.y + 1.0, this.placementPos.z);
-    } else {
-      _camTarget.set(this.hero.pos.x, this.hero.pos.y + 1.2, this.hero.pos.z);
-    }
-    this.camLook.lerp(_camTarget, dampFactor);
-
-    const baseDist = this.location.kind === 'cave' ? Math.min(this.camDistance, 29) : this.camDistance;
-    const effectiveDist = baseDist * mobileScale;
-    const horiz = Math.cos(this.camPitch) * effectiveDist;
-    const vert = Math.sin(this.camPitch) * effectiveDist;
-    _camDesired.set(
-      this.camLook.x + Math.sin(this.camYaw) * horiz,
-      this.camLook.y + vert,
-      this.camLook.z + Math.cos(this.camYaw) * horiz,
-    );
-
-    const shake = this.combat.shakeTrauma * this.combat.shakeTrauma * 0.85;
-    if (shake > 0.002) {
-      _camDesired.x += (Math.random() - 0.5) * shake;
-      _camDesired.y += (Math.random() - 0.5) * shake * 0.7;
-      _camDesired.z += (Math.random() - 0.5) * shake;
-    }
-
-    this.camera.position.lerp(_camDesired, 1 - Math.exp(-12 * realDt));
-    this.camera.lookAt(this.camLook);
+    this.cameraRig.update(realDt, {
+      screen: this.screen,
+      viewportW: this.viewportW,
+      viewportH: this.viewportH,
+      rotateLeft: this.input.keysHeld.has('BracketLeft'),
+      rotateRight: (scheme === 'classic' && this.input.keysHeld.has('KeyR')) || this.input.keysHeld.has('BracketRight'),
+      placingFoundation: this.placingFoundation,
+      placementPos: this.placementPos,
+      heroPos: this.hero.pos,
+      inCave: this.location.kind === 'cave',
+      shakeTrauma: this.combat.shakeTrauma,
+    });
   }
 
   // --------------------------------------------------------------------------
@@ -2510,19 +2015,19 @@ export class GameEngine {
 
       // Movement: WASD + Arrows in Modern mode; Arrows in Classic mode — always combined with Mobile Virtual Joystick!
       const scheme = this.getControlScheme();
-      let arrowX = this.virtualMoveX;
-      let arrowZ = this.virtualMoveZ;
-      if (this.keysHeld.has('ArrowLeft') || (scheme === 'wasd' && this.keysHeld.has('KeyA'))) arrowX -= 1;
-      if (this.keysHeld.has('ArrowRight') || (scheme === 'wasd' && this.keysHeld.has('KeyD'))) arrowX += 1;
-      if (this.keysHeld.has('ArrowUp') || (scheme === 'wasd' && this.keysHeld.has('KeyW'))) arrowZ -= 1;
-      if (this.keysHeld.has('ArrowDown') || (scheme === 'wasd' && this.keysHeld.has('KeyS'))) arrowZ += 1;
+      let arrowX = this.input.virtualMoveX;
+      let arrowZ = this.input.virtualMoveZ;
+      if (this.input.keysHeld.has('ArrowLeft') || (scheme === 'wasd' && this.input.keysHeld.has('KeyA'))) arrowX -= 1;
+      if (this.input.keysHeld.has('ArrowRight') || (scheme === 'wasd' && this.input.keysHeld.has('KeyD'))) arrowX += 1;
+      if (this.input.keysHeld.has('ArrowUp') || (scheme === 'wasd' && this.input.keysHeld.has('KeyW'))) arrowZ -= 1;
+      if (this.input.keysHeld.has('ArrowDown') || (scheme === 'wasd' && this.input.keysHeld.has('KeyS'))) arrowZ += 1;
 
       if (this.placingFoundation && (Math.abs(arrowX) > 0.05 || Math.abs(arrowZ) > 0.05)) {
         const len = Math.max(1, Math.hypot(arrowX, arrowZ));
         const nx = arrowX / len;
         const nz = arrowZ / len;
-        const sinY = Math.sin(this.camYaw);
-        const cosY = Math.cos(this.camYaw);
+        const sinY = Math.sin(this.cameraRig.yaw);
+        const cosY = Math.cos(this.cameraRig.yaw);
         const wx = nx * cosY + nz * sinY;
         const wz = -nx * sinY + nz * cosY;
         const speed = 28 * realDt;
@@ -2537,8 +2042,8 @@ export class GameEngine {
 
       const moveX = this.placingFoundation ? 0 : THREE.MathUtils.clamp(arrowX, -1, 1);
       const moveZ = this.placingFoundation ? 0 : THREE.MathUtils.clamp(arrowZ, -1, 1);
-      const kbAttackHeld = scheme === 'wasd' ? this.keysHeld.has('KeyJ') : this.keysHeld.has('KeyA');
-      const attackHeldEffective = this.attackHeld || this.virtualAttackHeld || kbAttackHeld;
+      const kbAttackHeld = scheme === 'wasd' ? this.input.keysHeld.has('KeyJ') : this.input.keysHeld.has('KeyA');
+      const attackHeldEffective = this.input.attackHeld || this.input.virtualAttackHeld || kbAttackHeld;
 
       const locKey = this.getCurrentLocationKey();
 
@@ -2564,12 +2069,12 @@ export class GameEngine {
             {
               moveX,
               moveZ,
-              dashPressed: this.dashQueued,
-              attackPressed: this.attackQueued,
+              dashPressed: this.input.dashQueued,
+              attackPressed: this.input.attackQueued,
               attackHeld: attackHeldEffective,
-              specialPressed: this.specialQueued,
-              cameraYaw: this.camYaw,
-              aimWorldPos: this.aimWorldPos,
+              specialPressed: this.input.specialQueued,
+              cameraYaw: this.cameraRig.yaw,
+              aimWorldPos: this.input.aimWorldPos,
             },
             save,
             this.enemies,
@@ -2677,94 +2182,15 @@ export class GameEngine {
             },
           );
 
-          // Southwest Swamp Ambush Lake: wading splash FX + aquatic monster ambush + clear reward!
-          if (this.location.kind === 'main' && this.hero.isAlive()) {
-            const hx = this.hero.pos.x;
-            const hz = this.hero.pos.z;
-            const distLake = Math.hypot(hx - SWAMP_AMBUSH_LAKE.x, hz - SWAMP_AMBUSH_LAKE.z);
-            if (distLake <= SWAMP_AMBUSH_LAKE.outerRadius && (Math.abs(moveX) > 0.05 || Math.abs(moveZ) > 0.05)) {
-              if (Math.random() < simDt * 8) {
-                this.combat.spawnBurst(
-                  new THREE.Vector3(hx, SWAMP_AMBUSH_LAKE.waterY + 0.06, hz),
-                  0x5eead4,
-                  3,
-                  3.2,
-                  0.45,
-                  0.32,
-                  3,
-                );
-              }
-            }
-            if (
-              isInsideSwampLakeAmbush(hx, hz, this.location.kind) &&
-              this.lakeAmbushTriggeredCycle < this.chestRespawnCycle
-            ) {
-              this.lakeAmbushTriggeredCycle = this.chestRespawnCycle;
-              this.lakeAmbushActive = true;
-              const cycleScale = getChestCycleScaling(this.chestRespawnCycle).guardianScaleMult;
-              this.enemies.spawnLakeAmbush(
-                SWAMP_AMBUSH_LAKE.x,
-                SWAMP_AMBUSH_LAKE.z,
-                SWAMP_AMBUSH_LAKE.waterY,
-                hx,
-                hz,
-                this.night,
-                cycleScale,
-                this.combat,
-                this.audio,
-              );
-              this.combat.addShake(0.48);
-              this.showBanner('¡EMBOSCADA EN EL LAGO! ¡Monstruos emergen del agua!', 3.8);
-            }
-            if (this.lakeAmbushActive && !this.enemies.hasAliveLakeAmbushers()) {
-              this.lakeAmbushActive = false;
-              const rewardPos = this.hero.pos.clone();
-              this.addGold(45, rewardPos);
-              this.addCrowns(8, rewardPos);
-              this.grantLordXp(35, rewardPos);
-              this.combat.spawnBurst(rewardPos.clone().add(new THREE.Vector3(0, 1.4, 0)), 0xfacc15, 22, 7.5, 1.0, 0.65, 5);
-              this.audio.playChestOpen();
-              this.showBanner('¡Lago Sombrío despejado! +45 Oro y +8 Coronas', 3.4);
-            }
-          }
+          this.updateSwampLakeAmbush(simDt, moveX, moveZ);
         }
 
-        // Check Defeat (Castle destroyed)
-        if (this.buildings.castleHp <= 0) {
-          if (this.defeatBeatTimer === 0) {
-            this.defeatBeatTimer = 0.55;
-            this.combat.addShake(0.75);
-            this.combat.spawnBurst(new THREE.Vector3(0, 4.5, 0), 0xff5a1f, 38, 11, 1.4, 0.75);
-          } else {
-            this.defeatBeatTimer -= realDt;
-            if (this.defeatBeatTimer <= 0) {
-              this.finishRun(false);
-            }
-          }
-        }
-
-        // Check Night Clear -> Dawn Transition
-        if (this.phase === 'night' && this.enemies.getRemainingNightEnemies() === 0 && this.buildings.castleHp > 0) {
-          this.triggerDawnSequence();
-        }
-
-        // Dawn sequence -> Next Day OR Victory!
-        if (this.phase === 'dawn') {
-          this.dawnTimer -= realDt;
-          if (this.dawnTimer <= 0) {
-            const biome = BIOMES[this.biomeId];
-            if (!this.isInfinite && this.night >= biome.nights) {
-              this.finishRun(true);
-            } else {
-              this.prepareDayWave(this.night + 1);
-            }
-          }
-        }
+        this.updateRunOutcome(realDt);
       }
 
-      this.dashQueued = false;
-      this.attackQueued = false;
-      this.specialQueued = false;
+      this.input.dashQueued = false;
+      this.input.attackQueued = false;
+      this.input.specialQueued = false;
 
       this.combat.update(simDt, realDt, this.hero.pos);
       this.updateCamera(realDt);
@@ -2772,8 +2198,6 @@ export class GameEngine {
       this.hudThrottleTimer += realDt;
       if (this.hudThrottleTimer >= 0.1) {
         this.hudThrottleTimer = 0;
-        const currentDz = this.computeCurrentDangerZone();
-        this.lastDangerTier = currentDz.tier;
         this.emitHud();
       }
       this.minimapThrottleTimer += realDt;
@@ -2792,40 +2216,107 @@ export class GameEngine {
     }
   };
 
+  // Lago del pantano: salpicaduras al caminar, emboscada una vez por ciclo de cofres y premio al despejarla.
+  private updateSwampLakeAmbush(simDt: number, moveX: number, moveZ: number): void {
+    if (this.location.kind === 'main' && this.hero.isAlive()) {
+      const hx = this.hero.pos.x;
+      const hz = this.hero.pos.z;
+      const distLake = Math.hypot(hx - SWAMP_AMBUSH_LAKE.x, hz - SWAMP_AMBUSH_LAKE.z);
+      if (distLake <= SWAMP_AMBUSH_LAKE.outerRadius && (Math.abs(moveX) > 0.05 || Math.abs(moveZ) > 0.05)) {
+        if (Math.random() < simDt * 8) {
+          this.combat.spawnBurst(
+            new THREE.Vector3(hx, SWAMP_AMBUSH_LAKE.waterY + 0.06, hz),
+            0x5eead4,
+            3,
+            3.2,
+            0.45,
+            0.32,
+            3,
+          );
+        }
+      }
+      if (
+        isInsideSwampLakeAmbush(hx, hz, this.location.kind) &&
+        this.lakeAmbushTriggeredCycle < this.chestRespawnCycle
+      ) {
+        this.lakeAmbushTriggeredCycle = this.chestRespawnCycle;
+        this.lakeAmbushActive = true;
+        const cycleScale = getChestCycleScaling(this.chestRespawnCycle).guardianScaleMult;
+        this.enemies.spawnLakeAmbush(
+          SWAMP_AMBUSH_LAKE.x,
+          SWAMP_AMBUSH_LAKE.z,
+          SWAMP_AMBUSH_LAKE.waterY,
+          hx,
+          hz,
+          this.night,
+          cycleScale,
+          this.combat,
+          this.audio,
+        );
+        this.combat.addShake(0.48);
+        this.showBanner('¡EMBOSCADA EN EL LAGO! ¡Monstruos emergen del agua!', 3.8);
+      }
+      if (this.lakeAmbushActive && !this.enemies.hasAliveLakeAmbushers()) {
+        this.lakeAmbushActive = false;
+        const rewardPos = this.hero.pos.clone();
+        this.addGold(45, rewardPos);
+        this.addCrowns(8, rewardPos);
+        this.grantLordXp(35, rewardPos);
+        this.combat.spawnBurst(rewardPos.clone().add(new THREE.Vector3(0, 1.4, 0)), 0xfacc15, 22, 7.5, 1.0, 0.65, 5);
+        this.audio.playChestOpen();
+        this.showBanner('¡Lago Sombrío despejado! +45 Oro y +8 Coronas', 3.4);
+      }
+    }
+  }
+
+  // Derrota si cae el castillo, amanecer al limpiar la noche y paso al día siguiente o victoria.
+  private updateRunOutcome(realDt: number): void {
+    // Check Defeat (Castle destroyed)
+    if (this.buildings.castleHp <= 0) {
+      if (this.defeatBeatTimer === 0) {
+        this.defeatBeatTimer = 0.55;
+        this.combat.addShake(0.75);
+        this.combat.spawnBurst(new THREE.Vector3(0, 4.5, 0), 0xff5a1f, 38, 11, 1.4, 0.75);
+      } else {
+        this.defeatBeatTimer -= realDt;
+        if (this.defeatBeatTimer <= 0) {
+          this.finishRun(false);
+        }
+      }
+    }
+
+    // Check Night Clear -> Dawn Transition
+    if (this.phase === 'night' && this.enemies.getRemainingNightEnemies() === 0 && this.buildings.castleHp > 0) {
+      this.triggerDawnSequence();
+    }
+
+    // Dawn sequence -> Next Day OR Victory!
+    if (this.phase === 'dawn') {
+      this.dawnTimer -= realDt;
+      if (this.dawnTimer <= 0) {
+        const biome = BIOMES[this.biomeId];
+        if (!this.isInfinite && this.night >= biome.nights) {
+          this.finishRun(true);
+        } else {
+          this.prepareDayWave(this.night + 1);
+        }
+      }
+    }
+  }
+
   // --------------------------------------------------------------------------
   // HUD & MINIMAP SNAPSHOT EMISSION
   // --------------------------------------------------------------------------
 
   private buildSelectedFoundationInfo(): SelectedFoundationInfo | null {
-    if (!this.selectedFoundationId || this.location.kind !== 'main') return null;
-
-    if (this.selectedFoundationId === 'castle') {
-      _projVec.copy(this.buildings.castlePos).add(new THREE.Vector3(0, 4.5, 0)).project(this.camera);
-      return {
-        id: 'castle',
-        isCastle: true,
-        buildingType: null,
-        level: this.buildings.castleLevel,
-        hp: Math.round(this.buildings.castleHp),
-        maxHp: this.buildings.castleMaxHp,
-        screenX: Math.round(((_projVec.x + 1) * 0.5) * this.viewportW),
-        screenY: Math.round(((-_projVec.y + 1) * 0.5) * this.viewportH),
-      };
-    }
-
-    const slot: FoundationSlot | undefined = this.buildings.getFoundationById(this.selectedFoundationId);
-    if (!slot) return null;
-    _projVec.copy(slot.pos).add(new THREE.Vector3(0, 2.2, 0)).project(this.camera);
-    return {
-      id: slot.id,
-      isCastle: false,
-      buildingType: slot.buildingType,
-      level: slot.level,
-      hp: Math.round(slot.hp),
-      maxHp: slot.maxHp,
-      screenX: Math.round(((_projVec.x + 1) * 0.5) * this.viewportW),
-      screenY: Math.round(((-_projVec.y + 1) * 0.5) * this.viewportH),
-    };
+    return buildSelectedFoundationInfo(
+      this.selectedFoundationId,
+      this.location.kind,
+      this.buildings,
+      this.camera,
+      this.viewportW,
+      this.viewportH,
+    );
   }
 
   private computeCurrentDangerZone(): DangerZoneInfo {
@@ -2955,465 +2446,128 @@ export class GameEngine {
   }
 
   private emitMinimap(): void {
-    const biome = BIOMES[this.biomeId];
-    const locKey = this.getCurrentLocationKey();
-    const entities: MinimapEntity[] = [];
-
-    let centerX = 0;
-    let centerZ = 0;
-    let radius = biome.islandRadius;
-
-    if (this.location.kind === 'cave') {
-      const cave = this.world.getCaveById(this.location.caveId);
-      radius = cave ? cave.layout.roomRadius + 2 : 36;
-      if (cave) {
-        entities.push({ x: cave.exitPortalPos.x, z: cave.exitPortalPos.z, kind: 'cave' });
-      }
-    } else if (this.location.kind === 'island') {
-      const isl = this.world.getBoatIslandById(this.location.islandId);
-      if (isl) {
-        centerX = isl.layout.center.x;
-        centerZ = isl.layout.center.z;
-        radius = isl.layout.radius + 4;
-        entities.push({ x: isl.dockPos.x, z: isl.dockPos.z, kind: 'dock' });
-        for (const c of this.world.caves) {
-          if (c.parentLocation === isl.layout.id) {
-            entities.push({ x: c.entrancePos.x, z: c.entrancePos.z, kind: 'cave' });
-          }
-        }
-      }
-    } else {
-      entities.push({ x: 0, z: 0, kind: 'castle' });
-      entities.push({ x: this.world.mainDockPos.x, z: this.world.mainDockPos.z, kind: 'dock' });
-      for (const c of this.world.caves) {
-        if (c.parentLocation === 'main') {
-          entities.push({ x: c.entrancePos.x, z: c.entrancePos.z, kind: 'cave' });
-        }
-      }
-      for (const f of this.buildings.foundations) {
-        if (!f.buildingType) {
-          entities.push({ x: f.pos.x, z: f.pos.z, kind: 'foundation' });
-        } else {
-          const isEcon =
-            f.buildingType === 'farm' ||
-            f.buildingType === 'mine' ||
-            f.buildingType === 'market' ||
-            f.buildingType === 'infirmary';
-          entities.push({ x: f.pos.x, z: f.pos.z, kind: isEcon ? 'economy' : 'defense' });
-        }
-      }
-      for (const p of this.world.portals) {
-        entities.push({ x: p.pos.x, z: p.pos.z, kind: 'portal' });
-      }
-    }
-
-    entities.push({ x: this.hero.pos.x, z: this.hero.pos.z, kind: 'hero' });
-
-    for (const s of this.buildings.getAllAliveSoldiers()) {
-      if (s.locationKey === locKey) {
-        entities.push({ x: s.pos.x, z: s.pos.z, kind: 'soldier' });
-      }
-    }
-
-    for (const c of this.world.chests) {
-      if (!c.opened && c.locationKey === locKey) {
-        entities.push({ x: c.pos.x, z: c.pos.z, kind: c.tier === 'boss' ? 'boss_chest' : 'chest' });
-      }
-    }
-
-    for (const r of this.world.resourceNodes) {
-      if (r.hitsLeft > 0 && r.locationKey === locKey) entities.push({ x: r.pos.x, z: r.pos.z, kind: 'resource' });
-    }
-
-    for (const e of this.enemies.enemies) {
-      if (!e.alive || e.locationKey !== locKey) continue;
-      entities.push({ x: e.pos.x, z: e.pos.z, kind: e.isBoss ? 'boss' : 'enemy' });
-    }
-
-    const activePaths =
-      this.location.kind === 'main'
-        ? this.world.portals.filter((p) => p.pathGroup.visible).map((p) => p.waypoints)
-        : [];
-
-    this.callbacks.onMinimapUpdate({
-      islandRadius: radius,
-      centerX,
-      centerZ,
-      locationKind: this.location.kind,
-      locationLabel: this.getLocationLabel(),
-      biomeId: this.biomeId,
-      heroYaw: this.hero.yaw,
-      entities,
-      activePaths,
-      dangerRings:
-        this.location.kind === 'main'
-          ? [DANGER_RING_RADII.safeEnd, DANGER_RING_RADII.frontierEnd, DANGER_RING_RADII.wildsEnd]
-          : undefined,
-      holdFlag: this.buildings.getHoldFlagPosition(locKey),
-    });
+    this.callbacks.onMinimapUpdate(
+      buildMinimapSnapshot({
+        biomeId: this.biomeId,
+        location: this.location,
+        locationKey: this.getCurrentLocationKey(),
+        locationLabel: this.getLocationLabel(),
+        heroPos: this.hero.pos,
+        heroYaw: this.hero.yaw,
+        world: this.world,
+        enemies: this.enemies,
+        buildings: this.buildings,
+      }),
+    );
   }
 
   // --------------------------------------------------------------------------
   // EVENT LISTENERS (Exact Rebound Controls!)
   // --------------------------------------------------------------------------
 
-  private updatePointerRay(clientX: number, clientY: number): void {
-    const rect = this.renderer.domElement.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-    this.mouseNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-    this.mouseNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-    this.raycaster.setFromCamera(this.mouseNdc, this.camera);
-    this.groundPlane.constant = this.location.kind === 'cave' ? 0 : -1.6;
-    this.raycaster.ray.intersectPlane(this.groundPlane, this.aimWorldPos);
+  private createInputHost(): InputHost {
+    return {
+      getScreen: () => this.screen,
+      isModalPaused: () => this.modalPaused,
+      getControlScheme: () => this.getControlScheme(),
+      isPlacingFoundation: () => this.placingFoundation,
+      isSailing: () => this.sailing !== null,
+      getLocationKind: () => this.location.kind,
+      getClickProxies: () => this.buildings.clickProxies,
+      unlockAudio: () => this.audio.unlock(),
+      startFromTitle: () => this.startGame(this.biomeId, false),
+      handleEscape: () => this.handleEscape(),
+      toggleMute: () => this.toggleMute(),
+      selectWeapon: (weaponId) => this.selectWeapon(weaponId),
+      runKeyAction: (action) => this.runKeyAction(action),
+      updatePlacementPreview: (x, z) => this.updatePlacementPreview(x, z),
+      commitPlacement: () => {
+        this.tryCommitFoundationPlacement();
+      },
+      cancelPlacement: () => this.cancelPlacement(),
+      toggleFoundationSelection: (fid) => this.selectFoundation(this.selectedFoundationId === fid ? null : fid),
+      clearSelection: () => {
+        if (this.selectedFoundationId) this.selectFoundation(null);
+      },
+      clearSelectionAndBoatMenu: () => {
+        if (this.selectedFoundationId) {
+          this.selectFoundation(null);
+        }
+        if (this.boatMenuOpen) {
+          this.boatMenuOpen = false;
+          this.emitHud();
+        }
+      },
+    };
   }
 
-  private onKeyDown = (e: KeyboardEvent): void => {
-    this.audio.unlock();
-    const scheme = this.getControlScheme();
+  private cancelPlacement(): void {
+    this.placingFoundation = false;
+    this.placementGhost.group.visible = false;
+    this.emitHud();
+  }
 
-    if (
-      e.repeat &&
-      (e.code === 'Space' ||
-        e.code === 'ShiftLeft' ||
-        e.code === 'ShiftRight' ||
-        e.code === 'KeyE' ||
-        e.code === 'KeyR' ||
-        e.code === 'KeyF' ||
-        e.code === 'KeyX' ||
-        e.code === 'KeyH' ||
-        e.code === 'KeyJ' ||
-        e.code === 'KeyQ' ||
-        e.code === 'KeyC' ||
-        e.code === 'KeyK' ||
-        e.code === 'KeyB' ||
-        e.code === 'KeyN' ||
-        e.code === 'KeyM' ||
-        e.code === 'KeyZ' ||
-        e.code === 'KeyV' ||
-        (scheme === 'classic' && (e.code === 'KeyS' || e.code === 'KeyD' || e.code === 'KeyW')))
-    ) {
-      return;
+  // Escape o P: cierra lo que esté abierto (cimiento, barco, selección) y si no hay nada, pausa.
+  private handleEscape(): void {
+    if (this.placingFoundation) {
+      this.cancelPlacement();
+    } else if (this.boatMenuOpen) {
+      this.boatMenuOpen = false;
+      this.emitHud();
+    } else if (this.selectedFoundationId) {
+      this.selectFoundation(null);
+    } else if (this.screen === 'playing' || this.screen === 'paused') {
+      this.togglePause();
     }
+  }
 
-    // Prevent browser scrolling / focus tabbing on Arrow keys, Space, and Tab during gameplay
-    if (
-      this.screen === 'playing' &&
-      (e.code === 'ArrowUp' ||
-        e.code === 'ArrowDown' ||
-        e.code === 'ArrowLeft' ||
-        e.code === 'ArrowRight' ||
-        e.code === 'Space' ||
-        (scheme === 'wasd' && e.code === 'Tab'))
-    ) {
-      e.preventDefault();
-    }
-
-    // Title screen Enter/Space start handshake
-    if (this.screen === 'title' && (e.code === 'Enter' || e.code === 'Space')) {
-      if (!document.querySelector('[data-modal-open="true"]')) {
-        e.preventDefault();
-        this.startGame(this.biomeId, false);
-      }
-      return;
-    }
-
-    if (e.code === 'KeyP' || e.code === 'Escape') {
-      if (document.querySelector('[data-modal-open="true"]')) {
-        return;
-      }
-      if (this.placingFoundation) {
-        this.placingFoundation = false;
-        this.placementGhost.group.visible = false;
-        this.emitHud();
-      } else if (this.boatMenuOpen) {
-        this.boatMenuOpen = false;
-        this.emitHud();
-      } else if (this.selectedFoundationId) {
-        this.selectFoundation(null);
-      } else if (this.screen === 'playing' || this.screen === 'paused') {
-        this.togglePause();
-      }
-      return;
-    }
-
-    // Mute shortcut: M in WASD Modern (so V is Retreat), V in Classic Arrows
-    if ((scheme === 'wasd' && e.code === 'KeyM') || (scheme === 'classic' && e.code === 'KeyV')) {
-      this.toggleMute();
-      return;
-    }
-
-    if (this.screen !== 'playing' || this.modalPaused) return;
-
-    this.keysHeld.add(e.code);
-
-    // Weapon swap (always 1 / 2 / 3 in both control schemes)
-    if (e.code === 'Digit1') {
-      this.selectWeapon('sword');
-      return;
-    }
-    if (e.code === 'Digit2') {
-      this.selectWeapon('bow');
-      return;
-    }
-    if (e.code === 'Digit3') {
-      this.selectWeapon('staff');
-      return;
-    }
-
-    if (scheme === 'wasd') {
-      // WASD MODERN SCHEME:
-      // WASD/Arrows Move · Space/Shift Dash · Q Special · R Commander · E Interact/Confirm · B Foundation · N Night · J Attack · Z/X/C/V Escort
-      if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
-        this.dashQueued = true;
-      } else if (e.code === 'KeyQ') {
-        this.specialQueued = true;
-      } else if (e.code === 'KeyR') {
+  private runKeyAction(action: GameplayKeyAction): void {
+    switch (action.kind) {
+      case 'commanderSkill':
         this.triggerCommanderSkill();
-      } else if (e.code === 'KeyE') {
+        break;
+      case 'interactOrConfirm':
         if (this.placingFoundation) {
           this.tryCommitFoundationPlacement();
         } else {
           this.handleInteract();
         }
-      } else if (e.code === 'KeyB') {
+        break;
+      case 'interact':
+        this.handleInteract();
+        break;
+      case 'confirmPlacement':
+        if (this.placingFoundation) {
+          this.tryCommitFoundationPlacement();
+        }
+        break;
+      case 'togglePlacement':
         this.togglePlacementMode();
-      } else if (e.code === 'KeyN') {
+        break;
+      case 'startNight':
         this.triggerStartNight();
-      } else if (e.code === 'KeyJ') {
-        this.attackQueued = true;
-      } else if (e.code === 'KeyZ') {
-        this.setSquadOrder('follow');
-      } else if (e.code === 'KeyX') {
-        this.setSquadOrder('charge');
-      } else if (e.code === 'KeyC') {
-        this.setSquadOrder('hold');
-      } else if (e.code === 'KeyV') {
-        this.setSquadOrder('retreat');
-      }
-      return;
+        break;
+      case 'squadOrder':
+        this.setSquadOrder(action.order);
+        break;
     }
-
-    // CLASSIC ARROWS SCHEME:
-    // Arrows Move · A Attack · S/Space Special · D Dash · F Commander · Q/W Foundation · C Interact · K Night · E/X/H/J Escort
-    if (e.code === 'KeyA') {
-      this.attackQueued = true;
-    } else if (e.code === 'KeyS' || e.code === 'Space') {
-      this.specialQueued = true;
-    } else if (e.code === 'KeyF') {
-      this.triggerCommanderSkill();
-    } else if (e.code === 'KeyD') {
-      this.dashQueued = true;
-    } else if (e.code === 'KeyQ') {
-      this.togglePlacementMode();
-    } else if (e.code === 'KeyW') {
-      if (this.placingFoundation) {
-        this.tryCommitFoundationPlacement();
-      }
-    } else if (e.code === 'KeyC') {
-      this.handleInteract();
-    } else if (e.code === 'KeyK') {
-      this.triggerStartNight();
-    } else if (e.code === 'KeyE') {
-      this.setSquadOrder('follow');
-    } else if (e.code === 'KeyX') {
-      this.setSquadOrder('charge');
-    } else if (e.code === 'KeyH') {
-      this.setSquadOrder('hold');
-    } else if (e.code === 'KeyJ') {
-      this.setSquadOrder('retreat');
-    }
-  };
-
-  private onKeyUp = (e: KeyboardEvent): void => {
-    this.keysHeld.delete(e.code);
-  };
-
-  private onPointerDown = (e: PointerEvent): void => {
-    if (e.pointerType !== 'touch') {
-      this.audio.unlock();
-    }
-    if (this.screen !== 'playing' || this.sailing) return;
-    this.updatePointerRay(e.clientX, e.clientY);
-
-    // Touch screen: drag on canvas orbits camera smoothly; short tap selects foundations or commits placement!
-    if (e.pointerType === 'touch') {
-      if (this.placingFoundation) {
-        this.updatePlacementPreview(this.aimWorldPos.x, this.aimWorldPos.z);
-        return;
-      }
-      if (this.touchOrbitPointerId === null) {
-        this.touchOrbitPointerId = e.pointerId;
-        this.touchOrbitLastX = e.clientX;
-        this.touchOrbitStartX = e.clientX;
-        this.touchOrbitStartY = e.clientY;
-      }
-      return;
-    }
-
-    if (e.button === 0) {
-      // If placing a foundation, left click commits placement!
-      if (this.placingFoundation) {
-        this.updatePlacementPreview(this.aimWorldPos.x, this.aimWorldPos.z);
-        this.tryCommitFoundationPlacement();
-        return;
-      }
-
-      // Check if player clicked on a 3D building foundation or castle on Main Island
-      if (this.location.kind === 'main') {
-        const hits = this.raycaster.intersectObjects(this.buildings.clickProxies, false);
-        if (hits.length > 0) {
-          const fid = hits[0].object.userData.foundationId as string | undefined;
-          if (fid) {
-            this.selectFoundation(this.selectedFoundationId === fid ? null : fid);
-            return;
-          }
-        }
-      }
-
-      if (this.selectedFoundationId) {
-        this.selectFoundation(null);
-      }
-      if (this.boatMenuOpen) {
-        this.boatMenuOpen = false;
-        this.emitHud();
-      }
-      this.attackQueued = true;
-      this.attackHeld = true;
-    } else if (e.button === 2) {
-      this.rightDragging = true;
-      this.rightDownX = e.clientX;
-      this.rightDownY = e.clientY;
-      this.lastPointerX = e.clientX;
-      this.lastPointerY = e.clientY;
-    }
-  };
-
-  private onPointerMove = (e: PointerEvent): void => {
-    if (this.screen !== 'playing') return;
-
-    if (e.pointerType === 'touch') {
-      if (this.placingFoundation) {
-        this.updatePointerRay(e.clientX, e.clientY);
-        this.updatePlacementPreview(this.aimWorldPos.x, this.aimWorldPos.z);
-        return;
-      }
-      if (this.touchOrbitPointerId === e.pointerId) {
-        const dx = e.clientX - this.touchOrbitLastX;
-        this.touchOrbitLastX = e.clientX;
-        this.camYaw -= dx * 0.008;
-      }
-      return;
-    }
-
-    this.updatePointerRay(e.clientX, e.clientY);
-
-    if (this.placingFoundation) {
-      this.updatePlacementPreview(this.aimWorldPos.x, this.aimWorldPos.z);
-    }
-
-    if (this.rightDragging) {
-      const dx = e.clientX - this.lastPointerX;
-      this.lastPointerX = e.clientX;
-      this.lastPointerY = e.clientY;
-      this.camYaw -= dx * 0.0075;
-    }
-  };
-
-  private onPointerUp = (e: PointerEvent): void => {
-    if (e.pointerType === 'touch') {
-      if (this.touchOrbitPointerId === e.pointerId) {
-        const moved = Math.hypot(e.clientX - this.touchOrbitStartX, e.clientY - this.touchOrbitStartY);
-        this.touchOrbitPointerId = null;
-        if (moved < 12 && this.screen === 'playing' && !this.sailing) {
-          this.updatePointerRay(e.clientX, e.clientY);
-          if (this.location.kind === 'main') {
-            const hits = this.raycaster.intersectObjects(this.buildings.clickProxies, false);
-            if (hits.length > 0) {
-              const fid = hits[0].object.userData.foundationId as string | undefined;
-              if (fid) {
-                this.selectFoundation(this.selectedFoundationId === fid ? null : fid);
-                return;
-              }
-            }
-          }
-          if (this.selectedFoundationId) this.selectFoundation(null);
-        }
-      }
-      return;
-    }
-
-    if (e.button === 0) {
-      this.attackHeld = false;
-    } else if (e.button === 2) {
-      if (this.rightDragging) {
-        const moved = Math.hypot(e.clientX - this.rightDownX, e.clientY - this.rightDownY);
-        if (moved < 8 && this.screen === 'playing') {
-          if (this.placingFoundation) {
-            // Right click cancels foundation placement cleanly
-            this.placingFoundation = false;
-            this.placementGhost.group.visible = false;
-            this.emitHud();
-          } else {
-            // Short right click fires Weapon Special Ability!
-            this.specialQueued = true;
-          }
-        }
-      }
-      this.rightDragging = false;
-    }
-  };
-
-  private onContextMenu = (e: MouseEvent): void => {
-    e.preventDefault();
-  };
-
-  private onWheel = (e: WheelEvent): void => {
-    if (this.screen !== 'playing') return;
-    this.camDistance = THREE.MathUtils.clamp(this.camDistance + e.deltaY * 0.015, 18, 64);
-  };
-
-  private onTouchStart = (e: TouchEvent): void => {
-    if (this.screen !== 'playing') return;
-    if (e.touches.length === 2) {
-      const dx = e.touches[0].clientX - e.touches[1].clientX;
-      const dy = e.touches[0].clientY - e.touches[1].clientY;
-      this.pinchStartDist = Math.hypot(dx, dy);
-      this.pinchStartCamDist = this.camDistance;
-    }
-  };
-
-  private onTouchMove = (e: TouchEvent): void => {
-    if (this.screen !== 'playing' || e.touches.length !== 2 || this.pinchStartDist === null) return;
-    const dx = e.touches[0].clientX - e.touches[1].clientX;
-    const dy = e.touches[0].clientY - e.touches[1].clientY;
-    const currentDist = Math.hypot(dx, dy);
-    if (currentDist > 10 && this.pinchStartDist > 10) {
-      const ratio = this.pinchStartDist / currentDist;
-      this.camDistance = THREE.MathUtils.clamp(this.pinchStartCamDist * ratio, 18, 52);
-    }
-  };
-
-  private onTouchEnd = (e: TouchEvent): void => {
-    if (e.touches.length < 2) {
-      this.pinchStartDist = null;
-    }
-  };
+  }
 
   private onResize = (): void => {
     const rect = this.container.getBoundingClientRect();
     const vv = window.visualViewport;
     this.viewportW = Math.max(300, Math.round(rect.width || vv?.width || window.innerWidth));
     this.viewportH = Math.max(240, Math.round(rect.height || vv?.height || window.innerHeight));
-    this.camera.fov = this.getResponsiveFov(this.viewportW, this.viewportH);
+    this.camera.fov = getResponsiveFov(this.viewportW, this.viewportH);
     this.camera.aspect = this.viewportW / this.viewportH;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(this.viewportW, this.viewportH);
   };
 
   private onBlur = (): void => {
-    this.keysHeld.clear();
-    this.attackHeld = false;
-    this.rightDragging = false;
+    this.input.keysHeld.clear();
+    this.input.attackHeld = false;
+    this.input.rightDragging = false;
   };
 
   private onGlobalAudioUnlock = (): void => {
@@ -3431,14 +2585,14 @@ export class GameEngine {
   private onVisibilityChange = (): void => {
     if (document.hidden) {
       this.persistActiveRun();
-      this.keysHeld.clear();
-      this.virtualMoveX = 0;
-      this.virtualMoveZ = 0;
-      this.virtualAttackHeld = false;
-      this.attackHeld = false;
-      this.rightDragging = false;
-      this.touchOrbitPointerId = null;
-      this.pinchStartDist = null;
+      this.input.keysHeld.clear();
+      this.input.virtualMoveX = 0;
+      this.input.virtualMoveZ = 0;
+      this.input.virtualAttackHeld = false;
+      this.input.attackHeld = false;
+      this.input.rightDragging = false;
+      this.input.touchOrbitPointerId = null;
+      this.input.pinchStartDist = null;
     } else {
       this.audio.resumeIfUnlocked();
     }
@@ -3449,9 +2603,7 @@ export class GameEngine {
   };
 
   private bindEvents(): void {
-    const dom = this.renderer.domElement;
-    window.addEventListener('keydown', this.onKeyDown);
-    window.addEventListener('keyup', this.onKeyUp);
+    this.input.bind();
     window.addEventListener('resize', this.onResize);
     window.addEventListener('orientationchange', this.onResize);
     window.visualViewport?.addEventListener('resize', this.onResize);
@@ -3472,15 +2624,6 @@ export class GameEngine {
       this.resizeObserver = new ResizeObserver(() => this.onResize());
       this.resizeObserver.observe(this.container);
     }
-
-    dom.addEventListener('pointerdown', this.onPointerDown);
-    window.addEventListener('pointermove', this.onPointerMove);
-    window.addEventListener('pointerup', this.onPointerUp);
-    dom.addEventListener('contextmenu', this.onContextMenu);
-    dom.addEventListener('wheel', this.onWheel, { passive: true });
-    dom.addEventListener('touchstart', this.onTouchStart, { passive: true });
-    dom.addEventListener('touchmove', this.onTouchMove, { passive: true });
-    dom.addEventListener('touchend', this.onTouchEnd, { passive: true });
   }
 
   public dispose(): void {
@@ -3489,8 +2632,7 @@ export class GameEngine {
     clearTimeout(this.frameId);
 
     const dom = this.renderer.domElement;
-    window.removeEventListener('keydown', this.onKeyDown);
-    window.removeEventListener('keyup', this.onKeyUp);
+    this.input.unbind();
     window.removeEventListener('resize', this.onResize);
     window.removeEventListener('orientationchange', this.onResize);
     window.visualViewport?.removeEventListener('resize', this.onResize);
@@ -3505,15 +2647,6 @@ export class GameEngine {
     window.removeEventListener('keydown', this.onGlobalAudioUnlock, true);
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
-
-    dom.removeEventListener('pointerdown', this.onPointerDown);
-    window.removeEventListener('pointermove', this.onPointerMove);
-    window.removeEventListener('pointerup', this.onPointerUp);
-    dom.removeEventListener('contextmenu', this.onContextMenu);
-    dom.removeEventListener('wheel', this.onWheel);
-    dom.removeEventListener('touchstart', this.onTouchStart);
-    dom.removeEventListener('touchmove', this.onTouchMove);
-    dom.removeEventListener('touchend', this.onTouchEnd);
 
     this.world?.dispose();
     this.buildings?.dispose();

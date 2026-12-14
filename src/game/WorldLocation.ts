@@ -1,0 +1,136 @@
+import type * as THREE from 'three';
+import type { BuildingSystem, FoundationSlot } from './BuildingSystem';
+import { BIOMES } from './config';
+import {
+  clampToCircleArea,
+  clampToPlayableIsland,
+  groundHeightAt,
+  remoteIslandGroundHeight,
+  resolveObstacleCollisions,
+} from './rules';
+import type { BiomeId, Vec2, WorldZoneLocation } from './types';
+import type { WorldCave, WorldChest, WorldGenerator } from './WorldGenerator';
+
+type LocationWorld = Pick<WorldGenerator, 'getCaveById' | 'getBoatIslandById' | 'solidObstaclesByLocation'>;
+
+export function getLocationKey(location: WorldZoneLocation): string {
+  if (location.kind === 'cave') return location.caveId;
+  if (location.kind === 'island') return location.islandId;
+  return 'main';
+}
+
+export function getLocationLabel(location: WorldZoneLocation, world: LocationWorld, biomeId: BiomeId): string {
+  if (location.kind === 'cave') {
+    return world.getCaveById(location.caveId)?.layout.name ?? 'Cueva Subterránea';
+  }
+  if (location.kind === 'island') {
+    return world.getBoatIslandById(location.islandId)?.layout.name ?? 'Isla Remota';
+  }
+  return BIOMES[biomeId].name;
+}
+
+// Altura del suelo: plana en las cuevas, la de la isla remota o la del terreno del bioma.
+export function getGroundYAt(
+  location: WorldZoneLocation,
+  world: LocationWorld,
+  biomeId: BiomeId,
+  x: number,
+  z: number,
+): number {
+  if (location.kind === 'cave') return 0;
+  if (location.kind === 'island') {
+    const isl = world.getBoatIslandById(location.islandId);
+    if (isl) {
+      return remoteIslandGroundHeight(x - isl.layout.center.x, z - isl.layout.center.z, isl.layout.radius);
+    }
+  }
+  return groundHeightAt(x, z, biomeId);
+}
+
+// Empuja fuera de árboles y rocas y mantiene dentro del área jugable. Un pad negativo ignora los obstáculos.
+export function clampToLocation(
+  location: WorldZoneLocation,
+  world: LocationWorld,
+  biomeId: BiomeId,
+  x: number,
+  z: number,
+  pad: number,
+): Vec2 {
+  const skipSolidProps = pad < 0;
+  const effectivePad = Math.abs(pad);
+  let cx = x;
+  let cz = z;
+
+  if (!skipSolidProps) {
+    const solids = world.solidObstaclesByLocation[getLocationKey(location)];
+    if (solids && solids.length > 0) {
+      const resolved = resolveObstacleCollisions(cx, cz, effectivePad, solids);
+      cx = resolved.x;
+      cz = resolved.z;
+    }
+  }
+
+  if (location.kind === 'cave') {
+    const cave = world.getCaveById(location.caveId);
+    const r = cave ? cave.layout.roomRadius - 1.5 - effectivePad : 21;
+    return clampToCircleArea(cx, cz, 0, 0, r);
+  }
+  if (location.kind === 'island') {
+    const isl = world.getBoatIslandById(location.islandId);
+    if (isl) {
+      return clampToCircleArea(cx, cz, isl.layout.center.x, isl.layout.center.z, isl.layout.radius - 3.5 - effectivePad);
+    }
+  }
+  return clampToPlayableIsland(cx, cz, biomeId, effectivePad);
+}
+
+export type InteractTarget =
+  | { kind: 'chest'; chest: WorldChest }
+  | { kind: 'caveExit'; cave: WorldCave }
+  | { kind: 'caveEntrance'; cave: WorldCave }
+  | { kind: 'islandDock' }
+  | { kind: 'mainDock' }
+  | { kind: 'castle' }
+  | { kind: 'foundation'; slot: FoundationSlot };
+
+export interface InteractSearch {
+  heroPos: THREE.Vector3;
+  location: WorldZoneLocation;
+  world: Pick<WorldGenerator, 'chests' | 'caves' | 'mainDockPos' | 'getCaveById' | 'getBoatIslandById'>;
+  buildings: Pick<BuildingSystem, 'getNearestFoundation'>;
+  foundationRadius: number;
+}
+
+// Lo que hay al alcance del héroe, en orden de prioridad: cofre, salida o entrada de cueva, muelle y
+// por último el castillo o un cimiento. Dentro de una cueva o en una isla remota solo se buscan sus objetos.
+export function findInteractTarget(search: InteractSearch): InteractTarget | null {
+  const { heroPos, location, world } = search;
+  const locKey = getLocationKey(location);
+  const near = (p: { x: number; z: number }, radius: number) => Math.hypot(heroPos.x - p.x, heroPos.z - p.z) <= radius;
+
+  for (const c of world.chests) {
+    if (c.opened || c.locationKey !== locKey) continue;
+    if (near(c.pos, c.tier === 'boss' ? 5.2 : 4.5)) return { kind: 'chest', chest: c };
+  }
+
+  if (location.kind === 'cave') {
+    const cave = world.getCaveById(location.caveId);
+    return cave && near(cave.exitPortalPos, 5.5) ? { kind: 'caveExit', cave } : null;
+  }
+
+  for (const cave of world.caves) {
+    if (cave.parentLocation === locKey && near(cave.entrancePos, 6.2)) return { kind: 'caveEntrance', cave };
+  }
+
+  if (location.kind === 'island') {
+    const isl = world.getBoatIslandById(location.islandId);
+    return isl && near(isl.dockPos, 6.8) ? { kind: 'islandDock' } : null;
+  }
+
+  if (near(world.mainDockPos, 7.0)) return { kind: 'mainDock' };
+
+  const foundation = search.buildings.getNearestFoundation(heroPos, search.foundationRadius);
+  if (foundation === 'castle') return { kind: 'castle' };
+  if (foundation) return { kind: 'foundation', slot: foundation };
+  return null;
+}
