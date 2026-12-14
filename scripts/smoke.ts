@@ -90,10 +90,11 @@ async function run(page: Page): Promise<void> {
   step = 'empezar la noche';
   await page.getByTestId('start-night-btn').click();
   await page.getByText(/NOCHE 1/).first().waitFor({ timeout: 15_000 });
+  await page.keyboard.press('KeyR');
   await page.keyboard.down('KeyJ');
   await page.waitForTimeout(8000);
   await page.keyboard.up('KeyJ');
-  log('noche 1 en curso, héroe atacando');
+  log('noche 1 en curso, habilidad del comandante y héroe atacando');
 
   step = 'volver al título';
   await page.keyboard.press('Escape');

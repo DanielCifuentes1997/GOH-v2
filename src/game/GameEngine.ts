@@ -11,6 +11,7 @@ import { AudioManager } from './AudioManager';
 import { BuildingSystem } from './BuildingSystem';
 import { CameraRig, getResponsiveFov } from './CameraRig';
 import { CombatAndFX } from './CombatAndFX';
+import { castCommanderSkill } from './CommanderSkills';
 import { BIOMES, DIFFICULTIES, FACTIONS, MISSIONS, WEAPONS } from './config';
 import { EnemyManager, type ActiveEnemy } from './EnemyManager';
 import { HeroController } from './HeroController';
@@ -29,6 +30,7 @@ import {
   RELICS,
   WEATHERS,
 } from './phase4Data';
+import { addLordXp, applyDawnOptionBonuses } from './Phase4Progression';
 import { createPlacementPreviewPad } from './ProceduralModels';
 import {
   clampToCircleArea,
@@ -909,14 +911,10 @@ export class GameEngine {
 
   private grantLordXp(amount: number, worldPos?: THREE.Vector3): void {
     if (amount <= 0) return;
-    this.lordXp += Math.round(amount);
-    let leveledUp = false;
-    while (this.lordXp >= getXpRequiredForLordLevel(this.lordLevel)) {
-      this.lordXp -= getXpRequiredForLordLevel(this.lordLevel);
-      this.lordLevel += 1;
-      leveledUp = true;
-    }
-    if (leveledUp) {
+    const result = addLordXp(this.lordLevel, this.lordXp, amount);
+    this.lordLevel = result.level;
+    this.lordXp = result.xp;
+    if (result.leveledUp) {
       if (this.pendingLordChoices.length === 0) {
         this.pendingLordChoices = rollLordUpgradeChoices(this.lordUpgrades);
       }
@@ -958,172 +956,42 @@ export class GameEngine {
     this.audio.playSpecialAbility();
     this.combat.addShake(0.38);
 
-    if (this.commanderId === 'aldric') {
-      // Égida del Alba: Hero +35% HP, nearby soldiers +30% HP, protective shockwave pushback
-      this.hero.heal(Math.round(this.hero.maxHp * 0.35), this.combat, this.camera, this.viewportW, this.viewportH, true);
-      const healed = this.buildings.healNearbySoldiers(this.hero.pos, locKey, 16, 0.3, this.combat);
-      this.combat.spawnGroundRing(this.hero.pos.x, this.hero.pos.y, this.hero.pos.z, 10.5, 0x60a5fa, 0.65);
-      this.combat.spawnBurst(this.hero.pos.clone().add(new THREE.Vector3(0, 1.3, 0)), 0xfacc15, 28, 9.5, 1.2, 0.6);
-      for (const e of localEnemies) {
-        const dx = e.pos.x - this.hero.pos.x;
-        const dz = e.pos.z - this.hero.pos.z;
-        const d = Math.hypot(dx, dz);
-        if (d <= 10.5 + e.radius) {
-          const kb = new THREE.Vector3(dx / (d || 1), 0, dz / (d || 1));
-          this.enemies.applyDamage(
-            e,
-            Math.round(48 * this.phase4Mods.heroDamageMult),
-            true,
-            kb,
-            15,
-            this.combat,
-            this.audio,
-            this.camera,
-            this.viewportW,
-            this.viewportH,
-            this.onEnemyKilled,
-            0.65,
-            2.2,
-            'magic',
-          );
-        }
-      }
-      this.showBanner(`¡Égida del Alba! Héroe y ${healed} tropas restaurados`, 2.6);
-    } else if (this.commanderId === 'lyra') {
-      // Lluvia de Flechas: Piercing volley around nearest enemy or forward aim
-      let center = this.hero.pos.clone().add(new THREE.Vector3(Math.sin(this.hero.yaw) * 11, 0, Math.cos(this.hero.yaw) * 11));
-      let bestDist = 26;
-      for (const e of localEnemies) {
-        const d = Math.hypot(e.pos.x - this.hero.pos.x, e.pos.z - this.hero.pos.z);
-        if (d < bestDist) {
-          bestDist = d;
-          center = e.pos.clone();
-        }
-      }
-      const cy = this.getGroundYForLocation(center.x, center.z);
-      this.combat.spawnGroundRing(center.x, cy, center.z, 8.5, 0x4ade80, 0.85);
-      const dmg = Math.round(78 * this.phase4Mods.heroDamageMult * this.phase4Mods.rangedDamageMult);
-      for (let i = 0; i < 10; i++) {
-        const ang = (i / 10) * Math.PI * 2;
-        const rad = 1.4 + (i % 3) * 2.2;
-        const tx = center.x + Math.cos(ang) * rad;
-        const tz = center.z + Math.sin(ang) * rad;
-        this.combat.spawnProjectile({
-          kind: 'arrow',
-          start: new THREE.Vector3(tx + 2, cy + 16, tz - 2),
-          targetPos: new THREE.Vector3(tx, cy + 0.3, tz),
-          speed: 48,
-          arcHeight: 0,
-          damage: dmg,
-          onImpact: (p) => this.combat.spawnBurst(p, 0x86efac, 5, 4.5, 0.55, 0.28),
-        });
-      }
-      for (const e of localEnemies) {
-        if (Math.hypot(e.pos.x - center.x, e.pos.z - center.z) <= 8.8 + e.radius) {
-          this.enemies.applyDamage(
-            e,
-            dmg,
-            true,
-            null,
-            0,
-            this.combat,
-            this.audio,
-            this.camera,
-            this.viewportW,
-            this.viewportH,
-            this.onEnemyKilled,
-            0.55,
-            3.5,
-            'siege',
-          );
-        }
-      }
-      this.showBanner('¡Lluvia de Flechas perforantes lanzada!', 2.4);
-    } else if (this.commanderId === 'torvald') {
-      // Forja de Guerra: +22% heal to all living structures + 12s +40% tower damage buff
-      const repaired = this.buildings.healAllLivingBuildings(0.22, this.combat);
-      this.commanderBuffTimer = 12;
-      this.recomputePhase4Modifiers();
-      this.combat.spawnGroundRing(this.hero.pos.x, this.hero.pos.y, this.hero.pos.z, 7.5, 0xfb923c, 0.65);
-      this.combat.spawnBurst(this.hero.pos.clone().add(new THREE.Vector3(0, 1.4, 0)), 0xfb923c, 26, 9, 1.1, 0.55);
-      this.showBanner(`¡Forja de Guerra! +40% daño de Torres (12s) · ${repaired} estructuras reparadas`, 3.0);
-    } else if (this.commanderId === 'valerius') {
-      // Tormenta Estelar: 3 arcane meteors hitting clusters with magic damage + frost slow
-      const targets = [...localEnemies]
-        .sort((a, b) => a.pos.distanceToSquared(this.hero.pos) - b.pos.distanceToSquared(this.hero.pos))
-        .slice(0, 3);
-      const impactPoints =
-        targets.length > 0
-          ? targets.map((t) => t.pos.clone())
-          : [0, 1, 2].map((idx) => {
-              const ang = this.hero.yaw + (idx - 1) * 0.55;
-              return this.hero.pos.clone().add(new THREE.Vector3(Math.sin(ang) * 9, 0, Math.cos(ang) * 9));
-            });
-      const meteorDmg = Math.round(92 * this.phase4Mods.heroDamageMult * this.phase4Mods.magicDamageMult);
-      for (const pt of impactPoints) {
-        const py = this.getGroundYForLocation(pt.x, pt.z);
-        this.combat.spawnGroundRing(pt.x, py, pt.z, 5.5, 0xc084fc, 0.7);
-        this.combat.spawnProjectile({
-          kind: 'arcaneOrb',
-          start: new THREE.Vector3(pt.x - 4, py + 18, pt.z - 3),
-          targetPos: new THREE.Vector3(pt.x, py + 0.5, pt.z),
-          speed: 36,
-          arcHeight: 0,
-          damage: meteorDmg,
-          onImpact: (pos) => {
-            this.combat.spawnBurst(pos, 0xc084fc, 22, 9.5, 1.2, 0.55);
-            for (const e of localEnemies) {
-              if (e.alive && Math.hypot(e.pos.x - pos.x, e.pos.z - pos.z) <= 5.8 + e.radius) {
-                this.enemies.applyDamage(
-                  e,
-                  meteorDmg,
-                  true,
-                  null,
-                  0,
-                  this.combat,
-                  this.audio,
-                  this.camera,
-                  this.viewportW,
-                  this.viewportH,
-                  this.onEnemyKilled,
-                  0.5,
-                  3.5,
-                  'magic',
-                );
-              }
-            }
-          },
-        });
-      }
-      this.showBanner('¡Tormenta Estelar invocada!', 2.4);
-    } else if (this.commanderId === 'kaelen') {
-      // Aullido de la Manada: 12s +35% hero & ally damage + 25% ally speed + shockwave roar
-      this.commanderBuffTimer = 12;
-      this.recomputePhase4Modifiers();
-      this.combat.spawnGroundRing(this.hero.pos.x, this.hero.pos.y, this.hero.pos.z, 11, 0xf87171, 0.65);
-      this.combat.spawnBurst(this.hero.pos.clone().add(new THREE.Vector3(0, 1.4, 0)), 0xf87171, 28, 10, 1.2, 0.55);
-      for (const e of localEnemies) {
-        if (Math.hypot(e.pos.x - this.hero.pos.x, e.pos.z - this.hero.pos.z) <= 9.5 + e.radius) {
-          this.enemies.applyDamage(
-            e,
-            Math.round(52 * this.phase4Mods.heroDamageMult),
-            true,
-            null,
-            0,
-            this.combat,
-            this.audio,
-            this.camera,
-            this.viewportW,
-            this.viewportH,
-            this.onEnemyKilled,
-            0.7,
-            2.5,
-            'melee',
-          );
-        }
-      }
-      this.showBanner('¡Aullido de la Manada! +35% Daño y +25% Velocidad (12s)', 2.8);
-    }
+    castCommanderSkill(this.commanderId, {
+      heroPos: this.hero.pos,
+      heroYaw: this.hero.yaw,
+      heroMaxHp: this.hero.maxHp,
+      localEnemies,
+      combat: this.combat,
+      getMods: () => this.phase4Mods,
+      getGroundY: this.getGroundYForLocation,
+      healHero: (amount) =>
+        this.hero.heal(amount, this.combat, this.camera, this.viewportW, this.viewportH, true),
+      healNearbySoldiers: (radius, ratio) =>
+        this.buildings.healNearbySoldiers(this.hero.pos, locKey, radius, ratio, this.combat),
+      healAllBuildings: (ratio) => this.buildings.healAllLivingBuildings(ratio, this.combat),
+      damageEnemy: (enemy, damage, knockbackDir, knockbackStrength, slowFactor, slowDuration, source) =>
+        this.enemies.applyDamage(
+          enemy,
+          damage,
+          true,
+          knockbackDir,
+          knockbackStrength,
+          this.combat,
+          this.audio,
+          this.camera,
+          this.viewportW,
+          this.viewportH,
+          this.onEnemyKilled,
+          slowFactor,
+          slowDuration,
+          source,
+        ),
+      startBuff: (seconds) => {
+        this.commanderBuffTimer = seconds;
+        this.recomputePhase4Modifiers();
+      },
+      showBanner: (message, duration) => this.showBanner(message, duration),
+    });
 
     this.emitHud();
   }
@@ -1163,13 +1031,10 @@ export class GameEngine {
     if (opt.goldCost) this.gold -= opt.goldCost;
     if (opt.goldDelta) this.addGold(opt.goldDelta, this.hero.pos, false);
     if (opt.crownsDelta) this.addCrowns(opt.crownsDelta, this.hero.pos);
-    if (opt.suppliesDelta) this.eventBonuses.supplies += opt.suppliesDelta;
-    if (opt.heroMaxHpDelta) this.eventBonuses.heroMaxHp += opt.heroMaxHpDelta;
-    if (opt.allyDamageBonus) this.eventBonuses.allyDamage += opt.allyDamageBonus;
-    if (opt.allyHpBonus) this.eventBonuses.allyHp += opt.allyHpBonus;
-    if (opt.towerDamageBonus) this.eventBonuses.towerDamage += opt.towerDamageBonus;
+    const applied = applyDawnOptionBonuses(this.eventBonuses, this.nextWaveHpReduction, opt);
+    this.eventBonuses = applied.bonuses;
+    this.nextWaveHpReduction = applied.nextWaveHpReduction;
     if (opt.weakenNextWavePct) {
-      this.nextWaveHpReduction = Math.min(0.35, this.nextWaveHpReduction + opt.weakenNextWavePct);
       this.enemies.nextWaveHpMult = 1 - this.nextWaveHpReduction;
     }
     if (opt.healAllBuildings) {
