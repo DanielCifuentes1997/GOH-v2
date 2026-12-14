@@ -43,6 +43,8 @@ import type {
   SquadOrder,
   Vec2,
 } from './types';
+import { isTowerWeapon, type TowerWeapon } from './towers';
+import { WALL_TURRET_RANGE_BONUS } from './WallPlan';
 import { WallSystem } from './WallSystem';
 
 function createDefaultPhase4Mods(): Phase4RuntimeModifiers {
@@ -120,6 +122,24 @@ export interface FoundationSlot {
 }
 
 const _tmpVec = new THREE.Vector3();
+
+// Lo mínimo que necesita una torre para disparar: posición, tipo, nivel, enfriamiento y la pieza que apunta.
+export interface TowerShooter {
+  pos: THREE.Vector3;
+  buildingType: TowerWeapon;
+  level: number;
+  fireCooldown: number;
+  animPart?: THREE.Object3D;
+}
+
+type EnemyHitCallback = (
+  enemy: ActiveEnemy,
+  dmg: number,
+  isCrit: boolean,
+  slowFactor?: number,
+  slowDuration?: number,
+  source?: EnemyDamageSource,
+) => void;
 
 function isArmyBuilding(type: BuildingType | null): boolean {
   return (
@@ -1089,6 +1109,13 @@ export class BuildingSystem {
     const mainEnemies = enemies.filter((e) => e.alive && e.locationKey === 'main');
     const localEnemies = enemies.filter((e) => e.alive && e.locationKey === currentLocationKey);
 
+    // Torreones de la muralla: disparan como las torres, con más alcance por la altura.
+    if (currentLocationKey === 'main') {
+      for (const turret of this.wall.activeTurrets()) {
+        this.fireTower(turret, dt, mainEnemies, siegeDmgMult, siegeRangeMult, combat, audio, onEnemyHit, WALL_TURRET_RANGE_BONUS);
+      }
+    }
+
     // Castle Level 2-3 Rooftop Turret (active on Main Island)
     if (currentLocationKey === 'main') {
       const castleStats = CASTLE_LEVELS[this.castleLevel - 1];
@@ -1194,132 +1221,17 @@ export class BuildingSystem {
       }
 
       // Tower Firing AI (Archer, Ballista, Brazier, Cannon, Ice on Main Island)
-      if (
-        currentLocationKey === 'main' &&
-        (f.buildingType === 'archer' ||
-          f.buildingType === 'ballista_tower' ||
-          f.buildingType === 'brazier_tower' ||
-          f.buildingType === 'cannon' ||
-          f.buildingType === 'ice')
-      ) {
-        f.fireCooldown = Math.max(0, f.fireCooldown - dt);
-        const stats = BUILDINGS[f.buildingType].levels[f.level - 1];
-        const range = (stats.range ?? 20) * siegeRangeMult * this.phase4Mods.towerRangeMult;
-
-        if (f.fireCooldown <= 0 && mainEnemies.length > 0) {
-          const target = this.findNearestEnemy(f.pos, range, mainEnemies);
-          if (target) {
-            f.fireCooldown = 1 / (stats.fireRate ?? 1);
-            const magicBoost = f.buildingType === 'brazier_tower' ? this.phase4Mods.magicDamageMult : 1;
-            const dmg = Math.round((stats.damage ?? 18) * siegeDmgMult * this.phase4Mods.towerDamageMult * magicBoost);
-            const startY = f.pos.y + (f.buildingType === 'archer' ? 4.4 + f.level * 0.7 : 3.4 + f.level * 0.55);
-            const start = new THREE.Vector3(f.pos.x, startY, f.pos.z);
-            const aimPos = target.pos.clone();
-            aimPos.y += target.isFlying ? 2.6 : 1.1;
-
-            if ((f.buildingType === 'cannon' || f.buildingType === 'ballista_tower') && f.animPart) {
-              f.animPart.rotation.y = Math.atan2(target.pos.x - f.pos.x, target.pos.z - f.pos.z);
-            }
-
-            if (f.buildingType === 'archer') {
-              audio.playBowShot();
-              combat.spawnProjectile({
-                kind: 'arrow',
-                start,
-                targetPos: aimPos,
-                speed: 38,
-                arcHeight: 1.4,
-                damage: dmg,
-                onImpact: (pos) => {
-                  combat.spawnBurst(pos, 0xfef08a, 5, 4.5, 0.55, 0.28);
-                  if (target.alive) onEnemyHit(target, dmg, false, undefined, undefined, 'ranged');
-                },
-              });
-            } else if (f.buildingType === 'ballista_tower') {
-              audio.playBowShot();
-              const isHeavyTarget = target.isBoss || target.type === 'brute' || target.type === 'shieldbearer';
-              const boltDmg = isHeavyTarget ? Math.round(dmg * 1.4) : dmg;
-              combat.spawnProjectile({
-                kind: 'arrow',
-                start,
-                targetPos: aimPos,
-                speed: 48,
-                arcHeight: 0.45,
-                damage: boltDmg,
-                onImpact: (pos) => {
-                  combat.spawnBurst(pos, 0xfbbf24, 10, 6.8, 0.85, 0.34);
-                  if (target.alive) onEnemyHit(target, boltDmg, isHeavyTarget, undefined, undefined, 'siege');
-                },
-              });
-            } else if (f.buildingType === 'brazier_tower') {
-              audio.playArcaneCast();
-              const splash = stats.splashRadius ?? 4.6;
-              combat.spawnProjectile({
-                kind: 'fireBomb',
-                start,
-                targetPos: aimPos,
-                speed: 22,
-                arcHeight: 4.5,
-                damage: dmg,
-                splashRadius: splash,
-                onImpact: (impactPos) => {
-                  combat.spawnBurst(impactPos, 0xf97316, 18, 8.2, 1.15, 0.5);
-                  for (const e of mainEnemies) {
-                    if (!e.alive) continue;
-                    if (Math.hypot(e.pos.x - impactPos.x, e.pos.z - impactPos.z) <= splash) {
-                      onEnemyHit(e, dmg, false, undefined, undefined, 'magic');
-                    }
-                  }
-                },
-              });
-            } else if (f.buildingType === 'cannon') {
-              audio.playCannonBoom();
-              const splash = stats.splashRadius ?? 5.0;
-              combat.spawnProjectile({
-                kind: 'cannonball',
-                start,
-                targetPos: aimPos,
-                speed: 19,
-                arcHeight: 5.8,
-                damage: dmg,
-                splashRadius: splash,
-                onImpact: (impactPos) => {
-                  combat.spawnBurst(impactPos, 0xff7b29, 20, 9.0, 1.25, 0.55);
-                  combat.addShake(0.24);
-                  for (const e of mainEnemies) {
-                    if (!e.alive) continue;
-                    if (Math.hypot(e.pos.x - impactPos.x, e.pos.z - impactPos.z) <= splash) {
-                      onEnemyHit(e, dmg, false, undefined, undefined, 'siege');
-                    }
-                  }
-                },
-              });
-            } else if (f.buildingType === 'ice') {
-              audio.playIceBeam();
-              const splash = stats.splashRadius ?? 5.2;
-              const slowFactor = stats.slowFactor ?? 0.55;
-              const slowDuration = stats.slowDuration ?? 3.0;
-              combat.spawnProjectile({
-                kind: 'iceShard',
-                start,
-                targetPos: aimPos,
-                speed: 28,
-                arcHeight: 1.0,
-                damage: dmg,
-                splashRadius: splash,
-                onImpact: (impactPos) => {
-                  combat.spawnBurst(impactPos, 0x67e8f9, 16, 7.0, 1.0, 0.5, 6);
-                  for (const e of mainEnemies) {
-                    if (!e.alive) continue;
-                    if (Math.hypot(e.pos.x - impactPos.x, e.pos.z - impactPos.z) <= splash) {
-                      onEnemyHit(e, dmg, false, slowFactor, slowDuration, 'magic');
-                    }
-                  }
-                },
-              });
-            }
-          }
-        }
+      if (currentLocationKey === 'main' && isTowerWeapon(f.buildingType)) {
+        this.fireTower(
+          f as TowerShooter,
+          dt,
+          mainEnemies,
+          siegeDmgMult,
+          siegeRangeMult,
+          combat,
+          audio,
+          onEnemyHit,
+        );
       }
 
       // Combined-Arms Army AI (All 12 Iconic Casa Vaelor Troops: Vanguard, Ranged, Cavalry, Beasts, Clerics, Mages, Siege!)
@@ -1669,6 +1581,139 @@ export class BuildingSystem {
       sol.mesh.visible = false;
       combat.spawnBurst(sol.pos.clone().add(new THREE.Vector3(0, 1, 0)), 0x60a5fa, 12, 5.5, 0.8, 0.45);
       this.syncExpeditionFlags(sol.locationKey);
+    }
+  }
+
+  // Disparo de una torre de defensa (arqueros, balista, brasero, cañón o hielo). Lo usan las torres sobre
+  // cimiento y los torreones de la muralla; rangeBonus es el alcance extra (los torreones ganan por la altura).
+  private fireTower(
+    tower: TowerShooter,
+    dt: number,
+    mainEnemies: ActiveEnemy[],
+    siegeDmgMult: number,
+    siegeRangeMult: number,
+    combat: CombatAndFX,
+    audio: AudioManager,
+    onEnemyHit: EnemyHitCallback,
+    rangeBonus = 1,
+  ): void {
+    tower.fireCooldown = Math.max(0, tower.fireCooldown - dt);
+    const stats = BUILDINGS[tower.buildingType].levels[tower.level - 1];
+    const range = (stats.range ?? 20) * siegeRangeMult * this.phase4Mods.towerRangeMult * rangeBonus;
+
+    if (tower.fireCooldown <= 0 && mainEnemies.length > 0) {
+      const target = this.findNearestEnemy(tower.pos, range, mainEnemies);
+      if (target) {
+        tower.fireCooldown = 1 / (stats.fireRate ?? 1);
+        const magicBoost = tower.buildingType === 'brazier_tower' ? this.phase4Mods.magicDamageMult : 1;
+        const dmg = Math.round((stats.damage ?? 18) * siegeDmgMult * this.phase4Mods.towerDamageMult * magicBoost);
+        const startY = tower.pos.y + (tower.buildingType === 'archer' ? 4.4 + tower.level * 0.7 : 3.4 + tower.level * 0.55);
+        const start = new THREE.Vector3(tower.pos.x, startY, tower.pos.z);
+        const aimPos = target.pos.clone();
+        aimPos.y += target.isFlying ? 2.6 : 1.1;
+
+        if ((tower.buildingType === 'cannon' || tower.buildingType === 'ballista_tower') && tower.animPart) {
+          tower.animPart.rotation.y = Math.atan2(target.pos.x - tower.pos.x, target.pos.z - tower.pos.z);
+        }
+
+        if (tower.buildingType === 'archer') {
+          audio.playBowShot();
+          combat.spawnProjectile({
+            kind: 'arrow',
+            start,
+            targetPos: aimPos,
+            speed: 38,
+            arcHeight: 1.4,
+            damage: dmg,
+            onImpact: (pos) => {
+              combat.spawnBurst(pos, 0xfef08a, 5, 4.5, 0.55, 0.28);
+              if (target.alive) onEnemyHit(target, dmg, false, undefined, undefined, 'ranged');
+            },
+          });
+        } else if (tower.buildingType === 'ballista_tower') {
+          audio.playBowShot();
+          const isHeavyTarget = target.isBoss || target.type === 'brute' || target.type === 'shieldbearer';
+          const boltDmg = isHeavyTarget ? Math.round(dmg * 1.4) : dmg;
+          combat.spawnProjectile({
+            kind: 'arrow',
+            start,
+            targetPos: aimPos,
+            speed: 48,
+            arcHeight: 0.45,
+            damage: boltDmg,
+            onImpact: (pos) => {
+              combat.spawnBurst(pos, 0xfbbf24, 10, 6.8, 0.85, 0.34);
+              if (target.alive) onEnemyHit(target, boltDmg, isHeavyTarget, undefined, undefined, 'siege');
+            },
+          });
+        } else if (tower.buildingType === 'brazier_tower') {
+          audio.playArcaneCast();
+          const splash = stats.splashRadius ?? 4.6;
+          combat.spawnProjectile({
+            kind: 'fireBomb',
+            start,
+            targetPos: aimPos,
+            speed: 22,
+            arcHeight: 4.5,
+            damage: dmg,
+            splashRadius: splash,
+            onImpact: (impactPos) => {
+              combat.spawnBurst(impactPos, 0xf97316, 18, 8.2, 1.15, 0.5);
+              for (const e of mainEnemies) {
+                if (!e.alive) continue;
+                if (Math.hypot(e.pos.x - impactPos.x, e.pos.z - impactPos.z) <= splash) {
+                  onEnemyHit(e, dmg, false, undefined, undefined, 'magic');
+                }
+              }
+            },
+          });
+        } else if (tower.buildingType === 'cannon') {
+          audio.playCannonBoom();
+          const splash = stats.splashRadius ?? 5.0;
+          combat.spawnProjectile({
+            kind: 'cannonball',
+            start,
+            targetPos: aimPos,
+            speed: 19,
+            arcHeight: 5.8,
+            damage: dmg,
+            splashRadius: splash,
+            onImpact: (impactPos) => {
+              combat.spawnBurst(impactPos, 0xff7b29, 20, 9.0, 1.25, 0.55);
+              combat.addShake(0.24);
+              for (const e of mainEnemies) {
+                if (!e.alive) continue;
+                if (Math.hypot(e.pos.x - impactPos.x, e.pos.z - impactPos.z) <= splash) {
+                  onEnemyHit(e, dmg, false, undefined, undefined, 'siege');
+                }
+              }
+            },
+          });
+        } else if (tower.buildingType === 'ice') {
+          audio.playIceBeam();
+          const splash = stats.splashRadius ?? 5.2;
+          const slowFactor = stats.slowFactor ?? 0.55;
+          const slowDuration = stats.slowDuration ?? 3.0;
+          combat.spawnProjectile({
+            kind: 'iceShard',
+            start,
+            targetPos: aimPos,
+            speed: 28,
+            arcHeight: 1.0,
+            damage: dmg,
+            splashRadius: splash,
+            onImpact: (impactPos) => {
+              combat.spawnBurst(impactPos, 0x67e8f9, 16, 7.0, 1.0, 0.5, 6);
+              for (const e of mainEnemies) {
+                if (!e.alive) continue;
+                if (Math.hypot(e.pos.x - impactPos.x, e.pos.z - impactPos.z) <= splash) {
+                  onEnemyHit(e, dmg, false, slowFactor, slowDuration, 'magic');
+                }
+              }
+            },
+          });
+        }
+      }
     }
   }
 

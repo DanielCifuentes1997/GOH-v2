@@ -306,6 +306,10 @@ export default function App() {
           onWallButton={() => engineRef.current?.pressWallButton()}
           onReorganizeWall={() => engineRef.current?.reorganizeWall()}
           onCloseWallMenu={() => engineRef.current?.closeWallMenu()}
+          onBuyTurret={() => engineRef.current?.buyWallTurret()}
+          onToggleTurretPlacing={() => engineRef.current?.toggleTurretPlacing()}
+          onSetTurretWeapon={(id, weapon) => engineRef.current?.setWallTurretWeapon(id, weapon)}
+          onUpgradeTurret={(id) => engineRef.current?.upgradeWallTurret(id)}
           onSailTo={(destId) => engineRef.current?.sailToDestination(destId)}
           onCloseBoatMenu={() => engineRef.current?.closeBoatMenu()}
           onStartNight={() => engineRef.current?.triggerStartNight()}

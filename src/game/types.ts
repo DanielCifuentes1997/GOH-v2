@@ -669,6 +669,13 @@ export interface SavedWallState {
   gateOwned: boolean;
   // Vida de cada tramo como fracción de su máximo (0 a 1), para que cambiar el balance no dañe partidas guardadas.
   segmentHealth: number[];
+  turrets?: SavedWallTurret[];
+}
+
+export interface SavedWallTurret {
+  segmentIndex: number | null;
+  weapon: BuildingType | null;
+  level: number;
 }
 
 export interface SavedActiveRun extends DayCheckpoint {
@@ -895,4 +902,26 @@ export interface WallInfo {
   damagedSegments: number;
   destroyedSegments: number;
   menuOpen: boolean;
+  turretCap: number;
+  turretCost: number;
+  turretPlacing: boolean;
+  turretsInInventory: number;
+  turrets: WallTurretInfo[];
+  weaponOptions: TurretWeaponOption[];
+}
+
+export interface WallTurretInfo {
+  id: number;
+  placed: boolean;
+  weapon: BuildingType | null;
+  weaponName: string | null;
+  level: number;
+  upgradeCost: number | null;
+  active: boolean;
+}
+
+export interface TurretWeaponOption {
+  type: BuildingType;
+  name: string;
+  cost: number;
 }

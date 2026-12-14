@@ -1,13 +1,35 @@
-import { ArrowUpCircle, Castle, Hammer, PencilRuler, X } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowUpCircle, Castle, Crosshair, Hammer, PencilRuler, Plus, X } from 'lucide-react';
 import type { GameHUDProps } from './hudProps';
 
 type WallMenuProps = Pick<
   GameHUDProps,
-  'hud' | 'touchMode' | 'onRepairWall' | 'onUpgradeWall' | 'onReorganizeWall' | 'onCloseWallMenu'
+  | 'hud'
+  | 'touchMode'
+  | 'onRepairWall'
+  | 'onUpgradeWall'
+  | 'onReorganizeWall'
+  | 'onCloseWallMenu'
+  | 'onBuyTurret'
+  | 'onToggleTurretPlacing'
+  | 'onSetTurretWeapon'
+  | 'onUpgradeTurret'
 >;
 
 // Menú de la muralla: reparar, subir de nivel y reorganizar se hacen desde aquí.
-export function WallMenu({ hud, touchMode, onRepairWall, onUpgradeWall, onReorganizeWall, onCloseWallMenu }: WallMenuProps) {
+export function WallMenu({
+  hud,
+  touchMode,
+  onRepairWall,
+  onUpgradeWall,
+  onReorganizeWall,
+  onCloseWallMenu,
+  onBuyTurret,
+  onToggleTurretPlacing,
+  onSetTurretWeapon,
+  onUpgradeTurret,
+}: WallMenuProps) {
+  const [changingTurret, setChangingTurret] = useState<number | null>(null);
   const wall = hud.wall;
   if (!wall.menuOpen) return null;
 
@@ -103,6 +125,108 @@ export function WallMenu({ hud, touchMode, onRepairWall, onUpgradeWall, onReorga
           </div>
 
           {!isDay && <div className="text-[11px] text-[#fcd34d]">De noche no se puede reparar, mejorar ni reorganizar.</div>}
+
+          <div data-testid="wall-turrets" className="mt-1 pt-2 border-t border-[#d6b370]/20 flex flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold text-[#f0c76e]">
+                Torreones {wall.turrets.length}/{wall.turretCap}
+              </span>
+              <button
+                type="button"
+                data-testid="turret-buy-btn"
+                disabled={!isDay || wall.turrets.length >= wall.turretCap || hud.gold < wall.turretCost}
+                onClick={onBuyTurret}
+                className={buttonClass(isDay && wall.turrets.length < wall.turretCap && hud.gold >= wall.turretCost)}
+              >
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                Comprar torreón · {wall.turretCost} Oro
+              </button>
+              {wall.turrets.length > 0 && (
+                <button
+                  type="button"
+                  data-testid="turret-place-btn"
+                  disabled={!isDay}
+                  onClick={onToggleTurretPlacing}
+                  className={buttonClass(isDay, wall.turretPlacing)}
+                >
+                  <Crosshair className="w-3.5 h-3.5" aria-hidden="true" />
+                  {wall.turretPlacing ? 'Listo' : 'Colocar torreones'}
+                </button>
+              )}
+            </div>
+
+            {wall.turretPlacing && (
+              <div className="text-[11px] text-[#93c5fd]">
+                Toca un tramo de la muralla para poner o quitar un torreón · En inventario: {wall.turretsInInventory}
+              </div>
+            )}
+
+            {wall.turrets.length > 0 && (
+              <div className="flex flex-col gap-1.5 max-h-48 overflow-y-auto pr-1">
+                {wall.turrets.map((turret, i) => {
+                  const choosing = !turret.weapon || changingTurret === turret.id;
+                  return (
+                    <div key={turret.id} data-testid="turret-row" className="rounded-lg bg-[#121720] border border-white/8 px-2.5 py-1.5 flex flex-col gap-1.5">
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className="font-semibold text-[#fbf5e8]">Torreón {i + 1}</span>
+                        <span className="text-[#b8ae9c]">
+                          {turret.placed ? (turret.active ? 'En la muralla' : turret.weapon ? 'Tramo caído: no dispara' : 'En la muralla') : 'En inventario'}
+                        </span>
+                        {turret.weapon && (
+                          <span className="text-[#fde68a] font-semibold">
+                            {turret.weaponName} Nv.{turret.level}
+                          </span>
+                        )}
+                        {turret.weapon && !choosing && (
+                          <span className="ml-auto flex items-center gap-1.5">
+                            {turret.upgradeCost !== null ? (
+                              <button
+                                type="button"
+                                disabled={!isDay || hud.gold < turret.upgradeCost}
+                                onClick={() => onUpgradeTurret(turret.id)}
+                                className={buttonClass(isDay && hud.gold >= turret.upgradeCost)}
+                              >
+                                Mejorar · {turret.upgradeCost}
+                              </button>
+                            ) : (
+                              <span className="text-[11px] text-[#86efac]">Nivel máximo</span>
+                            )}
+                            <button type="button" disabled={!isDay} onClick={() => setChangingTurret(turret.id)} className={buttonClass(isDay)}>
+                              Cambiar arma
+                            </button>
+                          </span>
+                        )}
+                      </div>
+                      {choosing && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {wall.weaponOptions.map((opt) => (
+                            <button
+                              key={opt.type}
+                              type="button"
+                              data-testid={`turret-weapon-${opt.type}`}
+                              disabled={!isDay || hud.gold < opt.cost}
+                              onClick={() => {
+                                onSetTurretWeapon(turret.id, opt.type);
+                                setChangingTurret(null);
+                              }}
+                              className={buttonClass(isDay && hud.gold >= opt.cost)}
+                            >
+                              {opt.name} · {opt.cost}
+                            </button>
+                          ))}
+                          {turret.weapon && (
+                            <button type="button" onClick={() => setChangingTurret(null)} className={buttonClass(true)}>
+                              Cancelar
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
           {isDay && wall.repairCost > 0 && (
             <div className="text-[11px] text-[#b8ae9c]">Repara la muralla para poder reorganizarla.</div>
           )}

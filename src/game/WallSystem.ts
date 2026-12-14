@@ -1,8 +1,11 @@
 import * as THREE from 'three';
+import { createBuildingModel } from './ProceduralModels';
 import { groundHeightAt } from './rules';
+import { isTowerWeapon, type TowerWeapon } from './towers';
 import type { BiomeId, SavedWallState, Vec2 } from './types';
 import {
   WALL_SEGMENT_CAP,
+  WALL_TURRET_CAP,
   buildWallSegments,
   segmentRepairPrice,
   wallSegmentMaxHp,
@@ -14,6 +17,22 @@ export interface WallSegmentState extends WallSegmentGeometry {
   hp: number;
   maxHp: number;
 }
+
+// Torreón de la muralla. Sin tramo está en el inventario; sin arma no dispara.
+export interface WallTurret {
+  id: number;
+  segmentIndex: number | null;
+  buildingType: TowerWeapon | null;
+  level: number;
+  fireCooldown: number;
+  pos: THREE.Vector3;
+  model: THREE.Group | null;
+  animPart?: THREE.Object3D;
+}
+
+export type TurretToggleResult = 'placed' | 'removed' | 'none-available' | 'invalid';
+
+const TURRET_BASE_HEIGHT = 1.2;
 
 const MAX_SEGMENTS = WALL_SEGMENT_CAP[WALL_SEGMENT_CAP.length - 1];
 const MERLONS_PER_SEGMENT = 4;
@@ -46,11 +65,16 @@ export class WallSystem {
   gate: Vec2 | null = null;
   path: Vec2[] = [];
   segments: WallSegmentState[] = [];
+  turrets: WallTurret[] = [];
   onSegmentDestroyed: ((segment: WallSegmentState) => void) | null = null;
 
   private bodies: THREE.InstancedMesh;
   private merlons: THREE.InstancedMesh;
   private gateGroup: THREE.Group | null = null;
+  private turretRoot = new THREE.Group();
+  private nextTurretId = 1;
+  // Índice de tramo de cada instancia del cuerpo de la muralla, para saber qué tramo se tocó.
+  private bodySegmentIndex: number[] = [];
   private previewBodies: THREE.InstancedMesh;
   private previewGate: THREE.Mesh;
 
@@ -62,6 +86,7 @@ export class WallSystem {
       MAX_SEGMENTS * MERLONS_PER_SEGMENT,
     );
     this.bodies.userData.foundationId = 'wall';
+    this.root.add(this.turretRoot);
     for (const mesh of [this.bodies, this.merlons]) {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
@@ -92,6 +117,9 @@ export class WallSystem {
   clickTargets(): THREE.Object3D[] {
     const targets: THREE.Object3D[] = [this.bodies];
     if (this.gateGroup) targets.push(...this.gateGroup.children);
+    this.turretRoot.traverse((o) => {
+      if (o instanceof THREE.Mesh) targets.push(o);
+    });
     return targets;
   }
 
@@ -110,7 +138,75 @@ export class WallSystem {
     });
     this.ownedSegments = Math.max(this.ownedSegments, segments.length - 1);
     this.gateOwned = true;
+    for (const t of this.turrets) t.segmentIndex = null;
     this.rebuildMeshes();
+  }
+
+  turretCap(): number {
+    return WALL_TURRET_CAP[Math.max(0, Math.min(2, this.level - 1))];
+  }
+
+  buyTurret(): boolean {
+    if (this.turrets.length >= this.turretCap()) return false;
+    this.turrets.push({
+      id: this.nextTurretId++,
+      segmentIndex: null,
+      buildingType: null,
+      level: 0,
+      fireCooldown: 0,
+      pos: new THREE.Vector3(),
+      model: null,
+    });
+    return true;
+  }
+
+  // Pone un torreón del inventario en el tramo, o lo devuelve al inventario si ya había uno. La puerta no lleva torreón.
+  toggleTurretAt(segmentIndex: number): TurretToggleResult {
+    const seg = this.segments[segmentIndex];
+    if (!seg || seg.isGate) return 'invalid';
+    const here = this.turrets.find((t) => t.segmentIndex === segmentIndex);
+    if (here) {
+      here.segmentIndex = null;
+      this.rebuildTurrets();
+      return 'removed';
+    }
+    const free = this.turrets.find((t) => t.segmentIndex === null);
+    if (!free) return 'none-available';
+    free.segmentIndex = segmentIndex;
+    this.rebuildTurrets();
+    return 'placed';
+  }
+
+  setTurretWeapon(id: number, weapon: TowerWeapon): void {
+    const t = this.turrets.find((x) => x.id === id);
+    if (!t) return;
+    t.buildingType = weapon;
+    t.level = 1;
+    t.fireCooldown = 0;
+    this.rebuildTurrets();
+  }
+
+  upgradeTurret(id: number): void {
+    const t = this.turrets.find((x) => x.id === id);
+    if (!t || !t.buildingType || t.level >= 3) return;
+    t.level += 1;
+    this.rebuildTurrets();
+  }
+
+  // Torreones que disparan: colocados, con arma y con su tramo en pie.
+  activeTurrets(): Array<WallTurret & { buildingType: TowerWeapon }> {
+    return this.turrets.filter(
+      (t): t is WallTurret & { buildingType: TowerWeapon } =>
+        t.segmentIndex !== null && t.buildingType !== null && (this.segments[t.segmentIndex]?.hp ?? 0) > 0,
+    );
+  }
+
+  // Tramo que corresponde a una pieza tocada de la muralla (cuerpo instanciado, puerta o torreón).
+  segmentIndexFromHit(object: THREE.Object3D, instanceId: number | null): number | null {
+    if (object === this.bodies && instanceId !== null) return this.bodySegmentIndex[instanceId] ?? null;
+    if (typeof object.userData.turretSegment === 'number') return object.userData.turretSegment;
+    if (this.gateGroup && this.gateGroup.children.includes(object)) return this.segments.findIndex((s) => s.isGate);
+    return null;
   }
 
   // Sube toda la muralla de nivel: los tramos en pie ganan la vida extra del nivel; los huecos siguen siendo huecos.
@@ -179,8 +275,10 @@ export class WallSystem {
     const h = wallHeight(this.level);
     let bodyCount = 0;
     let merlonCount = 0;
-    for (const seg of this.segments) {
+    this.bodySegmentIndex = [];
+    for (const [segIndex, seg] of this.segments.entries()) {
       if (seg.isGate || seg.hp <= 0) continue;
+      this.bodySegmentIndex[bodyCount] = segIndex;
       this.placeSegment(this.bodies, bodyCount++, seg, h, WALL_DEPTH);
       const dx = seg.b.x - seg.a.x;
       const dz = seg.b.z - seg.a.z;
@@ -214,6 +312,45 @@ export class WallSystem {
         o.userData.foundationId = 'wall';
       });
       this.root.add(this.gateGroup);
+    }
+    this.rebuildTurrets();
+  }
+
+  // Dibuja los torreones colocados: una base de piedra sobre el muro y encima la torre que lleven.
+  private rebuildTurrets(): void {
+    for (const child of [...this.turretRoot.children]) this.turretRoot.remove(child);
+    const h = wallHeight(this.level);
+    for (const t of this.turrets) {
+      t.model = null;
+      t.animPart = undefined;
+      if (t.segmentIndex === null) continue;
+      const seg = this.segments[t.segmentIndex];
+      if (!seg || seg.hp <= 0) continue;
+      const mx = (seg.a.x + seg.b.x) / 2;
+      const mz = (seg.a.z + seg.b.z) / 2;
+      const top = groundHeightAt(mx, mz, this.biomeId) + h;
+      t.pos.set(mx, top + TURRET_BASE_HEIGHT, mz);
+
+      const g = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.5, TURRET_BASE_HEIGHT, 8), stoneMaterial(0x8b929c));
+      base.position.y = TURRET_BASE_HEIGHT / 2;
+      base.castShadow = true;
+      g.add(base);
+      if (t.buildingType) {
+        const weapon = createBuildingModel(t.buildingType, t.level, []);
+        weapon.group.scale.setScalar(0.55);
+        weapon.group.position.y = TURRET_BASE_HEIGHT;
+        g.add(weapon.group);
+        t.animPart = weapon.animPart;
+      }
+      g.position.set(mx, top, mz);
+      g.rotation.y = Math.atan2(mx, mz);
+      g.traverse((o) => {
+        o.userData.foundationId = 'wall';
+        o.userData.turretSegment = t.segmentIndex;
+      });
+      this.turretRoot.add(g);
+      t.model = g;
     }
   }
 
@@ -278,6 +415,7 @@ export class WallSystem {
       ownedSegments: this.ownedSegments,
       gateOwned: this.gateOwned,
       segmentHealth: this.segments.map((s) => Math.round((s.hp / s.maxHp) * 10000) / 10000),
+      turrets: this.turrets.map((t) => ({ segmentIndex: t.segmentIndex, weapon: t.buildingType, level: t.level })),
     };
   }
 
@@ -296,6 +434,22 @@ export class WallSystem {
         if (typeof health === 'number') s.hp = Math.round(Math.max(0, Math.min(1, health)) * s.maxHp);
       });
       this.ownedSegments = saved.ownedSegments;
+    }
+    this.turrets = [];
+    for (const st of saved?.turrets ?? []) {
+      const weapon = isTowerWeapon(st.weapon) ? st.weapon : null;
+      const index = st.segmentIndex;
+      const taken = this.turrets.some((t) => t.segmentIndex === index);
+      const validIndex = index !== null && !taken && this.segments[index] && !this.segments[index].isGate ? index : null;
+      this.turrets.push({
+        id: this.nextTurretId++,
+        segmentIndex: validIndex,
+        buildingType: weapon,
+        level: weapon ? Math.max(1, Math.min(3, st.level)) : 0,
+        fireCooldown: 0,
+        pos: new THREE.Vector3(),
+        model: null,
+      });
     }
     this.rebuildMeshes();
   }

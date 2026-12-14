@@ -14,9 +14,13 @@ export const WALL_HALF_THICKNESS = 0.9;
 export const WALL_SEGMENT_CAP = [35, 55, 80] as const;
 // Costo fijo para subir toda la muralla al nivel 2 y al nivel 3; cada nivel pide el castillo al mismo nivel.
 export const WALL_LEVEL_UPGRADE_COST = { 2: 90, 3: 160 } as const;
-// Vida de cada tramo por nivel. Ajustada por Daniel jugando (14-dic-2026): con 3.500/6.000/9.000 los niveles 2 y 3 quedaban demasiado fáciles.
-export const WALL_SEGMENT_HP = [2000, 4000, 6000] as const;
+// Vida de cada tramo por nivel. Ajustada por Daniel jugando (14-dic-2026): con 2.000/4.000/6.000 el juego quedaba mucho más fácil que sin muralla.
+export const WALL_SEGMENT_HP = [1000, 2000, 3000] as const;
 export const WALL_GATE_HP_MULT = 2;
+// Torreones: precio de cada uno, tope según el nivel de la muralla y alcance extra por estar en alto.
+export const WALL_TURRET_COST = 40;
+export const WALL_TURRET_CAP = [4, 6, 8] as const;
+export const WALL_TURRET_RANGE_BONUS = 1.15;
 
 const CASTLE_CLEAR_RADIUS = 8.4;
 const FOUNDATION_CLEAR_RADIUS = 2.55;

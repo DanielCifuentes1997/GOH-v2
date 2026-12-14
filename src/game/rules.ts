@@ -1655,6 +1655,15 @@ export function sanitizeSavedWall(raw: unknown): SavedWallState | undefined {
     ownedSegments: Number.isFinite(src.ownedSegments) ? Math.max(0, Math.floor(src.ownedSegments as number)) : 0,
     gateOwned: src.gateOwned === true,
     segmentHealth: readSavedWallHealth(src, level),
+    turrets: Array.isArray(src.turrets)
+      ? src.turrets
+          .filter((t) => t && typeof t === 'object')
+          .map((t) => ({
+            segmentIndex: Number.isInteger(t.segmentIndex) && (t.segmentIndex as number) >= 0 ? (t.segmentIndex as number) : null,
+            weapon: t.weapon && t.weapon in BUILDINGS ? t.weapon : null,
+            level: Number.isFinite(t.level) ? Math.max(0, Math.min(3, Math.floor(t.level))) : 0,
+          }))
+      : [],
   };
 }
 

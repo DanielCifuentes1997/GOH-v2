@@ -18,20 +18,20 @@ function builtWall(): WallSystem {
 
 test('subir de nivel da la vida extra a los tramos en pie y deja los huecos como huecos', () => {
   const wall = builtWall();
-  wall.segments[2].hp = 1000;
+  wall.segments[2].hp = 500;
   wall.segments[5].hp = 0;
   wall.setLevel(2);
   assert.equal(wall.level, 2);
-  assert.equal(wall.segments[1].hp, 4000);
-  assert.equal(wall.segments[2].hp, 1000 + (4000 - 2000));
+  assert.equal(wall.segments[1].hp, 2000);
+  assert.equal(wall.segments[2].hp, 500 + (2000 - 1000));
   assert.equal(wall.segments[5].hp, 0);
-  assert.equal(wall.segments[5].maxHp, 4000);
-  assert.equal(wall.segments[0].maxHp, 8000);
+  assert.equal(wall.segments[5].maxHp, 2000);
+  assert.equal(wall.segments[0].maxHp, 4000);
 });
 
 test('reparar con oro de sobra deja la muralla completa y cobra lo mismo que el costo mostrado', () => {
   const wall = builtWall();
-  wall.segments[3].hp = 1000;
+  wall.segments[3].hp = 500;
   wall.segments[6].hp = 0;
   const shown = wallRepairCost(wall.segments, wall.level);
   const { spent, repaired } = wall.repair(999);
@@ -42,7 +42,7 @@ test('reparar con oro de sobra deja la muralla completa y cobra lo mismo que el 
 
 test('con poco oro se reparan primero los huecos y luego los tramos más dañados', () => {
   const wall = builtWall();
-  wall.segments[3].hp = 1500;
+  wall.segments[3].hp = 750;
   wall.segments[6].hp = 0;
   wall.segments[9].hp = 0;
   const { spent, repaired } = wall.repair(8);
@@ -50,16 +50,16 @@ test('con poco oro se reparan primero los huecos y luego los tramos más dañado
   assert.equal(spent, 8);
   assert.equal(wall.segments[6].hp, wall.segments[6].maxHp);
   assert.equal(wall.segments[9].hp, wall.segments[9].maxHp);
-  assert.equal(wall.segments[3].hp, 1500);
+  assert.equal(wall.segments[3].hp, 750);
 });
 
 test('la curación de Torvald solo toca los tramos en pie que estén dañados', () => {
   const wall = builtWall();
-  wall.segments[3].hp = 1000;
+  wall.segments[3].hp = 500;
   wall.segments[6].hp = 0;
   const healed = wall.healStanding(0.22);
   assert.equal(healed, 1);
-  assert.equal(wall.segments[3].hp, 1000 + 2000 * 0.22);
+  assert.equal(wall.segments[3].hp, 500 + 1000 * 0.22);
   assert.equal(wall.segments[6].hp, 0);
 });
 

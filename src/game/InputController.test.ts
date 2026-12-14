@@ -47,6 +47,7 @@ function fakeHost(state: FakeState): InputHost {
     commitPlacement: log('commit'),
     cancelPlacement: log('cancel'),
     toggleFoundationSelection: (fid) => state.calls.push(`select:${fid}`),
+    wallClicked: () => state.calls.push('wall'),
     clearSelection: log('clearSelection'),
     clearSelectionAndBoatMenu: log('clearSelectionAndBoatMenu'),
   };

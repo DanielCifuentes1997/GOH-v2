@@ -21,8 +21,8 @@ test('construir la muralla deja todos los tramos con vida completa y la puerta c
   assert.equal(wall.ownedSegments, 34);
   assert.equal(wall.gateOwned, true);
   assert.equal(wall.segments[0].isGate, true);
-  assert.equal(wall.segments[0].maxHp, 4000);
-  assert.ok(wall.segments.slice(1).every((s) => s.hp === 2000 && s.maxHp === 2000));
+  assert.equal(wall.segments[0].maxHp, 2000);
+  assert.ok(wall.segments.slice(1).every((s) => s.hp === 1000 && s.maxHp === 1000));
 });
 
 test('guardar y restaurar conserva forma, nivel, saldo y daño de cada tramo', () => {
@@ -89,8 +89,8 @@ test('una partida vieja con la vida en números absolutos se convierte con la ta
 
   const wall = new WallSystem('emerald');
   wall.restore(saved);
-  assert.equal(wall.segments[1].hp, 2000);
+  assert.equal(wall.segments[1].hp, 1000);
   assert.equal(wall.segments[2].hp, 0);
-  assert.equal(wall.segments[3].hp, 1000);
+  assert.equal(wall.segments[3].hp, 500);
   assert.equal(wall.segments.filter((s) => s.hp < s.maxHp).length, 2);
 });

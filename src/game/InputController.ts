@@ -135,6 +135,7 @@ export interface InputHost {
   commitPlacement(): void;
   cancelPlacement(): void;
   toggleFoundationSelection(foundationId: string): void;
+  wallClicked(object: THREE.Object3D, instanceId: number | null): void;
   clearSelection(): void;
   clearSelectionAndBoatMenu(): void;
 }
@@ -215,6 +216,10 @@ export class InputController {
     const hits = this.raycaster.intersectObjects(this.host.getClickProxies(), false);
     if (hits.length > 0) {
       const fid = hits[0].object.userData.foundationId as string | undefined;
+      if (fid === 'wall') {
+        this.host.wallClicked(hits[0].object, hits[0].instanceId ?? null);
+        return true;
+      }
       if (fid) {
         this.host.toggleFoundationSelection(fid);
         return true;

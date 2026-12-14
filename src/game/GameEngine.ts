@@ -12,7 +12,7 @@ import { BuildingSystem } from './BuildingSystem';
 import { CameraRig, getResponsiveFov } from './CameraRig';
 import { CombatAndFX } from './CombatAndFX';
 import { castCommanderSkill } from './CommanderSkills';
-import { BIOMES, DIFFICULTIES, FACTIONS, MISSIONS, WEAPONS } from './config';
+import { BIOMES, BUILDINGS, DIFFICULTIES, FACTIONS, MISSIONS, WEAPONS } from './config';
 import { EnemyManager, type ActiveEnemy } from './EnemyManager';
 import { HeroController } from './HeroController';
 import { InputController, type GameplayKeyAction, type InputHost } from './InputController';
@@ -39,6 +39,7 @@ import {
   computePhase4Modifiers,
   countRemainingChestGuardians,
   generateWaveDefinition,
+  getBuildingActionCost,
   getChestCycleScaling,
   getChestRespawnCycle,
   getDangerZoneAt,
@@ -99,9 +100,11 @@ import type {
   WorldZoneLocation,
 } from './types';
 import { WeatherFX } from './WeatherFX';
+import { TOWER_WEAPONS, isTowerWeapon } from './towers';
 import { getCaveExitSpawn, getSailingPose, planVoyage } from './Voyage';
 import {
   WALL_HALF_THICKNESS,
+  WALL_TURRET_COST,
   WALL_SEGMENT_CAP,
   checkWallLayout,
   distancePointToSegment,
@@ -179,6 +182,7 @@ export class GameEngine {
   } | null = null;
   private wallDraftPrevCamDistance: number | null = null;
   private wallMenuOpen = false;
+  private turretPlacing = false;
 
   // Game State Machine
   private screen: GameScreenState = 'title';
@@ -469,6 +473,7 @@ export class GameEngine {
     this.wallDraft = null;
     this.wallDraftPrevCamDistance = null;
     this.wallMenuOpen = false;
+    this.turretPlacing = false;
     this.completedMissionIds.clear();
     this.dayCheckpoint = null;
     this.chestRespawnCycle = 0;
@@ -1225,6 +1230,7 @@ export class GameEngine {
     }
 
     this.cancelWallMode();
+    this.turretPlacing = false;
     this.phase = 'night';
     this.selectedFoundationId = null;
     this.placingFoundation = false;
@@ -1406,6 +1412,90 @@ export class GameEngine {
   public closeWallMenu(): void {
     if (!this.wallMenuOpen) return;
     this.wallMenuOpen = false;
+    this.turretPlacing = false;
+    this.emitHud();
+  }
+
+  public buyWallTurret(): void {
+    const wall = this.buildings.wall;
+    if (this.phase !== 'day') {
+      this.showBanner('Solo puedes comprar torreones durante el Día', 2.4);
+    } else if (wall.turrets.length >= wall.turretCap()) {
+      this.showBanner(`Tu muralla nivel ${wall.level} admite ${wall.turretCap()} torreones; súbela de nivel para más`, 2.8);
+    } else if (this.gold < WALL_TURRET_COST) {
+      this.showBanner(`Necesitas ${WALL_TURRET_COST} Oro para un torreón`, 2.4);
+    } else {
+      wall.buyTurret();
+      this.gold -= WALL_TURRET_COST;
+      this.audio.playBuild();
+      this.showBanner('Torreón comprado: colócalo en un tramo de la muralla', 2.8);
+    }
+    this.emitHud();
+  }
+
+  // Modo colocar: tocar un tramo pone un torreón del inventario o lo devuelve si ya había uno.
+  public toggleTurretPlacing(): void {
+    if (this.turretPlacing) {
+      this.turretPlacing = false;
+    } else if (this.phase !== 'day') {
+      this.showBanner('Solo puedes mover torreones durante el Día', 2.4);
+    } else if (this.buildings.wall.turrets.length === 0) {
+      this.showBanner('Primero compra un torreón', 2.2);
+    } else {
+      this.turretPlacing = true;
+      this.showBanner('Toca un tramo de la muralla para poner o quitar un torreón', 3.0);
+    }
+    this.emitHud();
+  }
+
+  private handleWallClick(object: THREE.Object3D, instanceId: number | null): void {
+    if (!this.turretPlacing) {
+      this.toggleWallMenu();
+      return;
+    }
+    const wall = this.buildings.wall;
+    const segmentIndex = wall.segmentIndexFromHit(object, instanceId);
+    const result = segmentIndex === null ? 'invalid' : wall.toggleTurretAt(segmentIndex);
+    if (result === 'none-available') this.showBanner('No te quedan torreones en el inventario', 2.2);
+    else if (result === 'invalid') this.showBanner('La puerta no lleva torreón', 2.0);
+    this.emitHud();
+  }
+
+  public setWallTurretWeapon(turretId: number, weapon: BuildingType): void {
+    if (!isTowerWeapon(weapon)) return;
+    if (this.phase !== 'day') {
+      this.showBanner('Solo puedes armar torreones durante el Día', 2.4);
+      this.emitHud();
+      return;
+    }
+    const cost = getBuildingActionCost(weapon, 0, this.difficulty, this.phase4Mods.buildingCostMult) ?? 0;
+    if (this.gold < cost) {
+      this.showBanner(`Necesitas ${cost} Oro para ${BUILDINGS[weapon].name}`, 2.4);
+    } else {
+      this.gold -= cost;
+      this.buildings.wall.setTurretWeapon(turretId, weapon);
+      this.audio.playBuild();
+      this.showBanner(`Torreón armado: ${BUILDINGS[weapon].name} (-${cost} Oro)`, 2.6);
+    }
+    this.emitHud();
+  }
+
+  public upgradeWallTurret(turretId: number): void {
+    const turret = this.buildings.wall.turrets.find((t) => t.id === turretId);
+    if (!turret?.buildingType) return;
+    const cost = getBuildingActionCost(turret.buildingType, turret.level, this.difficulty, this.phase4Mods.buildingCostMult);
+    if (this.phase !== 'day') {
+      this.showBanner('Solo puedes mejorar torreones durante el Día', 2.4);
+    } else if (cost === null) {
+      this.showBanner('Este torreón ya está en el nivel máximo', 2.2);
+    } else if (this.gold < cost) {
+      this.showBanner(`Necesitas ${cost} Oro para mejorar el torreón`, 2.4);
+    } else {
+      this.gold -= cost;
+      this.buildings.wall.upgradeTurret(turretId);
+      this.audio.playUpgrade();
+      this.showBanner(`Torreón mejorado a nivel ${turret.level} (-${cost} Oro)`, 2.6);
+    }
     this.emitHud();
   }
 
@@ -1560,6 +1650,26 @@ export class GameEngine {
       damagedSegments: wall.segments.filter((seg) => seg.hp > 0 && seg.hp < seg.maxHp).length,
       destroyedSegments: wall.segments.filter((seg) => seg.hp <= 0).length,
       menuOpen: this.wallMenuOpen,
+      turretCap: wall.turretCap(),
+      turretCost: WALL_TURRET_COST,
+      turretPlacing: this.turretPlacing,
+      turretsInInventory: wall.turrets.filter((t) => t.segmentIndex === null).length,
+      turrets: wall.turrets.map((t) => ({
+        id: t.id,
+        placed: t.segmentIndex !== null,
+        weapon: t.buildingType,
+        weaponName: t.buildingType ? BUILDINGS[t.buildingType].name : null,
+        level: t.level,
+        upgradeCost: t.buildingType
+          ? getBuildingActionCost(t.buildingType, t.level, this.difficulty, this.phase4Mods.buildingCostMult)
+          : null,
+        active: t.segmentIndex !== null && t.buildingType !== null && (wall.segments[t.segmentIndex]?.hp ?? 0) > 0,
+      })),
+      weaponOptions: TOWER_WEAPONS.map((type) => ({
+        type,
+        name: BUILDINGS[type].name,
+        cost: getBuildingActionCost(type, 0, this.difficulty, this.phase4Mods.buildingCostMult) ?? 0,
+      })),
     };
   }
 
@@ -2812,10 +2922,8 @@ export class GameEngine {
         this.tryCommitFoundationPlacement();
       },
       cancelPlacement: () => this.cancelPlacement(),
-      toggleFoundationSelection: (fid) => {
-        if (fid === 'wall') this.toggleWallMenu();
-        else this.selectFoundation(this.selectedFoundationId === fid ? null : fid);
-      },
+      toggleFoundationSelection: (fid) => this.selectFoundation(this.selectedFoundationId === fid ? null : fid),
+      wallClicked: (object, instanceId) => this.handleWallClick(object, instanceId),
       clearSelection: () => {
         if (this.selectedFoundationId) this.selectFoundation(null);
       },
@@ -2841,6 +2949,9 @@ export class GameEngine {
   private handleEscape(): void {
     if (this.wallDraft) {
       this.cancelWallMode();
+    } else if (this.turretPlacing) {
+      this.turretPlacing = false;
+      this.emitHud();
     } else if (this.wallMenuOpen) {
       this.closeWallMenu();
     } else if (this.placingFoundation) {

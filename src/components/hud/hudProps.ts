@@ -21,6 +21,10 @@ export interface GameHUDProps {
   onWallButton: () => void;
   onReorganizeWall: () => void;
   onCloseWallMenu: () => void;
+  onBuyTurret: () => void;
+  onToggleTurretPlacing: () => void;
+  onSetTurretWeapon: (turretId: number, weapon: BuildingType) => void;
+  onUpgradeTurret: (turretId: number) => void;
   onSailTo: (destId: 'main' | string) => void;
   onCloseBoatMenu: () => void;
   onStartNight: () => void;

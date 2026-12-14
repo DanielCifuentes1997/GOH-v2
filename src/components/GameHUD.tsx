@@ -30,6 +30,10 @@ export function GameHUD({
   onWallButton,
   onReorganizeWall,
   onCloseWallMenu,
+  onBuyTurret,
+  onToggleTurretPlacing,
+  onSetTurretWeapon,
+  onUpgradeTurret,
   onSailTo,
   onCloseBoatMenu,
   onStartNight,
@@ -160,6 +164,10 @@ export function GameHUD({
         onUpgradeWall={onUpgradeWall}
         onReorganizeWall={onReorganizeWall}
         onCloseWallMenu={onCloseWallMenu}
+        onBuyTurret={onBuyTurret}
+        onToggleTurretPlacing={onToggleTurretPlacing}
+        onSetTurretWeapon={onSetTurretWeapon}
+        onUpgradeTurret={onUpgradeTurret}
       />
 
       <WallPanel
