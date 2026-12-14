@@ -21,8 +21,8 @@ test('construir la muralla deja todos los tramos con vida completa y la puerta c
   assert.equal(wall.ownedSegments, 34);
   assert.equal(wall.gateOwned, true);
   assert.equal(wall.segments[0].isGate, true);
-  assert.equal(wall.segments[0].maxHp, 7000);
-  assert.ok(wall.segments.slice(1).every((s) => s.hp === 3500 && s.maxHp === 3500));
+  assert.equal(wall.segments[0].maxHp, 4000);
+  assert.ok(wall.segments.slice(1).every((s) => s.hp === 2000 && s.maxHp === 2000));
 });
 
 test('guardar y restaurar conserva forma, nivel, saldo y daño de cada tramo', () => {
@@ -63,15 +63,34 @@ test('sin muralla guardada la aldea queda sin muralla', () => {
 test('una muralla guardada con datos inválidos se descarta sin romper la partida', () => {
   assert.equal(sanitizeSavedWall({ gate: { x: 'a', z: 0 }, path: [] }), undefined);
   assert.equal(sanitizeSavedWall({ gate: { x: 1, z: 0 }, path: [{ x: 1, z: 1 }] }), undefined);
-  const cleaned = sanitizeSavedWall({ gate: { x: 1, z: 0 }, path: [{ x: 1, z: 1 }, { x: 2, z: 2 }], level: 9, segmentHp: [10, 'x'] });
+  const cleaned = sanitizeSavedWall({ gate: { x: 1, z: 0 }, path: [{ x: 1, z: 1 }, { x: 2, z: 2 }], level: 9, segmentHealth: [0.5, 'x', 7] });
   assert.equal(cleaned?.level, 3);
-  assert.deepEqual(cleaned?.segmentHp, [10, 0]);
+  assert.deepEqual(cleaned?.segmentHealth, [0.5, 1, 1]);
 
   const run = sanitizeSavedActiveRun({
     biomeId: 'emerald',
     night: 2,
-    wall: { gate: { x: 22, z: 0 }, path: [{ x: 0, z: 22 }, { x: -22, z: 0 }], level: 2, ownedSegments: 30, gateOwned: true, segmentHp: [] },
+    wall: { gate: { x: 22, z: 0 }, path: [{ x: 0, z: 22 }, { x: -22, z: 0 }], level: 2, ownedSegments: 30, gateOwned: true, segmentHealth: [] },
   });
   assert.equal(run?.wall?.level, 2);
   assert.equal(run?.wall?.ownedSegments, 30);
+});
+
+test('una partida vieja con la vida en números absolutos se convierte con la tabla anterior', () => {
+  const saved = sanitizeSavedWall({
+    gate: { x: 22, z: 0 },
+    path: circlePath(22).path,
+    level: 1,
+    ownedSegments: 34,
+    gateOwned: true,
+    segmentHp: [600, 300, 0, 150, ...Array(31).fill(300)],
+  })!;
+  assert.deepEqual(saved.segmentHealth.slice(0, 4), [1, 1, 0, 0.5]);
+
+  const wall = new WallSystem('emerald');
+  wall.restore(saved);
+  assert.equal(wall.segments[1].hp, 2000);
+  assert.equal(wall.segments[2].hp, 0);
+  assert.equal(wall.segments[3].hp, 1000);
+  assert.equal(wall.segments.filter((s) => s.hp < s.maxHp).length, 2);
 });

@@ -22,18 +22,18 @@ test('subir de nivel da la vida extra a los tramos en pie y deja los huecos como
   wall.segments[5].hp = 0;
   wall.setLevel(2);
   assert.equal(wall.level, 2);
-  assert.equal(wall.segments[1].hp, 6000);
-  assert.equal(wall.segments[2].hp, 1000 + (6000 - 3500));
+  assert.equal(wall.segments[1].hp, 4000);
+  assert.equal(wall.segments[2].hp, 1000 + (4000 - 2000));
   assert.equal(wall.segments[5].hp, 0);
-  assert.equal(wall.segments[5].maxHp, 6000);
-  assert.equal(wall.segments[0].maxHp, 12000);
+  assert.equal(wall.segments[5].maxHp, 4000);
+  assert.equal(wall.segments[0].maxHp, 8000);
 });
 
 test('reparar con oro de sobra deja la muralla completa y cobra lo mismo que el costo mostrado', () => {
   const wall = builtWall();
-  wall.segments[3].hp = 1750;
+  wall.segments[3].hp = 1000;
   wall.segments[6].hp = 0;
-  const shown = wallRepairCost(wall.segments);
+  const shown = wallRepairCost(wall.segments, wall.level);
   const { spent, repaired } = wall.repair(999);
   assert.equal(spent, shown);
   assert.equal(repaired, 2);
@@ -42,7 +42,7 @@ test('reparar con oro de sobra deja la muralla completa y cobra lo mismo que el 
 
 test('con poco oro se reparan primero los huecos y luego los tramos más dañados', () => {
   const wall = builtWall();
-  wall.segments[3].hp = 3000;
+  wall.segments[3].hp = 1500;
   wall.segments[6].hp = 0;
   wall.segments[9].hp = 0;
   const { spent, repaired } = wall.repair(8);
@@ -50,7 +50,7 @@ test('con poco oro se reparan primero los huecos y luego los tramos más dañado
   assert.equal(spent, 8);
   assert.equal(wall.segments[6].hp, wall.segments[6].maxHp);
   assert.equal(wall.segments[9].hp, wall.segments[9].maxHp);
-  assert.equal(wall.segments[3].hp, 3000);
+  assert.equal(wall.segments[3].hp, 1500);
 });
 
 test('la curación de Torvald solo toca los tramos en pie que estén dañados', () => {
@@ -59,7 +59,7 @@ test('la curación de Torvald solo toca los tramos en pie que estén dañados', 
   wall.segments[6].hp = 0;
   const healed = wall.healStanding(0.22);
   assert.equal(healed, 1);
-  assert.equal(wall.segments[3].hp, 1000 + 3500 * 0.22);
+  assert.equal(wall.segments[3].hp, 1000 + 2000 * 0.22);
   assert.equal(wall.segments[6].hp, 0);
 });
 
@@ -69,15 +69,19 @@ test('la muralla vieja sobre cimiento ya no aparece en el menú de construcción
   assert.equal(BUILD_MENU_ORDER.length, BUILDING_ORDER.length - 1);
 });
 
-test('los rasguños se cobran en proporción y se redondea una sola vez, no 1 de oro por tramo', () => {
+test('un solo tramo dañado cuesta lo mismo que un tramo: 4, 10 o 15 según el nivel', () => {
   const wall = builtWall();
-  for (let i = 1; i <= 10; i++) wall.segments[i].hp = 3500 * 0.99;
-  assert.equal(wallRepairCost(wall.segments), 1);
-  assert.deepEqual(wall.repair(1), { spent: 1, repaired: 10 });
+  wall.segments[5].hp = 0;
+  assert.equal(wallRepairCost(wall.segments, wall.level), 4);
+  wall.setLevel(2);
+  assert.equal(wallRepairCost(wall.segments, wall.level), 10);
+  wall.setLevel(3);
+  assert.equal(wallRepairCost(wall.segments, wall.level), 15);
+  assert.deepEqual(wall.repair(15), { spent: 15, repaired: 1 });
 });
 
 test('reparar nunca cuesta más que construir esos tramos', () => {
   const wall = builtWall();
   for (const s of wall.segments) s.hp = 0;
-  assert.equal(wallRepairCost(wall.segments), 30 + (wall.segments.length - 1) * 4);
+  assert.equal(wallRepairCost(wall.segments, wall.level), 30 + (wall.segments.length - 1) * 4);
 });

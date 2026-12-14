@@ -1412,7 +1412,7 @@ export class GameEngine {
   // Reorganizar desde el menú de la muralla: pide la muralla sin daños para que no sirva como reparación gratis.
   public reorganizeWall(): void {
     const wall = this.buildings.wall;
-    if (wall.hasWall() && wallRepairCost(wall.segments) > 0) {
+    if (wall.hasWall() && wallRepairCost(wall.segments, wall.level) > 0) {
       this.showBanner('Repara la muralla antes de reorganizarla', 2.6);
       this.emitHud();
       return;
@@ -1518,7 +1518,7 @@ export class GameEngine {
     const check = this.wallDraft?.check;
     if (!check) return 0;
     const wall = this.buildings.wall;
-    return wallBuildCost(check.segments.length, wall.ownedSegments, wall.gateOwned);
+    return wallBuildCost(check.segments.length, wall.ownedSegments, wall.gateOwned, wall.level);
   }
 
   public confirmWall(): void {
@@ -1554,7 +1554,7 @@ export class GameEngine {
       segments: wall.segments.length,
       ownedSegments: wall.ownedSegments,
       segmentMaxHp: wallSegmentMaxHp(wall.level, false),
-      repairCost: wall.hasWall() ? wallRepairCost(wall.segments) : 0,
+      repairCost: wall.hasWall() ? wallRepairCost(wall.segments, wall.level) : 0,
       upgradeCost: wallUpgradeCost(wall.level, this.buildings.castleLevel),
       nextLevelCastleRequired: nextLevel <= 3 ? nextLevel : null,
       damagedSegments: wall.segments.filter((seg) => seg.hp > 0 && seg.hp < seg.maxHp).length,
@@ -1593,7 +1593,7 @@ export class GameEngine {
   public repairWall(): void {
     if (this.screen !== 'playing') return;
     const wall = this.buildings.wall;
-    const total = wall.hasWall() ? wallRepairCost(wall.segments) : 0;
+    const total = wall.hasWall() ? wallRepairCost(wall.segments, wall.level) : 0;
     if (this.phase !== 'day') {
       this.showBanner('Solo puedes reparar la muralla durante el Día', 2.4);
     } else if (total === 0) {

@@ -129,17 +129,17 @@ export class WallSystem {
     const damaged = this.segments
       .filter((s) => s.hp < s.maxHp)
       .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp);
-    let exact = 0;
+    let spent = 0;
     let repaired = 0;
     for (const s of damaged) {
-      const price = segmentRepairPrice(s);
-      if (Math.ceil(exact + price - 1e-9) > availableGold) continue;
-      exact += price;
+      const price = segmentRepairPrice(s, this.level);
+      if (spent + price > availableGold) continue;
+      spent += price;
       s.hp = s.maxHp;
       repaired++;
     }
     if (repaired > 0) this.rebuildMeshes();
-    return { spent: Math.ceil(exact - 1e-9), repaired };
+    return { spent, repaired };
   }
 
   // Cura una fracción de la vida máxima a los tramos en pie que estén dañados. Devuelve cuántos curó.
@@ -277,7 +277,7 @@ export class WallSystem {
       level: this.level,
       ownedSegments: this.ownedSegments,
       gateOwned: this.gateOwned,
-      segmentHp: this.segments.map((s) => Math.round(s.hp)),
+      segmentHealth: this.segments.map((s) => Math.round((s.hp / s.maxHp) * 10000) / 10000),
     };
   }
 
@@ -292,8 +292,8 @@ export class WallSystem {
     if (saved) {
       this.build(saved.gate, saved.path);
       this.segments.forEach((s, i) => {
-        const hp = saved.segmentHp[i];
-        if (typeof hp === 'number') s.hp = Math.max(0, Math.min(s.maxHp, hp));
+        const health = saved.segmentHealth[i];
+        if (typeof health === 'number') s.hp = Math.round(Math.max(0, Math.min(1, health)) * s.maxHp);
       });
       this.ownedSegments = saved.ownedSegments;
     }

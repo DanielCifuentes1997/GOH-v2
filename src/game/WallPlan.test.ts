@@ -112,21 +112,26 @@ test('la mejora de la muralla tiene costo fijo y pide el castillo al mismo nivel
   assert.equal(wallUpgradeCost(2, 2), null);
   assert.equal(wallUpgradeCost(2, 3), 160);
   assert.equal(wallUpgradeCost(3, 3), null);
-  assert.deepEqual([1, 2, 3].map((l) => wallSegmentMaxHp(l, false)), [3500, 6000, 9000]);
-  assert.equal(wallSegmentMaxHp(2, true), 12000);
+  assert.deepEqual([1, 2, 3].map((l) => wallSegmentMaxHp(l, false)), [2000, 4000, 6000]);
+  assert.equal(wallSegmentMaxHp(2, true), 8000);
 });
 
-test('reparar cobra la vida perdida de cada tramo y la puerta destruida a su precio', () => {
-  assert.equal(
-    wallRepairCost([
-      { hp: 300, maxHp: 300, isGate: false },
-      { hp: 150, maxHp: 300, isGate: false },
-      { hp: 0, maxHp: 300, isGate: false },
-      { hp: 75, maxHp: 300, isGate: false },
-      { hp: 0, maxHp: 600, isGate: true },
-    ]),
-    0 + 2 + 4 + 3 + 30,
-  );
+test('reparar cobra cada tramo dañado al precio del tramo de su nivel, sin importar cuánto daño tenga', () => {
+  const segments = [
+    { hp: 3500, maxHp: 3500, isGate: false },
+    { hp: 3400, maxHp: 3500, isGate: false },
+    { hp: 0, maxHp: 3500, isGate: false },
+    { hp: 0, maxHp: 7000, isGate: true },
+  ];
+  assert.equal(wallRepairCost(segments, 1), 4 + 4 + 30);
+  assert.equal(wallRepairCost(segments, 2), 10 + 10 + 75);
+  assert.equal(wallRepairCost(segments, 3), 15 + 15 + 110);
+});
+
+test('los tramos nuevos de un trazo se cobran al precio del nivel de la muralla', () => {
+  assert.equal(wallBuildCost(26, 20, true, 1), 5 * 4);
+  assert.equal(wallBuildCost(26, 20, true, 2), 5 * 10);
+  assert.equal(wallBuildCost(26, 20, true, 3), 5 * 15);
 });
 
 test('un enemigo que viene de afuera encuentra el tramo que le cierra el paso, salvo que esté destruido', () => {

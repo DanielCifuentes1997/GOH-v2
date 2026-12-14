@@ -3,15 +3,19 @@ import { groundHeightAt } from './rules';
 import type { BiomeId, ObstacleCircle, Vec2 } from './types';
 
 export const WALL_SEGMENT_LENGTH = 4;
-export const WALL_SEGMENT_COST = 4;
-export const WALL_GATE_COST = 30;
+// Precio de un tramo según el nivel de la muralla (1, 2, 3): lo mismo cuesta construirlo que repararlo.
+export const WALL_SEGMENT_PRICE = [4, 10, 15] as const;
+// Precio de la puerta según el nivel: la primera vez se construye a nivel 1.
+export const WALL_GATE_PRICE = [30, 75, 110] as const;
+export const WALL_SEGMENT_COST = WALL_SEGMENT_PRICE[0];
+export const WALL_GATE_COST = WALL_GATE_PRICE[0];
 export const WALL_HALF_THICKNESS = 0.9;
 // Tramos máximos según el nivel del castillo (1, 2, 3).
 export const WALL_SEGMENT_CAP = [35, 55, 80] as const;
 // Costo fijo para subir toda la muralla al nivel 2 y al nivel 3; cada nivel pide el castillo al mismo nivel.
 export const WALL_LEVEL_UPGRADE_COST = { 2: 90, 3: 160 } as const;
-// Vida de cada tramo por nivel: medida para que, sin defensas, aguante unos 20-25 s una oleada de su nivel.
-export const WALL_SEGMENT_HP = [3500, 6000, 9000] as const;
+// Vida de cada tramo por nivel. Ajustada por Daniel jugando (14-dic-2026): con 3.500/6.000/9.000 los niveles 2 y 3 quedaban demasiado fáciles.
+export const WALL_SEGMENT_HP = [2000, 4000, 6000] as const;
 export const WALL_GATE_HP_MULT = 2;
 
 const CASTLE_CLEAR_RADIUS = 8.4;
@@ -189,11 +193,15 @@ export function checkWallLayout(gate: Vec2, path: Vec2[], ctx: WallSiteContext):
   return { segments, issues, closed, enclosesCastle, withinCap, cap, valid: reason === null, reason };
 }
 
-// Oro a pagar por un trazo: solo los tramos que pasen del saldo ya comprado, más la puerta la primera vez.
-export function wallBuildCost(segmentCount: number, ownedSegments: number, gateOwned: boolean): number {
+function levelIndex(level: number): number {
+  return Math.max(0, Math.min(2, Math.floor(level) - 1));
+}
+
+// Oro a pagar por un trazo: los tramos que pasen del saldo ya comprado al precio del nivel, más la puerta la primera vez.
+export function wallBuildCost(segmentCount: number, ownedSegments: number, gateOwned: boolean, level = 1): number {
   const nonGate = Math.max(0, segmentCount - 1);
   const extra = Math.max(0, nonGate - ownedSegments);
-  return extra * WALL_SEGMENT_COST + (gateOwned ? 0 : WALL_GATE_COST);
+  return extra * WALL_SEGMENT_PRICE[levelIndex(level)] + (gateOwned ? 0 : WALL_GATE_COST);
 }
 
 export function wallSegmentMaxHp(level: number, isGate: boolean): number {
@@ -214,19 +222,17 @@ export interface WallSegmentHealth {
   isGate: boolean;
 }
 
-// Precio exacto de reparar un tramo: la fracción de vida perdida por su precio (4 el tramo, 30 la puerta).
-export function segmentRepairPrice(s: WallSegmentHealth): number {
+// Reparar un tramo dañado cuesta lo mismo que el tramo en ese nivel, sin importar cuánto daño tenga.
+export function segmentRepairPrice(s: WallSegmentHealth, level: number): number {
   if (s.hp >= s.maxHp) return 0;
-  const price = s.isGate ? WALL_GATE_COST : WALL_SEGMENT_COST;
-  return price * (1 - Math.max(0, s.hp) / s.maxHp);
+  return s.isGate ? WALL_GATE_PRICE[levelIndex(level)] : WALL_SEGMENT_PRICE[levelIndex(level)];
 }
 
-// Reparar cobra solo los tramos dañados, en proporción al daño, y se redondea una vez sobre el total;
-// así nunca cuesta más que construir esos tramos.
-export function wallRepairCost(segments: WallSegmentHealth[]): number {
+// Reparar cobra solo los tramos dañados, cada uno al precio del tramo; nunca cuesta más que construirlos.
+export function wallRepairCost(segments: WallSegmentHealth[], level: number): number {
   let total = 0;
-  for (const s of segments) total += segmentRepairPrice(s);
-  return Math.ceil(total - 1e-9);
+  for (const s of segments) total += segmentRepairPrice(s, level);
+  return total;
 }
 
 // Primer tramo en pie que corta la línea entre dos puntos (el más cercano al origen); null si el paso está libre.

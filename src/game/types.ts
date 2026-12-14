@@ -667,7 +667,8 @@ export interface SavedWallState {
   level: number;
   ownedSegments: number;
   gateOwned: boolean;
-  segmentHp: number[];
+  // Vida de cada tramo como fracción de su máximo (0 a 1), para que cambiar el balance no dañe partidas guardadas.
+  segmentHealth: number[];
 }
 
 export interface SavedActiveRun extends DayCheckpoint {

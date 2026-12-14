@@ -1626,6 +1626,20 @@ function isFiniteVec2(v: unknown): v is Vec2 {
   return !!p && typeof p === 'object' && Number.isFinite(p.x) && Number.isFinite(p.z);
 }
 
+// Vida máxima por tramo antes del ajuste de balance (14-dic-2026); sirve para convertir partidas viejas.
+const LEGACY_WALL_SEGMENT_HP = [300, 520, 850];
+
+// Vida de los tramos como fracción. Las partidas viejas guardaban la vida en números absolutos (segmentHp).
+function readSavedWallHealth(src: Partial<SavedWallState> & { segmentHp?: unknown }, level: number): number[] {
+  const clamp01 = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 1);
+  if (Array.isArray(src.segmentHealth)) return src.segmentHealth.map(clamp01);
+  if (Array.isArray(src.segmentHp)) {
+    const base = LEGACY_WALL_SEGMENT_HP[level - 1];
+    return src.segmentHp.map((hp, i) => clamp01(typeof hp === 'number' ? hp / (i === 0 ? base * 2 : base) : 1));
+  }
+  return [];
+}
+
 // Muralla guardada: descarta la que tenga datos inválidos en lugar de romper la partida.
 export function sanitizeSavedWall(raw: unknown): SavedWallState | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
@@ -1640,9 +1654,7 @@ export function sanitizeSavedWall(raw: unknown): SavedWallState | undefined {
     level,
     ownedSegments: Number.isFinite(src.ownedSegments) ? Math.max(0, Math.floor(src.ownedSegments as number)) : 0,
     gateOwned: src.gateOwned === true,
-    segmentHp: Array.isArray(src.segmentHp)
-      ? src.segmentHp.map((hp) => (Number.isFinite(hp) ? Math.max(0, Math.round(hp)) : 0))
-      : [],
+    segmentHealth: readSavedWallHealth(src, level),
   };
 }
 
