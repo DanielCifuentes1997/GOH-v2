@@ -1,25 +1,12 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import type { AudioManager } from './AudioManager';
 import { BuildingSystem } from './BuildingSystem';
-import type { CombatAndFX } from './CombatAndFX';
 import { BUILDINGS } from './config';
 import { computeSuppliesUsed } from './rules';
+import { fakeAudio as audio, fakeCombat as combat, installCanvasStub } from './testing/browserStubs';
 import type { BuildingType } from './types';
 
-// Objeto que acepta cualquier llamada o propiedad; reemplaza el canvas 2D, los efectos y el audio.
-const noop: any = new Proxy(function () {}, {
-  get: (_target, prop) => (prop === Symbol.toPrimitive ? () => 0 : noop),
-  apply: () => noop,
-  set: () => true,
-});
-
-(globalThis as { document?: unknown }).document = {
-  createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => noop }),
-};
-
-const combat = noop as CombatAndFX;
-const audio = noop as AudioManager;
+installCanvasStub();
 
 function rosterSize(type: BuildingType, level: number): number {
   const stats = BUILDINGS[type].levels[level - 1];

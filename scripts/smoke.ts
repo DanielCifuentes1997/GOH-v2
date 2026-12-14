@@ -100,6 +100,16 @@ async function run(page: Page): Promise<void> {
   await page.getByTestId('pause-return-title-btn').click();
   await page.getByText(/Continuar|Jugar — Isla Esmeralda/).first().waitFor({ timeout: 15_000 });
   log('regreso al título');
+
+  // Se salió en plena noche: al continuar debe retomarse el inicio del día 1 con el oro de ese momento.
+  step = 'continuar partida guardada';
+  await page.getByText(/Continuar · Día 1/).first().click();
+  await page.getByTestId('start-night-btn').waitFor({ timeout: 30_000 });
+  const resumedGold = await goldValue(page);
+  if (resumedGold !== startGold) {
+    throw new Error(`se esperaba retomar con ${startGold} de oro (inicio del día) y hay ${resumedGold}`);
+  }
+  log(`partida continuada en el inicio del día 1 con ${resumedGold} de oro`);
 }
 
 async function main(): Promise<void> {

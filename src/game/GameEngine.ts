@@ -63,6 +63,7 @@ import {
   validateFoundationPlacement,
   type Phase4EventAccumulatedBonuses,
 } from './rules';
+import { chooseRunToPersist, readRunProgress, readRunStats } from './RunPersistence';
 import { SaveManager } from './SaveManager';
 import type {
   AllyUnitType,
@@ -574,23 +575,58 @@ export class GameEngine {
     if ((this.screen !== 'playing' && this.screen !== 'paused') || !this.buildings || this.buildings.castleHp <= 0) {
       return;
     }
-    // During a live Night wave, persist the clean Day N checkpoint so resuming never spawns mid-wave broken state
-    if (this.phase === 'night' && this.dayCheckpoint) {
-      this.saveManager.saveActiveRun({
-        ...this.dayCheckpoint,
-        biomeId: this.biomeId,
-        difficulty: this.difficulty,
-        isInfinite: this.isInfinite,
-        savedAt: Date.now(),
-        runElapsed: Math.round(this.runElapsed),
-        runEnemiesDefeated: this.runEnemiesDefeated,
-        runChestsOpened: this.runChestsOpened,
-        runGoldEarned: this.runGoldEarned,
-        runCrownsEarned: this.runCrownsEarned,
-      });
-      return;
+    this.saveManager.saveActiveRun(
+      chooseRunToPersist(
+        this.phase,
+        this.dayCheckpoint,
+        () => this.buildCurrentActiveRunSnapshot(),
+        {
+          biomeId: this.biomeId,
+          difficulty: this.difficulty,
+          isInfinite: this.isInfinite,
+          runElapsed: this.runElapsed,
+          runEnemiesDefeated: this.runEnemiesDefeated,
+          runChestsOpened: this.runChestsOpened,
+          runGoldEarned: this.runGoldEarned,
+          runCrownsEarned: this.runCrownsEarned,
+        },
+        Date.now(),
+      ),
+    );
+  }
+
+  // Restaura comandante, reliquias, Señor, clima, bonos de eventos y coronas pendientes desde una partida guardada.
+  private applyRunProgress(saved: DayCheckpoint): void {
+    const progress = readRunProgress(saved, this.commanderId);
+    this.commanderId = progress.commanderId;
+    this.relics = progress.relics;
+    this.lordLevel = progress.lordLevel;
+    this.lordXp = progress.lordXp;
+    this.lordUpgrades = progress.lordUpgrades;
+    this.pendingLordChoices = progress.pendingLordChoices;
+    this.weatherId = progress.weatherId;
+    this.weatherFX.setWeather(this.weatherId);
+    this.eventBonuses = progress.eventBonuses;
+    this.nextWaveHpReduction = progress.nextWaveHpReduction;
+    this.pendingCrowns = progress.pendingCrowns;
+    this.lakeAmbushTriggeredCycle = progress.lakeAmbushTriggeredCycle;
+    this.lakeAmbushActive = false;
+    this.recomputePhase4Modifiers();
+    if (progress.equippedWeapon) {
+      this.hero.equipWeapon(progress.equippedWeapon, this.saveManager.getData());
     }
-    this.saveManager.saveActiveRun(this.buildCurrentActiveRunSnapshot());
+  }
+
+  // Devuelve al héroe al castillo con vida completa y trae al escuadrón de expedición con él.
+  private resetHeroAtCastle(): void {
+    const startY = groundHeightAt(0, 8.2, this.biomeId);
+    this.hero.respawnTimer = 0;
+    this.hero.rig.bodyPivot.visible = true;
+    this.hero.syncWithSave(this.saveManager.getData());
+    this.hero.hp = this.hero.maxHp;
+    this.hero.teleportTo(0, startY, 8.2, 0);
+    this.buildings.relocateExpeditionSquad(this.hero.pos, 'main', this.getGroundYForLocation);
+    this.cameraRig.look.copy(this.hero.pos);
   }
 
   private captureDayCheckpoint(): void {
@@ -724,44 +760,11 @@ export class GameEngine {
     this.lastDangerTier = 0;
     this.enemies.setActiveLocation('main');
 
-    // Restore Phase 4 state cleanly from Day Checkpoint
-    this.commanderId = cp.commanderId ?? this.commanderId;
-    this.relics = cp.relics ? [...cp.relics] : [];
-    this.lordLevel = cp.lordLevel ?? 1;
-    this.lordXp = cp.lordXp ?? 0;
-    this.lordUpgrades = cp.lordUpgrades ? { ...cp.lordUpgrades } : {};
-    this.pendingLordChoices = cp.pendingLordChoices ? [...cp.pendingLordChoices] : [];
-    this.weatherId = cp.weatherId ?? 'clear';
-    this.weatherFX.setWeather(this.weatherId);
     this.activeDawnEvent = null;
     this.commanderSkillCooldown = 0;
     this.commanderBuffTimer = 0;
-    this.eventBonuses = {
-      supplies: cp.eventSuppliesBonus ?? 0,
-      heroMaxHp: cp.eventHeroMaxHpBonus ?? 0,
-      allyDamage: cp.eventAllyDamageBonus ?? 0,
-      allyHp: cp.eventAllyHpBonus ?? 0,
-      towerDamage: cp.eventTowerDamageBonus ?? 0,
-    };
-    this.nextWaveHpReduction = cp.nextWaveHpReduction ?? 0;
-    this.recomputePhase4Modifiers();
-
-    this.pendingCrowns = cp.pendingCrowns ?? 0;
-    this.lakeAmbushTriggeredCycle = cp.lakeAmbushTriggeredCycle ?? -1;
-    this.lakeAmbushActive = false;
-    if (cp.equippedWeapon) {
-      this.hero.equipWeapon(cp.equippedWeapon, this.saveManager.getData());
-    }
-
-    // Reset Hero safely at Castle full HP
-    const startY = groundHeightAt(0, 8.2, this.biomeId);
-    this.hero.respawnTimer = 0;
-    this.hero.rig.bodyPivot.visible = true;
-    this.hero.syncWithSave(this.saveManager.getData());
-    this.hero.hp = this.hero.maxHp;
-    this.hero.teleportTo(0, startY, 8.2, 0);
-    this.buildings.relocateExpeditionSquad(this.hero.pos, 'main', this.getGroundYForLocation);
-    this.cameraRig.look.copy(this.hero.pos);
+    this.applyRunProgress(cp);
+    this.resetHeroAtCastle();
 
     this.nightBlend = 0;
     this.dawnTimer = 0;
@@ -832,44 +835,14 @@ export class GameEngine {
       savedRun.squadOrder ?? 'follow',
     );
 
-    this.commanderId = savedRun.commanderId ?? this.commanderId;
-    this.relics = savedRun.relics ? [...savedRun.relics] : [];
-    this.lordLevel = savedRun.lordLevel ?? 1;
-    this.lordXp = savedRun.lordXp ?? 0;
-    this.lordUpgrades = savedRun.lordUpgrades ? { ...savedRun.lordUpgrades } : {};
-    this.pendingLordChoices = savedRun.pendingLordChoices ? [...savedRun.pendingLordChoices] : [];
-    this.weatherId = savedRun.weatherId ?? 'clear';
-    this.weatherFX.setWeather(this.weatherId);
-    this.eventBonuses = {
-      supplies: savedRun.eventSuppliesBonus ?? 0,
-      heroMaxHp: savedRun.eventHeroMaxHpBonus ?? 0,
-      allyDamage: savedRun.eventAllyDamageBonus ?? 0,
-      allyHp: savedRun.eventAllyHpBonus ?? 0,
-      towerDamage: savedRun.eventTowerDamageBonus ?? 0,
-    };
-    this.nextWaveHpReduction = savedRun.nextWaveHpReduction ?? 0;
-    this.pendingCrowns = savedRun.pendingCrowns ?? 0;
-    this.lakeAmbushTriggeredCycle = savedRun.lakeAmbushTriggeredCycle ?? -1;
-    this.lakeAmbushActive = false;
-    this.runElapsed = savedRun.runElapsed ?? 0;
-    this.runEnemiesDefeated = savedRun.runEnemiesDefeated ?? 0;
-    this.runChestsOpened = savedRun.runChestsOpened ?? 0;
-    this.runGoldEarned = savedRun.runGoldEarned ?? 0;
-    this.runCrownsEarned = savedRun.runCrownsEarned ?? 0;
-
-    this.recomputePhase4Modifiers();
-    if (savedRun.equippedWeapon) {
-      this.hero.equipWeapon(savedRun.equippedWeapon, this.saveManager.getData());
-    }
-
-    const startY = groundHeightAt(0, 8.2, this.biomeId);
-    this.hero.respawnTimer = 0;
-    this.hero.rig.bodyPivot.visible = true;
-    this.hero.syncWithSave(this.saveManager.getData());
-    this.hero.hp = this.hero.maxHp;
-    this.hero.teleportTo(0, startY, 8.2, 0);
-    this.buildings.relocateExpeditionSquad(this.hero.pos, 'main', this.getGroundYForLocation);
-    this.cameraRig.look.copy(this.hero.pos);
+    this.applyRunProgress(savedRun);
+    const stats = readRunStats(savedRun);
+    this.runElapsed = stats.runElapsed;
+    this.runEnemiesDefeated = stats.runEnemiesDefeated;
+    this.runChestsOpened = stats.runChestsOpened;
+    this.runGoldEarned = stats.runGoldEarned;
+    this.runCrownsEarned = stats.runCrownsEarned;
+    this.resetHeroAtCastle();
 
     this.nightBlend = 0;
     this.dawnTimer = 0;
