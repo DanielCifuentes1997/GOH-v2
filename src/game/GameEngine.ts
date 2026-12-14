@@ -14,6 +14,7 @@ import { CombatAndFX } from './CombatAndFX';
 import { BIOMES, DIFFICULTIES, FACTIONS, MISSIONS, WEAPONS } from './config';
 import { EnemyManager, type ActiveEnemy } from './EnemyManager';
 import { HeroController } from './HeroController';
+import { InputController, type GameplayKeyAction, type InputHost } from './InputController';
 import {
   buildBoatOptions,
   buildMinimapSnapshot,
@@ -216,33 +217,8 @@ export class GameEngine {
   private nextWaveHpReduction = 0;
   private phase4Mods!: Phase4RuntimeModifiers;
 
-  // Camera Rig
   private cameraRig: CameraRig;
-  private pinchStartDist: number | null = null;
-  private pinchStartCamDist = 30;
-
-  // Input State (Desktop + Mobile Virtual Joystick & Touch Camera)
-  private keysHeld = new Set<string>();
-  private virtualMoveX = 0;
-  private virtualMoveZ = 0;
-  private virtualAttackHeld = false;
-  private dashQueued = false;
-  private attackQueued = false;
-  private attackHeld = false;
-  private specialQueued = false;
-  private rightDragging = false;
-  private rightDownX = 0;
-  private rightDownY = 0;
-  private lastPointerX = 0;
-  private lastPointerY = 0;
-  private touchOrbitPointerId: number | null = null;
-  private touchOrbitLastX = 0;
-  private touchOrbitStartX = 0;
-  private touchOrbitStartY = 0;
-  private raycaster = new THREE.Raycaster();
-  private mouseNdc = new THREE.Vector2();
-  private groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.6);
-  private aimWorldPos = new THREE.Vector3();
+  private input: InputController;
 
   // Loop & Timers
   private frameId = 0;
@@ -321,6 +297,7 @@ export class GameEngine {
       940,
     );
     this.cameraRig = new CameraRig(this.camera);
+    this.input = new InputController(this.renderer.domElement, this.camera, this.cameraRig, this.createInputHost());
 
     this.hemiLight = new THREE.HemisphereLight(
       BIOMES.emerald.palette.hemiSkyDay,
@@ -710,9 +687,9 @@ export class GameEngine {
       return;
     }
 
-    this.keysHeld.clear();
-    this.attackHeld = false;
-    this.rightDragging = false;
+    this.input.keysHeld.clear();
+    this.input.attackHeld = false;
+    this.input.rightDragging = false;
     this.modalPaused = false;
     this.sailing = null;
     this.boatMenuOpen = false;
@@ -798,12 +775,12 @@ export class GameEngine {
   }
 
   public startGame(biomeId: BiomeId = this.biomeId, isInfinite = false): void {
-    this.keysHeld.clear();
-    this.virtualMoveX = 0;
-    this.virtualMoveZ = 0;
-    this.virtualAttackHeld = false;
-    this.attackHeld = false;
-    this.rightDragging = false;
+    this.input.keysHeld.clear();
+    this.input.virtualMoveX = 0;
+    this.input.virtualMoveZ = 0;
+    this.input.virtualAttackHeld = false;
+    this.input.attackHeld = false;
+    this.input.rightDragging = false;
     this.modalPaused = false;
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
@@ -826,12 +803,12 @@ export class GameEngine {
     const savedRun = this.saveManager.loadActiveRun();
     if (!savedRun) return false;
 
-    this.keysHeld.clear();
-    this.virtualMoveX = 0;
-    this.virtualMoveZ = 0;
-    this.virtualAttackHeld = false;
-    this.attackHeld = false;
-    this.rightDragging = false;
+    this.input.keysHeld.clear();
+    this.input.virtualMoveX = 0;
+    this.input.virtualMoveZ = 0;
+    this.input.virtualAttackHeld = false;
+    this.input.attackHeld = false;
+    this.input.rightDragging = false;
     this.modalPaused = false;
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
@@ -1252,9 +1229,9 @@ export class GameEngine {
   public setModalPaused(paused: boolean): void {
     this.modalPaused = paused;
     if (paused) {
-      this.keysHeld.clear();
-      this.attackHeld = false;
-      this.rightDragging = false;
+      this.input.keysHeld.clear();
+      this.input.attackHeld = false;
+      this.input.rightDragging = false;
     }
   }
 
@@ -1274,11 +1251,11 @@ export class GameEngine {
     } else if (this.screen === 'gameover') {
       this.saveManager.clearActiveRun();
     }
-    this.keysHeld.clear();
-    this.virtualMoveX = 0;
-    this.virtualMoveZ = 0;
-    this.virtualAttackHeld = false;
-    this.attackHeld = false;
+    this.input.keysHeld.clear();
+    this.input.virtualMoveX = 0;
+    this.input.virtualMoveZ = 0;
+    this.input.virtualAttackHeld = false;
+    this.input.attackHeld = false;
     this.modalPaused = false;
     this.selectedFoundationId = null;
     this.placingFoundation = false;
@@ -1291,11 +1268,11 @@ export class GameEngine {
   public togglePause(): void {
     if (this.screen === 'playing') {
       this.persistActiveRun();
-      this.keysHeld.clear();
-      this.virtualMoveX = 0;
-      this.virtualMoveZ = 0;
-      this.virtualAttackHeld = false;
-      this.attackHeld = false;
+      this.input.keysHeld.clear();
+      this.input.virtualMoveX = 0;
+      this.input.virtualMoveZ = 0;
+      this.input.virtualAttackHeld = false;
+      this.input.attackHeld = false;
       this.syncBodyState('paused');
       this.emitHud();
     } else if (this.screen === 'paused') {
@@ -1335,7 +1312,7 @@ export class GameEngine {
 
   public setControlScheme(scheme: ControlScheme): void {
     this.saveManager.setControlScheme(scheme);
-    this.keysHeld.clear();
+    this.input.keysHeld.clear();
     this.callbacks.onSaveChange({ ...this.saveManager.getData() });
     const kl = getControlKeyLabels(scheme);
     if (this.screen === 'playing' || this.screen === 'paused') {
@@ -1429,26 +1406,26 @@ export class GameEngine {
   }
 
   public triggerSpecialFromHud(): void {
-    if (this.screen === 'playing') this.specialQueued = true;
+    if (this.screen === 'playing') this.input.specialQueued = true;
   }
 
   public triggerDashFromHud(): void {
-    if (this.screen === 'playing') this.dashQueued = true;
+    if (this.screen === 'playing') this.input.dashQueued = true;
   }
 
   public triggerAttackFromHud(): void {
-    if (this.screen === 'playing') this.attackQueued = true;
+    if (this.screen === 'playing') this.input.attackQueued = true;
   }
 
   public setVirtualMove(x: number, z: number): void {
-    this.virtualMoveX = THREE.MathUtils.clamp(x, -1, 1);
-    this.virtualMoveZ = THREE.MathUtils.clamp(z, -1, 1);
+    this.input.virtualMoveX = THREE.MathUtils.clamp(x, -1, 1);
+    this.input.virtualMoveZ = THREE.MathUtils.clamp(z, -1, 1);
   }
 
   public setVirtualAttackHeld(held: boolean): void {
-    this.virtualAttackHeld = held;
+    this.input.virtualAttackHeld = held;
     if (held && this.screen === 'playing') {
-      this.attackQueued = true;
+      this.input.attackQueued = true;
     }
   }
 
@@ -2226,8 +2203,8 @@ export class GameEngine {
       screen: this.screen,
       viewportW: this.viewportW,
       viewportH: this.viewportH,
-      rotateLeft: this.keysHeld.has('BracketLeft'),
-      rotateRight: (scheme === 'classic' && this.keysHeld.has('KeyR')) || this.keysHeld.has('BracketRight'),
+      rotateLeft: this.input.keysHeld.has('BracketLeft'),
+      rotateRight: (scheme === 'classic' && this.input.keysHeld.has('KeyR')) || this.input.keysHeld.has('BracketRight'),
       placingFoundation: this.placingFoundation,
       placementPos: this.placementPos,
       heroPos: this.hero.pos,
@@ -2309,12 +2286,12 @@ export class GameEngine {
 
       // Movement: WASD + Arrows in Modern mode; Arrows in Classic mode — always combined with Mobile Virtual Joystick!
       const scheme = this.getControlScheme();
-      let arrowX = this.virtualMoveX;
-      let arrowZ = this.virtualMoveZ;
-      if (this.keysHeld.has('ArrowLeft') || (scheme === 'wasd' && this.keysHeld.has('KeyA'))) arrowX -= 1;
-      if (this.keysHeld.has('ArrowRight') || (scheme === 'wasd' && this.keysHeld.has('KeyD'))) arrowX += 1;
-      if (this.keysHeld.has('ArrowUp') || (scheme === 'wasd' && this.keysHeld.has('KeyW'))) arrowZ -= 1;
-      if (this.keysHeld.has('ArrowDown') || (scheme === 'wasd' && this.keysHeld.has('KeyS'))) arrowZ += 1;
+      let arrowX = this.input.virtualMoveX;
+      let arrowZ = this.input.virtualMoveZ;
+      if (this.input.keysHeld.has('ArrowLeft') || (scheme === 'wasd' && this.input.keysHeld.has('KeyA'))) arrowX -= 1;
+      if (this.input.keysHeld.has('ArrowRight') || (scheme === 'wasd' && this.input.keysHeld.has('KeyD'))) arrowX += 1;
+      if (this.input.keysHeld.has('ArrowUp') || (scheme === 'wasd' && this.input.keysHeld.has('KeyW'))) arrowZ -= 1;
+      if (this.input.keysHeld.has('ArrowDown') || (scheme === 'wasd' && this.input.keysHeld.has('KeyS'))) arrowZ += 1;
 
       if (this.placingFoundation && (Math.abs(arrowX) > 0.05 || Math.abs(arrowZ) > 0.05)) {
         const len = Math.max(1, Math.hypot(arrowX, arrowZ));
@@ -2336,8 +2313,8 @@ export class GameEngine {
 
       const moveX = this.placingFoundation ? 0 : THREE.MathUtils.clamp(arrowX, -1, 1);
       const moveZ = this.placingFoundation ? 0 : THREE.MathUtils.clamp(arrowZ, -1, 1);
-      const kbAttackHeld = scheme === 'wasd' ? this.keysHeld.has('KeyJ') : this.keysHeld.has('KeyA');
-      const attackHeldEffective = this.attackHeld || this.virtualAttackHeld || kbAttackHeld;
+      const kbAttackHeld = scheme === 'wasd' ? this.input.keysHeld.has('KeyJ') : this.input.keysHeld.has('KeyA');
+      const attackHeldEffective = this.input.attackHeld || this.input.virtualAttackHeld || kbAttackHeld;
 
       const locKey = this.getCurrentLocationKey();
 
@@ -2363,12 +2340,12 @@ export class GameEngine {
             {
               moveX,
               moveZ,
-              dashPressed: this.dashQueued,
-              attackPressed: this.attackQueued,
+              dashPressed: this.input.dashQueued,
+              attackPressed: this.input.attackQueued,
               attackHeld: attackHeldEffective,
-              specialPressed: this.specialQueued,
+              specialPressed: this.input.specialQueued,
               cameraYaw: this.cameraRig.yaw,
-              aimWorldPos: this.aimWorldPos,
+              aimWorldPos: this.input.aimWorldPos,
             },
             save,
             this.enemies,
@@ -2561,9 +2538,9 @@ export class GameEngine {
         }
       }
 
-      this.dashQueued = false;
-      this.attackQueued = false;
-      this.specialQueued = false;
+      this.input.dashQueued = false;
+      this.input.attackQueued = false;
+      this.input.specialQueued = false;
 
       this.combat.update(simDt, realDt, this.hero.pos);
       this.updateCamera(realDt);
@@ -2752,347 +2729,93 @@ export class GameEngine {
   // EVENT LISTENERS (Exact Rebound Controls!)
   // --------------------------------------------------------------------------
 
-  private updatePointerRay(clientX: number, clientY: number): void {
-    const rect = this.renderer.domElement.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-    this.mouseNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-    this.mouseNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-    this.raycaster.setFromCamera(this.mouseNdc, this.camera);
-    this.groundPlane.constant = this.location.kind === 'cave' ? 0 : -1.6;
-    this.raycaster.ray.intersectPlane(this.groundPlane, this.aimWorldPos);
+  private createInputHost(): InputHost {
+    return {
+      getScreen: () => this.screen,
+      isModalPaused: () => this.modalPaused,
+      getControlScheme: () => this.getControlScheme(),
+      isPlacingFoundation: () => this.placingFoundation,
+      isSailing: () => this.sailing !== null,
+      getLocationKind: () => this.location.kind,
+      getClickProxies: () => this.buildings.clickProxies,
+      unlockAudio: () => this.audio.unlock(),
+      startFromTitle: () => this.startGame(this.biomeId, false),
+      handleEscape: () => this.handleEscape(),
+      toggleMute: () => this.toggleMute(),
+      selectWeapon: (weaponId) => this.selectWeapon(weaponId),
+      runKeyAction: (action) => this.runKeyAction(action),
+      updatePlacementPreview: (x, z) => this.updatePlacementPreview(x, z),
+      commitPlacement: () => {
+        this.tryCommitFoundationPlacement();
+      },
+      cancelPlacement: () => this.cancelPlacement(),
+      toggleFoundationSelection: (fid) => this.selectFoundation(this.selectedFoundationId === fid ? null : fid),
+      clearSelection: () => {
+        if (this.selectedFoundationId) this.selectFoundation(null);
+      },
+      clearSelectionAndBoatMenu: () => {
+        if (this.selectedFoundationId) {
+          this.selectFoundation(null);
+        }
+        if (this.boatMenuOpen) {
+          this.boatMenuOpen = false;
+          this.emitHud();
+        }
+      },
+    };
   }
 
-  private onKeyDown = (e: KeyboardEvent): void => {
-    this.audio.unlock();
-    const scheme = this.getControlScheme();
+  private cancelPlacement(): void {
+    this.placingFoundation = false;
+    this.placementGhost.group.visible = false;
+    this.emitHud();
+  }
 
-    if (
-      e.repeat &&
-      (e.code === 'Space' ||
-        e.code === 'ShiftLeft' ||
-        e.code === 'ShiftRight' ||
-        e.code === 'KeyE' ||
-        e.code === 'KeyR' ||
-        e.code === 'KeyF' ||
-        e.code === 'KeyX' ||
-        e.code === 'KeyH' ||
-        e.code === 'KeyJ' ||
-        e.code === 'KeyQ' ||
-        e.code === 'KeyC' ||
-        e.code === 'KeyK' ||
-        e.code === 'KeyB' ||
-        e.code === 'KeyN' ||
-        e.code === 'KeyM' ||
-        e.code === 'KeyZ' ||
-        e.code === 'KeyV' ||
-        (scheme === 'classic' && (e.code === 'KeyS' || e.code === 'KeyD' || e.code === 'KeyW')))
-    ) {
-      return;
+  // Escape o P: cierra lo que esté abierto (cimiento, barco, selección) y si no hay nada, pausa.
+  private handleEscape(): void {
+    if (this.placingFoundation) {
+      this.cancelPlacement();
+    } else if (this.boatMenuOpen) {
+      this.boatMenuOpen = false;
+      this.emitHud();
+    } else if (this.selectedFoundationId) {
+      this.selectFoundation(null);
+    } else if (this.screen === 'playing' || this.screen === 'paused') {
+      this.togglePause();
     }
+  }
 
-    // Prevent browser scrolling / focus tabbing on Arrow keys, Space, and Tab during gameplay
-    if (
-      this.screen === 'playing' &&
-      (e.code === 'ArrowUp' ||
-        e.code === 'ArrowDown' ||
-        e.code === 'ArrowLeft' ||
-        e.code === 'ArrowRight' ||
-        e.code === 'Space' ||
-        (scheme === 'wasd' && e.code === 'Tab'))
-    ) {
-      e.preventDefault();
-    }
-
-    // Title screen Enter/Space start handshake
-    if (this.screen === 'title' && (e.code === 'Enter' || e.code === 'Space')) {
-      if (!document.querySelector('[data-modal-open="true"]')) {
-        e.preventDefault();
-        this.startGame(this.biomeId, false);
-      }
-      return;
-    }
-
-    if (e.code === 'KeyP' || e.code === 'Escape') {
-      if (document.querySelector('[data-modal-open="true"]')) {
-        return;
-      }
-      if (this.placingFoundation) {
-        this.placingFoundation = false;
-        this.placementGhost.group.visible = false;
-        this.emitHud();
-      } else if (this.boatMenuOpen) {
-        this.boatMenuOpen = false;
-        this.emitHud();
-      } else if (this.selectedFoundationId) {
-        this.selectFoundation(null);
-      } else if (this.screen === 'playing' || this.screen === 'paused') {
-        this.togglePause();
-      }
-      return;
-    }
-
-    // Mute shortcut: M in WASD Modern (so V is Retreat), V in Classic Arrows
-    if ((scheme === 'wasd' && e.code === 'KeyM') || (scheme === 'classic' && e.code === 'KeyV')) {
-      this.toggleMute();
-      return;
-    }
-
-    if (this.screen !== 'playing' || this.modalPaused) return;
-
-    this.keysHeld.add(e.code);
-
-    // Weapon swap (always 1 / 2 / 3 in both control schemes)
-    if (e.code === 'Digit1') {
-      this.selectWeapon('sword');
-      return;
-    }
-    if (e.code === 'Digit2') {
-      this.selectWeapon('bow');
-      return;
-    }
-    if (e.code === 'Digit3') {
-      this.selectWeapon('staff');
-      return;
-    }
-
-    if (scheme === 'wasd') {
-      // WASD MODERN SCHEME:
-      // WASD/Arrows Move · Space/Shift Dash · Q Special · R Commander · E Interact/Confirm · B Foundation · N Night · J Attack · Z/X/C/V Escort
-      if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
-        this.dashQueued = true;
-      } else if (e.code === 'KeyQ') {
-        this.specialQueued = true;
-      } else if (e.code === 'KeyR') {
+  private runKeyAction(action: GameplayKeyAction): void {
+    switch (action.kind) {
+      case 'commanderSkill':
         this.triggerCommanderSkill();
-      } else if (e.code === 'KeyE') {
+        break;
+      case 'interactOrConfirm':
         if (this.placingFoundation) {
           this.tryCommitFoundationPlacement();
         } else {
           this.handleInteract();
         }
-      } else if (e.code === 'KeyB') {
+        break;
+      case 'interact':
+        this.handleInteract();
+        break;
+      case 'confirmPlacement':
+        if (this.placingFoundation) {
+          this.tryCommitFoundationPlacement();
+        }
+        break;
+      case 'togglePlacement':
         this.togglePlacementMode();
-      } else if (e.code === 'KeyN') {
+        break;
+      case 'startNight':
         this.triggerStartNight();
-      } else if (e.code === 'KeyJ') {
-        this.attackQueued = true;
-      } else if (e.code === 'KeyZ') {
-        this.setSquadOrder('follow');
-      } else if (e.code === 'KeyX') {
-        this.setSquadOrder('charge');
-      } else if (e.code === 'KeyC') {
-        this.setSquadOrder('hold');
-      } else if (e.code === 'KeyV') {
-        this.setSquadOrder('retreat');
-      }
-      return;
+        break;
+      case 'squadOrder':
+        this.setSquadOrder(action.order);
+        break;
     }
-
-    // CLASSIC ARROWS SCHEME:
-    // Arrows Move · A Attack · S/Space Special · D Dash · F Commander · Q/W Foundation · C Interact · K Night · E/X/H/J Escort
-    if (e.code === 'KeyA') {
-      this.attackQueued = true;
-    } else if (e.code === 'KeyS' || e.code === 'Space') {
-      this.specialQueued = true;
-    } else if (e.code === 'KeyF') {
-      this.triggerCommanderSkill();
-    } else if (e.code === 'KeyD') {
-      this.dashQueued = true;
-    } else if (e.code === 'KeyQ') {
-      this.togglePlacementMode();
-    } else if (e.code === 'KeyW') {
-      if (this.placingFoundation) {
-        this.tryCommitFoundationPlacement();
-      }
-    } else if (e.code === 'KeyC') {
-      this.handleInteract();
-    } else if (e.code === 'KeyK') {
-      this.triggerStartNight();
-    } else if (e.code === 'KeyE') {
-      this.setSquadOrder('follow');
-    } else if (e.code === 'KeyX') {
-      this.setSquadOrder('charge');
-    } else if (e.code === 'KeyH') {
-      this.setSquadOrder('hold');
-    } else if (e.code === 'KeyJ') {
-      this.setSquadOrder('retreat');
-    }
-  };
-
-  private onKeyUp = (e: KeyboardEvent): void => {
-    this.keysHeld.delete(e.code);
-  };
-
-  private onPointerDown = (e: PointerEvent): void => {
-    if (e.pointerType !== 'touch') {
-      this.audio.unlock();
-    }
-    if (this.screen !== 'playing' || this.sailing) return;
-    this.updatePointerRay(e.clientX, e.clientY);
-
-    // Touch screen: drag on canvas orbits camera smoothly; short tap selects foundations or commits placement!
-    if (e.pointerType === 'touch') {
-      if (this.placingFoundation) {
-        this.updatePlacementPreview(this.aimWorldPos.x, this.aimWorldPos.z);
-        return;
-      }
-      if (this.touchOrbitPointerId === null) {
-        this.touchOrbitPointerId = e.pointerId;
-        this.touchOrbitLastX = e.clientX;
-        this.touchOrbitStartX = e.clientX;
-        this.touchOrbitStartY = e.clientY;
-      }
-      return;
-    }
-
-    if (e.button === 0) {
-      // If placing a foundation, left click commits placement!
-      if (this.placingFoundation) {
-        this.updatePlacementPreview(this.aimWorldPos.x, this.aimWorldPos.z);
-        this.tryCommitFoundationPlacement();
-        return;
-      }
-
-      // Check if player clicked on a 3D building foundation or castle on Main Island
-      if (this.location.kind === 'main') {
-        const hits = this.raycaster.intersectObjects(this.buildings.clickProxies, false);
-        if (hits.length > 0) {
-          const fid = hits[0].object.userData.foundationId as string | undefined;
-          if (fid) {
-            this.selectFoundation(this.selectedFoundationId === fid ? null : fid);
-            return;
-          }
-        }
-      }
-
-      if (this.selectedFoundationId) {
-        this.selectFoundation(null);
-      }
-      if (this.boatMenuOpen) {
-        this.boatMenuOpen = false;
-        this.emitHud();
-      }
-      this.attackQueued = true;
-      this.attackHeld = true;
-    } else if (e.button === 2) {
-      this.rightDragging = true;
-      this.rightDownX = e.clientX;
-      this.rightDownY = e.clientY;
-      this.lastPointerX = e.clientX;
-      this.lastPointerY = e.clientY;
-    }
-  };
-
-  private onPointerMove = (e: PointerEvent): void => {
-    if (this.screen !== 'playing') return;
-
-    if (e.pointerType === 'touch') {
-      if (this.placingFoundation) {
-        this.updatePointerRay(e.clientX, e.clientY);
-        this.updatePlacementPreview(this.aimWorldPos.x, this.aimWorldPos.z);
-        return;
-      }
-      if (this.touchOrbitPointerId === e.pointerId) {
-        const dx = e.clientX - this.touchOrbitLastX;
-        this.touchOrbitLastX = e.clientX;
-        this.cameraRig.yaw -= dx * 0.008;
-      }
-      return;
-    }
-
-    this.updatePointerRay(e.clientX, e.clientY);
-
-    if (this.placingFoundation) {
-      this.updatePlacementPreview(this.aimWorldPos.x, this.aimWorldPos.z);
-    }
-
-    if (this.rightDragging) {
-      const dx = e.clientX - this.lastPointerX;
-      this.lastPointerX = e.clientX;
-      this.lastPointerY = e.clientY;
-      this.cameraRig.yaw -= dx * 0.0075;
-    }
-  };
-
-  private onPointerUp = (e: PointerEvent): void => {
-    if (e.pointerType === 'touch') {
-      if (this.touchOrbitPointerId === e.pointerId) {
-        const moved = Math.hypot(e.clientX - this.touchOrbitStartX, e.clientY - this.touchOrbitStartY);
-        this.touchOrbitPointerId = null;
-        if (moved < 12 && this.screen === 'playing' && !this.sailing) {
-          this.updatePointerRay(e.clientX, e.clientY);
-          if (this.location.kind === 'main') {
-            const hits = this.raycaster.intersectObjects(this.buildings.clickProxies, false);
-            if (hits.length > 0) {
-              const fid = hits[0].object.userData.foundationId as string | undefined;
-              if (fid) {
-                this.selectFoundation(this.selectedFoundationId === fid ? null : fid);
-                return;
-              }
-            }
-          }
-          if (this.selectedFoundationId) this.selectFoundation(null);
-        }
-      }
-      return;
-    }
-
-    if (e.button === 0) {
-      this.attackHeld = false;
-    } else if (e.button === 2) {
-      if (this.rightDragging) {
-        const moved = Math.hypot(e.clientX - this.rightDownX, e.clientY - this.rightDownY);
-        if (moved < 8 && this.screen === 'playing') {
-          if (this.placingFoundation) {
-            // Right click cancels foundation placement cleanly
-            this.placingFoundation = false;
-            this.placementGhost.group.visible = false;
-            this.emitHud();
-          } else {
-            // Short right click fires Weapon Special Ability!
-            this.specialQueued = true;
-          }
-        }
-      }
-      this.rightDragging = false;
-    }
-  };
-
-  private onContextMenu = (e: MouseEvent): void => {
-    e.preventDefault();
-  };
-
-  private onWheel = (e: WheelEvent): void => {
-    if (this.screen !== 'playing') return;
-    this.cameraRig.distance = THREE.MathUtils.clamp(this.cameraRig.distance + e.deltaY * 0.015, 18, 64);
-  };
-
-  private onTouchStart = (e: TouchEvent): void => {
-    if (this.screen !== 'playing') return;
-    if (e.touches.length === 2) {
-      const dx = e.touches[0].clientX - e.touches[1].clientX;
-      const dy = e.touches[0].clientY - e.touches[1].clientY;
-      this.pinchStartDist = Math.hypot(dx, dy);
-      this.pinchStartCamDist = this.cameraRig.distance;
-    }
-  };
-
-  private onTouchMove = (e: TouchEvent): void => {
-    if (this.screen !== 'playing' || e.touches.length !== 2 || this.pinchStartDist === null) return;
-    const dx = e.touches[0].clientX - e.touches[1].clientX;
-    const dy = e.touches[0].clientY - e.touches[1].clientY;
-    const currentDist = Math.hypot(dx, dy);
-    if (currentDist > 10 && this.pinchStartDist > 10) {
-      const ratio = this.pinchStartDist / currentDist;
-      this.cameraRig.distance = THREE.MathUtils.clamp(this.pinchStartCamDist * ratio, 18, 52);
-    }
-  };
-
-  private onTouchEnd = (e: TouchEvent): void => {
-    if (e.touches.length < 2) {
-      this.pinchStartDist = null;
-    }
-  };
+  }
 
   private onResize = (): void => {
     const rect = this.container.getBoundingClientRect();
@@ -3106,9 +2829,9 @@ export class GameEngine {
   };
 
   private onBlur = (): void => {
-    this.keysHeld.clear();
-    this.attackHeld = false;
-    this.rightDragging = false;
+    this.input.keysHeld.clear();
+    this.input.attackHeld = false;
+    this.input.rightDragging = false;
   };
 
   private onGlobalAudioUnlock = (): void => {
@@ -3126,14 +2849,14 @@ export class GameEngine {
   private onVisibilityChange = (): void => {
     if (document.hidden) {
       this.persistActiveRun();
-      this.keysHeld.clear();
-      this.virtualMoveX = 0;
-      this.virtualMoveZ = 0;
-      this.virtualAttackHeld = false;
-      this.attackHeld = false;
-      this.rightDragging = false;
-      this.touchOrbitPointerId = null;
-      this.pinchStartDist = null;
+      this.input.keysHeld.clear();
+      this.input.virtualMoveX = 0;
+      this.input.virtualMoveZ = 0;
+      this.input.virtualAttackHeld = false;
+      this.input.attackHeld = false;
+      this.input.rightDragging = false;
+      this.input.touchOrbitPointerId = null;
+      this.input.pinchStartDist = null;
     } else {
       this.audio.resumeIfUnlocked();
     }
@@ -3144,9 +2867,7 @@ export class GameEngine {
   };
 
   private bindEvents(): void {
-    const dom = this.renderer.domElement;
-    window.addEventListener('keydown', this.onKeyDown);
-    window.addEventListener('keyup', this.onKeyUp);
+    this.input.bind();
     window.addEventListener('resize', this.onResize);
     window.addEventListener('orientationchange', this.onResize);
     window.visualViewport?.addEventListener('resize', this.onResize);
@@ -3167,15 +2888,6 @@ export class GameEngine {
       this.resizeObserver = new ResizeObserver(() => this.onResize());
       this.resizeObserver.observe(this.container);
     }
-
-    dom.addEventListener('pointerdown', this.onPointerDown);
-    window.addEventListener('pointermove', this.onPointerMove);
-    window.addEventListener('pointerup', this.onPointerUp);
-    dom.addEventListener('contextmenu', this.onContextMenu);
-    dom.addEventListener('wheel', this.onWheel, { passive: true });
-    dom.addEventListener('touchstart', this.onTouchStart, { passive: true });
-    dom.addEventListener('touchmove', this.onTouchMove, { passive: true });
-    dom.addEventListener('touchend', this.onTouchEnd, { passive: true });
   }
 
   public dispose(): void {
@@ -3184,8 +2896,7 @@ export class GameEngine {
     clearTimeout(this.frameId);
 
     const dom = this.renderer.domElement;
-    window.removeEventListener('keydown', this.onKeyDown);
-    window.removeEventListener('keyup', this.onKeyUp);
+    this.input.unbind();
     window.removeEventListener('resize', this.onResize);
     window.removeEventListener('orientationchange', this.onResize);
     window.visualViewport?.removeEventListener('resize', this.onResize);
@@ -3200,15 +2911,6 @@ export class GameEngine {
     window.removeEventListener('keydown', this.onGlobalAudioUnlock, true);
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
-
-    dom.removeEventListener('pointerdown', this.onPointerDown);
-    window.removeEventListener('pointermove', this.onPointerMove);
-    window.removeEventListener('pointerup', this.onPointerUp);
-    dom.removeEventListener('contextmenu', this.onContextMenu);
-    dom.removeEventListener('wheel', this.onWheel);
-    dom.removeEventListener('touchstart', this.onTouchStart);
-    dom.removeEventListener('touchmove', this.onTouchMove);
-    dom.removeEventListener('touchend', this.onTouchEnd);
 
     this.world?.dispose();
     this.buildings?.dispose();

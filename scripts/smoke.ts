@@ -19,8 +19,8 @@ async function goldValue(page: Page): Promise<number> {
 
 async function run(page: Page): Promise<void> {
   step = 'pantalla de título';
-  await page.goto(URL, { waitUntil: 'networkidle' });
-  await page.getByText('¡Entendido, a jugar!').click();
+  await page.goto(URL, { waitUntil: 'load', timeout: 60_000 });
+  await page.getByText('¡Entendido, a jugar!').click({ timeout: 60_000 });
   await page.getByText('Jugar — Isla Esmeralda').first().click();
 
   step = 'entrar a la partida';
@@ -58,6 +58,27 @@ async function run(page: Page): Promise<void> {
   const goldAfterFarm = await goldValue(page);
   if (goldAfterFarm >= goldBeforeFarm) throw new Error('el oro no bajó al construir la granja');
   log(`granja construida (${goldBeforeFarm} → ${goldAfterFarm} de oro)`);
+
+  step = 'ratón y teclado sobre el mapa';
+  const canvas = page.getByTestId('game-canvas-container').locator('canvas');
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error('no se encontró el canvas del juego');
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  const confirmBtn = page.getByTestId('desktop-confirm-placement-btn');
+
+  await page.keyboard.press('KeyB');
+  await confirmBtn.waitFor({ timeout: 5_000 });
+  await page.mouse.click(cx, cy, { button: 'right' });
+  await confirmBtn.waitFor({ state: 'hidden', timeout: 5_000 });
+  await page.keyboard.press('KeyB');
+  await confirmBtn.waitFor({ timeout: 5_000 });
+  await page.keyboard.press('Escape');
+  await confirmBtn.waitFor({ state: 'hidden', timeout: 5_000 });
+  await page.mouse.move(cx, cy);
+  await page.mouse.wheel(0, 300);
+  await page.mouse.click(cx + 200, cy + 120);
+  log('cimiento cancelado con clic derecho y con Escape, rueda y clic de ataque');
 
   step = 'pausa';
   await page.keyboard.press('Escape');
