@@ -658,6 +658,16 @@ export interface DayCheckpoint {
   pendingCrowns?: number;
   lakeAmbushTriggeredCycle?: number;
   equippedWeapon?: WeaponId;
+  wall?: SavedWallState;
+}
+
+export interface SavedWallState {
+  gate: Vec2;
+  path: Vec2[];
+  level: number;
+  ownedSegments: number;
+  gateOwned: boolean;
+  segmentHp: number[];
 }
 
 export interface SavedActiveRun extends DayCheckpoint {
@@ -855,4 +865,26 @@ export interface HudSnapshot {
   musicMuted: boolean;
   terrainRegion: TerrainRegionInfo;
   controlScheme: ControlScheme;
+  wallDraft: WallDraftInfo | null;
+  wall: WallInfo;
+}
+
+export interface WallDraftInfo {
+  stage: 'gate' | 'path';
+  segments: number;
+  cap: number;
+  cost: number;
+  ownedSegments: number;
+  closed: boolean;
+  valid: boolean;
+  canAfford: boolean;
+  reason: string | null;
+  rebuilding: boolean;
+}
+
+export interface WallInfo {
+  exists: boolean;
+  level: number;
+  segments: number;
+  ownedSegments: number;
 }

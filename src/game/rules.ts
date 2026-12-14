@@ -48,6 +48,7 @@ import type {
   RelicId,
   SaveData,
   SavedActiveRun,
+  SavedWallState,
   SavedRunSummary,
   SquadOrder,
   TerrainRegionInfo,
@@ -1620,6 +1621,31 @@ export function computeCrownBankingOnDawn(
  * Validates and sanitizes a persisted active campaign run from localStorage.
  * Returns null if the payload is missing, malformed, or corrupted.
  */
+function isFiniteVec2(v: unknown): v is Vec2 {
+  const p = v as Vec2 | null;
+  return !!p && typeof p === 'object' && Number.isFinite(p.x) && Number.isFinite(p.z);
+}
+
+// Muralla guardada: descarta la que tenga datos inválidos en lugar de romper la partida.
+export function sanitizeSavedWall(raw: unknown): SavedWallState | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const src = raw as Partial<SavedWallState>;
+  if (!isFiniteVec2(src.gate) || !Array.isArray(src.path) || !src.path.every(isFiniteVec2) || src.path.length < 2) {
+    return undefined;
+  }
+  const level = Number.isFinite(src.level) ? Math.max(1, Math.min(3, Math.floor(src.level as number))) : 1;
+  return {
+    gate: { x: src.gate.x, z: src.gate.z },
+    path: src.path.map((p) => ({ x: p.x, z: p.z })),
+    level,
+    ownedSegments: Number.isFinite(src.ownedSegments) ? Math.max(0, Math.floor(src.ownedSegments as number)) : 0,
+    gateOwned: src.gateOwned === true,
+    segmentHp: Array.isArray(src.segmentHp)
+      ? src.segmentHp.map((hp) => (Number.isFinite(hp) ? Math.max(0, Math.round(hp)) : 0))
+      : [],
+  };
+}
+
 export function sanitizeSavedActiveRun(raw: unknown): SavedActiveRun | null {
   if (!raw || typeof raw !== 'object') return null;
   const src = raw as Partial<SavedActiveRun>;
@@ -1754,6 +1780,7 @@ export function sanitizeSavedActiveRun(raw: unknown): SavedActiveRun | null {
         ? Math.floor(src.lakeAmbushTriggeredCycle)
         : -1,
     equippedWeapon: validWeapon,
+    wall: sanitizeSavedWall(src.wall),
     runElapsed: typeof src.runElapsed === 'number' && Number.isFinite(src.runElapsed) ? Math.max(0, src.runElapsed) : 0,
     runEnemiesDefeated:
       typeof src.runEnemiesDefeated === 'number' && Number.isFinite(src.runEnemiesDefeated)

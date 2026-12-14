@@ -91,6 +91,7 @@ import type {
   SquadOrder,
   UpgradeId,
   Vec2,
+  WallDraftInfo,
   WaveDefinition,
   WeaponId,
   WeatherId,
@@ -98,6 +99,15 @@ import type {
 } from './types';
 import { WeatherFX } from './WeatherFX';
 import { getCaveExitSpawn, getSailingPose, planVoyage } from './Voyage';
+import {
+  WALL_HALF_THICKNESS,
+  WALL_SEGMENT_CAP,
+  checkWallLayout,
+  distancePointToSegment,
+  wallBuildCost,
+  wallRepairCost,
+  type WallLayoutCheck,
+} from './WallPlan';
 import { WorldGenerator, type WorldChest } from './WorldGenerator';
 import { clampToLocation, findInteractTarget, getGroundYAt, getLocationKey, getLocationLabel } from './WorldLocation';
 
@@ -154,6 +164,16 @@ export class GameEngine {
   private placementValid = false;
   private placementReason: string | null = null;
   private placementPos = new THREE.Vector3();
+
+  // Muralla en trazado: primero se coloca la puerta y después se dibuja desde ella.
+  private wallDraft: {
+    stage: 'gate' | 'path';
+    gate: Vec2 | null;
+    path: Vec2[];
+    drawing: boolean;
+    check: WallLayoutCheck | null;
+  } | null = null;
+  private wallDraftPrevCamDistance: number | null = null;
 
   // Game State Machine
   private screen: GameScreenState = 'title';
@@ -427,6 +447,8 @@ export class GameEngine {
     this.boatMenuOpen = false;
     this.placingFoundation = false;
     this.placementGhost.group.visible = false;
+    this.wallDraft = null;
+    this.wallDraftPrevCamDistance = null;
     this.completedMissionIds.clear();
     this.dayCheckpoint = null;
     this.chestRespawnCycle = 0;
@@ -518,6 +540,7 @@ export class GameEngine {
       pendingCrowns: this.pendingCrowns,
       lakeAmbushTriggeredCycle: this.lakeAmbushTriggeredCycle,
       equippedWeapon: this.hero.equippedWeapon,
+      wall: this.buildings.wall.export() ?? undefined,
       runElapsed: Math.round(this.runElapsed),
       runEnemiesDefeated: this.runEnemiesDefeated,
       runChestsOpened: this.runChestsOpened,
@@ -712,6 +735,7 @@ export class GameEngine {
       this.audio,
       cp.squadOrder ?? 'follow',
     );
+    this.buildings.wall.restore(cp.wall);
     this.enemies.setActiveLocation('main');
 
     this.activeDawnEvent = null;
@@ -788,6 +812,7 @@ export class GameEngine {
       this.audio,
       savedRun.squadOrder ?? 'follow',
     );
+    this.buildings.wall.restore(savedRun.wall);
 
     this.applyRunProgress(savedRun);
     const stats = readRunStats(savedRun);
@@ -1178,6 +1203,7 @@ export class GameEngine {
       return;
     }
 
+    this.cancelWallMode();
     this.phase = 'night';
     this.selectedFoundationId = null;
     this.placingFoundation = false;
@@ -1252,6 +1278,7 @@ export class GameEngine {
     }
     this.placingFoundation = !this.placingFoundation;
     if (this.placingFoundation) {
+      this.cancelWallMode();
       this.selectedFoundationId = null;
       this.boatMenuOpen = false;
       this.placementPos.copy(this.hero.pos).add(new THREE.Vector3(Math.sin(this.hero.yaw) * 6, 0, Math.cos(this.hero.yaw) * 6));
@@ -1271,9 +1298,18 @@ export class GameEngine {
     const check = validateFoundationPlacement(wx, wz, this.biomeId, existingPads, this.world.obstacles);
     const cost = getFoundationCost(this.difficulty, this.buildings.foundations.length);
     const canAfford = this.gold >= cost;
+    const onWall = this.buildings.wall.segments.some(
+      (seg) => seg.hp > 0 && distancePointToSegment({ x: wx, z: wz }, seg.a, seg.b) < 2.55 + WALL_HALF_THICKNESS,
+    );
 
-    this.placementValid = check.valid && canAfford;
-    this.placementReason = !check.valid ? check.reason ?? 'Terreno bloqueado' : !canAfford ? `Necesitas ${cost} Oro` : null;
+    this.placementValid = check.valid && !onWall && canAfford;
+    this.placementReason = !check.valid
+      ? check.reason ?? 'Terreno bloqueado'
+      : onWall
+        ? 'Encima de la muralla'
+        : !canAfford
+          ? `Necesitas ${cost} Oro`
+          : null;
 
     const wy = groundHeightAt(wx, wz, this.biomeId);
     this.placementPos.set(wx, wy, wz);
@@ -1320,6 +1356,150 @@ export class GameEngine {
     this.emitHud();
     this.emitMinimap();
     return true;
+  }
+
+  public toggleWallMode(): void {
+    if (this.wallDraft) {
+      this.cancelWallMode();
+      return;
+    }
+    if (this.screen !== 'playing' || this.sailing) return;
+    if (this.location.kind !== 'main') {
+      this.showBanner('Solo puedes construir la muralla en la Isla Principal', 2.4);
+      this.emitHud();
+      return;
+    }
+    if (this.phase !== 'day') {
+      this.showBanner('Solo puedes construir la muralla durante el Día', 2.4);
+      this.emitHud();
+      return;
+    }
+    this.placingFoundation = false;
+    this.placementGhost.group.visible = false;
+    this.selectedFoundationId = null;
+    this.boatMenuOpen = false;
+    this.wallDraft = { stage: 'gate', gate: null, path: [], drawing: false, check: null };
+    this.wallDraftPrevCamDistance = this.cameraRig.distance;
+    this.cameraRig.distance = Math.max(this.cameraRig.distance, 48);
+    this.showBanner(
+      this.buildings.wall.hasWall()
+        ? 'Reorganiza la muralla: coloca la puerta y dibuja de nuevo'
+        : 'Coloca la puerta y luego dibuja la muralla alrededor del castillo hasta volver a ella',
+      3.4,
+    );
+    this.emitHud();
+  }
+
+  public cancelWallMode(): void {
+    if (!this.wallDraft) return;
+    this.wallDraft = null;
+    this.buildings.wall.clearPreview();
+    if (this.wallDraftPrevCamDistance !== null) {
+      this.cameraRig.distance = this.wallDraftPrevCamDistance;
+      this.wallDraftPrevCamDistance = null;
+    }
+    this.emitHud();
+  }
+
+  public resetWallDraft(): void {
+    if (!this.wallDraft) return;
+    this.wallDraft = { stage: 'gate', gate: null, path: [], drawing: false, check: null };
+    this.buildings.wall.clearPreview();
+    this.emitHud();
+  }
+
+  // Puntero en modo muralla: el primer toque fija la puerta; después, arrastrar o hacer clic agrega puntos al trazo.
+  private handleWallPointer(phase: 'hover' | 'down' | 'move' | 'up', x: number, z: number): void {
+    const draft = this.wallDraft;
+    if (!draft) return;
+    if (draft.stage === 'gate') {
+      if (phase === 'down') {
+        draft.gate = { x, z };
+        draft.stage = 'path';
+        draft.drawing = true;
+        this.refreshWallDraft();
+        this.emitHud();
+      } else if (phase !== 'up') {
+        this.buildings.wall.setPreview({ x, z }, [], []);
+      }
+      return;
+    }
+    if (phase === 'up') {
+      draft.drawing = false;
+      return;
+    }
+    if (phase === 'down') draft.drawing = true;
+    if (!draft.drawing || draft.check?.closed || !draft.gate) return;
+    const last = draft.path[draft.path.length - 1] ?? draft.gate;
+    if (Math.hypot(x - last.x, z - last.z) < 1.0) return;
+    draft.path.push({ x, z });
+    this.refreshWallDraft();
+  }
+
+  private refreshWallDraft(): void {
+    const draft = this.wallDraft;
+    if (!draft || !draft.gate) return;
+    draft.check = checkWallLayout(draft.gate, draft.path, {
+      biomeId: this.biomeId,
+      castleLevel: this.buildings.castleLevel,
+      obstacles: this.world.obstacles,
+      foundations: this.buildings.foundations.map((f) => ({ x: f.pos.x, z: f.pos.z })),
+    });
+    if (draft.check.closed) draft.drawing = false;
+    this.buildings.wall.setPreview(draft.gate, draft.check.segments, draft.check.issues);
+  }
+
+  // Tramos que pasen del saldo, la puerta si es la primera, y la reparación pendiente si se reorganiza una muralla dañada.
+  private getWallDraftCost(): number {
+    const check = this.wallDraft?.check;
+    if (!check) return 0;
+    const wall = this.buildings.wall;
+    const repair = wall.hasWall() ? wallRepairCost(wall.segments) : 0;
+    return wallBuildCost(check.segments.length, wall.ownedSegments, wall.gateOwned) + repair;
+  }
+
+  public confirmWall(): void {
+    const draft = this.wallDraft;
+    if (!draft || !draft.gate || !draft.check) return;
+    if (!draft.check.valid) {
+      this.showBanner(draft.check.reason ?? 'La muralla no se puede construir así', 2.6);
+      this.emitHud();
+      return;
+    }
+    const cost = this.getWallDraftCost();
+    if (this.gold < cost) {
+      this.showBanner(`Necesitas ${cost} Oro para esta muralla`, 2.6);
+      this.emitHud();
+      return;
+    }
+    const count = draft.check.segments.length;
+    this.gold -= cost;
+    this.buildings.wall.build(draft.gate, draft.path);
+    this.audio.playBuild();
+    this.cancelWallMode();
+    this.showBanner(`¡Muralla levantada! ${count} tramos (-${cost} Oro)`, 3.0);
+    this.emitHud();
+    this.emitMinimap();
+  }
+
+  private buildWallDraftInfo(): WallDraftInfo | null {
+    const draft = this.wallDraft;
+    if (!draft) return null;
+    const check = draft.check;
+    const wall = this.buildings.wall;
+    const cost = this.getWallDraftCost();
+    return {
+      stage: draft.stage,
+      segments: check?.segments.length ?? 0,
+      cap: check?.cap ?? WALL_SEGMENT_CAP[Math.max(0, Math.min(2, this.buildings.castleLevel - 1))],
+      cost,
+      ownedSegments: wall.ownedSegments,
+      closed: check?.closed ?? false,
+      valid: check?.valid ?? false,
+      canAfford: this.gold >= cost,
+      reason: check?.reason ?? null,
+      rebuilding: wall.hasWall(),
+    };
   }
 
   // --------------------------------------------------------------------------
@@ -1428,6 +1608,7 @@ export class GameEngine {
       return;
     }
 
+    this.cancelWallMode();
     this.location = { kind: 'cave', caveId };
     this.selectedFoundationId = null;
     this.placingFoundation = false;
@@ -1504,6 +1685,7 @@ export class GameEngine {
       }
     }
 
+    this.cancelWallMode();
     this.boatMenuOpen = false;
     this.selectedFoundationId = null;
     this.placingFoundation = false;
@@ -2442,6 +2624,13 @@ export class GameEngine {
       musicMuted: this.audio.isMusicMuted(),
       terrainRegion,
       controlScheme: this.getControlScheme(),
+      wallDraft: this.buildWallDraftInfo(),
+      wall: {
+        exists: this.buildings.wall.hasWall(),
+        level: this.buildings.wall.level,
+        segments: this.buildings.wall.segments.length,
+        ownedSegments: this.buildings.wall.ownedSegments,
+      },
     });
   }
 
@@ -2471,6 +2660,8 @@ export class GameEngine {
       isModalPaused: () => this.modalPaused,
       getControlScheme: () => this.getControlScheme(),
       isPlacingFoundation: () => this.placingFoundation,
+      isWallMode: () => this.wallDraft !== null,
+      wallPointer: (phase, x, z) => this.handleWallPointer(phase, x, z),
       isSailing: () => this.sailing !== null,
       getLocationKind: () => this.location.kind,
       getClickProxies: () => this.buildings.clickProxies,
@@ -2509,7 +2700,9 @@ export class GameEngine {
 
   // Escape o P: cierra lo que esté abierto (cimiento, barco, selección) y si no hay nada, pausa.
   private handleEscape(): void {
-    if (this.placingFoundation) {
+    if (this.wallDraft) {
+      this.cancelWallMode();
+    } else if (this.placingFoundation) {
       this.cancelPlacement();
     } else if (this.boatMenuOpen) {
       this.boatMenuOpen = false;

@@ -298,6 +298,9 @@ export default function App() {
           onSetAllSquad={(all: boolean) => engineRef.current?.setAllExpeditionUnits(all)}
           onSetSquadOrder={(order: SquadOrder) => engineRef.current?.setSquadOrder(order)}
           onTogglePlacementMode={() => engineRef.current?.togglePlacementMode()}
+          onToggleWallMode={() => engineRef.current?.toggleWallMode()}
+          onConfirmWall={() => engineRef.current?.confirmWall()}
+          onResetWall={() => engineRef.current?.resetWallDraft()}
           onSailTo={(destId) => engineRef.current?.sailToDestination(destId)}
           onCloseBoatMenu={() => engineRef.current?.closeBoatMenu()}
           onStartNight={() => engineRef.current?.triggerStartNight()}
@@ -358,6 +361,7 @@ export default function App() {
             onInteract={() => engineRef.current?.triggerInteractFromHud()}
             onConfirmPlacement={() => engineRef.current?.confirmPlacementFromHud()}
             onTogglePlacementMode={() => engineRef.current?.togglePlacementMode()}
+            onToggleWallMode={() => engineRef.current?.toggleWallMode()}
             onSelectWeapon={(wId) => engineRef.current?.selectWeapon(wId)}
             onToggleMissions={() => {
               setShowArmory(false);

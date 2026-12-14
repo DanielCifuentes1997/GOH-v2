@@ -32,6 +32,8 @@ function fakeHost(state: FakeState): InputHost {
     isModalPaused: () => state.modalPaused,
     getControlScheme: () => state.scheme,
     isPlacingFoundation: () => state.placing,
+    isWallMode: () => false,
+    wallPointer: () => {},
     isSailing: () => state.sailing,
     getLocationKind: () => 'main',
     getClickProxies: () => [],

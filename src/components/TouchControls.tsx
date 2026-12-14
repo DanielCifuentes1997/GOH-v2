@@ -1,6 +1,7 @@
 import { type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, useRef, useState } from 'react';
 import {
   Bell,
+  Castle,
   Check,
   Hammer,
   Hand,
@@ -29,6 +30,7 @@ interface TouchControlsProps {
   onInteract: () => void;
   onConfirmPlacement: () => void;
   onTogglePlacementMode: () => void;
+  onToggleWallMode: () => void;
   onSelectWeapon: (id: WeaponId) => void;
   onToggleMissions: () => void;
   onStartNight: () => void;
@@ -47,6 +49,7 @@ export function TouchControls({
   onInteract,
   onConfirmPlacement,
   onTogglePlacementMode,
+  onToggleWallMode,
   onSelectWeapon,
   onToggleMissions,
   onStartNight,
@@ -213,6 +216,23 @@ export function TouchControls({
           >
             <Hammer className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{hud.foundationCost}g</span>
+          </button>
+        )}
+
+        {hud.phase === 'day' && hud.locationKind === 'main' && (
+          <button
+            type="button"
+            data-testid="touch-wall-mode-btn"
+            onClick={onToggleWallMode}
+            aria-label={hud.wall.exists ? 'Reorganizar la muralla' : 'Construir la muralla'}
+            className={`h-9 rounded-lg px-2.5 text-[11px] font-bold flex items-center gap-1 border ${
+              hud.wallDraft
+                ? 'bg-[#065f46] text-[#d1fae5] border-[#34d399]'
+                : 'bg-[#151c26]/92 text-[#fde68a] border-[#d6b370]/35'
+            }`}
+          >
+            <Castle className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Muralla</span>
           </button>
         )}
 

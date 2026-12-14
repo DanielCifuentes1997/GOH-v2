@@ -43,6 +43,7 @@ import type {
   SquadOrder,
   Vec2,
 } from './types';
+import { WallSystem } from './WallSystem';
 
 function createDefaultPhase4Mods(): Phase4RuntimeModifiers {
   return {
@@ -151,6 +152,7 @@ function createEmptySquadMap(): Record<AllyUnitType, number> {
 export class BuildingSystem {
   public root = new THREE.Group();
   public soldiersRoot = new THREE.Group();
+  public wall: WallSystem;
   public clickProxies: THREE.Object3D[] = [];
   public torches: THREE.Mesh[] = [];
 
@@ -185,6 +187,10 @@ export class BuildingSystem {
     this.biomeId = biomeId;
     const castleY = groundHeightAt(0, 0, biomeId);
     this.castlePos.set(0, castleY, 0);
+
+    // La muralla cuelga de la raíz de la aldea: se oculta junto con ella en cuevas e islas y se libera en dispose.
+    this.wall = new WallSystem(biomeId);
+    this.root.add(this.wall.root, this.wall.previewRoot);
 
     // Build Castle Lv 1
     this.castleModel = createCastleModel(1, this.torches);

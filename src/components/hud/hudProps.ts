@@ -13,6 +13,9 @@ export interface GameHUDProps {
   onSetAllSquad: (all: boolean) => void;
   onSetSquadOrder: (order: SquadOrder) => void;
   onTogglePlacementMode: () => void;
+  onToggleWallMode: () => void;
+  onConfirmWall: () => void;
+  onResetWall: () => void;
   onSailTo: (destId: 'main' | string) => void;
   onCloseBoatMenu: () => void;
   onStartNight: () => void;

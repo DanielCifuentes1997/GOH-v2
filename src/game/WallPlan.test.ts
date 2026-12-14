@@ -64,6 +64,14 @@ test('una muralla abierta no se puede construir', () => {
   assert.match(check.reason!, /volver a la puerta/);
 });
 
+test('los primeros puntos junto a la puerta no cierran la muralla antes de tiempo', () => {
+  const gate = { x: 22, z: 0 };
+  const start = buildWallSegments(gate, [{ x: 22, z: 1 }, { x: 22, z: 2.5 }, { x: 22.5, z: 3.5 }]);
+  assert.equal(start.closed, false);
+  const { path } = circlePath(22);
+  assert.equal(buildWallSegments(gate, path).closed, true);
+});
+
 test('la muralla debe rodear el castillo y no pasar pegada a él', () => {
   const away = circlePath(8, 35, 0);
   assert.match(checkWallLayout(away.gate, away.path, site()).reason!, /rodear el castillo/);

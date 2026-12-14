@@ -89,12 +89,13 @@ export function isPointInsideWall(p: Vec2, segments: WallSegmentGeometry[]): boo
   return inside;
 }
 
-// Convierte el trazo dibujado desde la puerta en tramos de 4 m. Si el final queda a menos de un tramo
-// de la puerta, la muralla se cierra; el primer tramo, el que sale de la puerta, es la puerta.
+// Convierte el trazo dibujado desde la puerta en tramos de 4 m. Se cierra si, después de alejarse más de dos
+// tramos, el final vuelve a menos de un tramo de la puerta. El primer tramo, el que sale de la puerta, es la puerta.
 export function buildWallSegments(gate: Vec2, path: Vec2[]): { segments: WallSegmentGeometry[]; closed: boolean } {
   const points = [gate, ...path];
   const last = points[points.length - 1];
-  const closed = points.length > 2 && dist(last, gate) <= WALL_SEGMENT_LENGTH;
+  const wentAway = path.some((p) => dist(p, gate) > WALL_SEGMENT_LENGTH * 2);
+  const closed = wentAway && dist(last, gate) <= WALL_SEGMENT_LENGTH;
   if (closed) points[points.length - 1] = gate;
 
   const vertices: Vec2[] = [{ ...gate }];
