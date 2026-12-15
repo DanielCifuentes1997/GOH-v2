@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { BuildingSystem } from './BuildingSystem';
 import { BUILDINGS } from './config';
-import { computeSuppliesUsed } from './rules';
+import { armyUpkeepCost, computeSuppliesUsed } from './rules';
 import { fakeAudio as audio, fakeCombat as combat, installCanvasStub } from './testing/browserStubs';
 import type { BuildingType } from './types';
 
@@ -88,4 +88,64 @@ test('los suministros limitan las tropas y construir una granja repone las que f
   assert.ok(system.getSuppliesCapacity() > capacity);
   assert.ok(alive(system) > before);
   assert.ok(computeSuppliesUsed(system.getAllAliveSoldiers()) <= system.getSuppliesCapacity());
+});
+
+function buildLevels(system: BuildingSystem, type: BuildingType, x: number, z: number, levels: number) {
+  const slot = system.placeNewFoundation(x, z, combat, audio, true);
+  for (let l = 0; l < levels; l++) system.buildOrUpgrade(slot.id, type, 99999, 'normal', combat, audio, true);
+  return slot;
+}
+
+function aliveIn(slot: { soldiers: Array<{ alive: boolean }> }): number {
+  return slot.soldiers.filter((s) => s.alive).length;
+}
+
+test('si destruyen la granja, las tropas sanas no desaparecen al amanecer', () => {
+  system.upgradeCastle(99999, 'normal', combat, audio);
+  system.upgradeCastle(99999, 'normal', combat, audio);
+  const farm = buildLevels(system, 'farm', -15, 0, 3);
+  for (let i = 0; i < 3; i++) buildLevels(system, 'stables', 15 + i * 6, 10, 3);
+  assert.equal(alive(system), 12);
+
+  system.damageFoundation(farm, 99999, combat);
+  system.repairAllAtDawn('normal', combat);
+
+  assert.equal(alive(system), 12);
+  assert.ok(system.getSuppliesUsed() > system.getSuppliesCapacity());
+});
+
+test('tras perder la granja, las caídas solo se reponen hasta llenar la capacidad; con otra granja vuelven todas', () => {
+  system.upgradeCastle(99999, 'normal', combat, audio);
+  system.upgradeCastle(99999, 'normal', combat, audio);
+  const farm = buildLevels(system, 'farm', -15, 0, 3);
+  const stables = [0, 1, 2].map((i) => buildLevels(system, 'stables', 15 + i * 6, 10, 3));
+  system.damageFoundation(farm, 99999, combat);
+  for (const s of stables[0].soldiers) system.damageSoldier(s, 99999, combat);
+
+  system.repairAllAtDawn('normal', combat);
+  assert.equal(alive(system), 10, 'de los 4 caídos solo vuelven 2: los que caben en los 14 suministros');
+  assert.equal(system.getSuppliesUsed(), system.getSuppliesCapacity());
+
+  buildLevels(system, 'farm', -15, 8, 3);
+  assert.equal(alive(system), 12);
+});
+
+test('mejorar un establo sin suministros libres conserva sus tropas', () => {
+  const farm = buildLevels(system, 'farm', -15, 0, 1);
+  const first = buildLevels(system, 'stables', 15, 10, 2);
+  buildLevels(system, 'stables', 21, 10, 3);
+  assert.equal(aliveIn(first), 3);
+  system.damageFoundation(farm, 99999, combat);
+
+  const result = system.buildOrUpgrade(first.id, null, 99999, 'normal', combat, audio, true);
+
+  assert.equal(first.level, 3);
+  assert.equal(aliveIn(first), 3, 'antes quedaba vacío: ahora conserva sus 3 tropas');
+  assert.equal(result?.supplyCapped, true);
+});
+
+test('el mantenimiento cobra 2 de oro por cada suministro de más', () => {
+  assert.equal(armyUpkeepCost(18, 14), 8);
+  assert.equal(armyUpkeepCost(14, 14), 0);
+  assert.equal(armyUpkeepCost(10, 14), 0);
 });

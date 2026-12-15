@@ -178,6 +178,25 @@ export function BuildPanel({
           </div>
         )}
 
+        {selected.troops && (
+          <div data-testid="building-troops" className="mt-3 text-xs flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span>
+              Tropas:{' '}
+              <span className="font-mono-num font-bold text-white">
+                {selected.troops.alive}/{selected.troops.roster}
+              </span>
+            </span>
+            {selected.troops.alive < selected.troops.roster &&
+              (hud.suppliesUsed >= hud.suppliesMax ? (
+                <span className="text-[#fbbf24]">
+                  Sin refuerzos: faltan suministros ({hud.suppliesUsed}/{hud.suppliesMax}). Construye granjas o sube el castillo.
+                </span>
+              ) : (
+                <span className="text-[#b8ae9c]">Las tropas caídas vuelven al amanecer.</span>
+              ))}
+          </div>
+        )}
+
         {/* Case C: Existing Building -> Upgrade to Level 2 or 3 */}
         {!selected.isCastle && selected.buildingType && (
           <div className="mt-3 flex items-center justify-between gap-4">

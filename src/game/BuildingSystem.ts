@@ -594,7 +594,11 @@ export class BuildingSystem {
     }
   }
 
+  // Rehace las tropas del edificio con la plantilla de su nivel. Las tropas vivas se conservan siempre, aunque
+  // falten suministros; las que faltan solo se crean si hay suministros libres. Devuelve true si faltaron.
   private refreshArmyUnits(slot: FoundationSlot): boolean {
+    const aliveTypes = slot.soldiers.filter((s) => s.alive).map((s) => s.unitType);
+    const currentUsage = aliveTypes.reduce((acc, t) => acc + getAllyUnitStatsForLevel(t, slot.level).supplyCost, 0);
     for (const s of slot.soldiers) {
       this.soldiersRoot.remove(s.mesh);
     }
@@ -613,22 +617,38 @@ export class BuildingSystem {
       for (let c = 0; c < entry.count; c++) desiredTypes.push(entry.unitType);
     }
 
-    const maxCap = this.getSuppliesCapacity();
-    let used = this.getSuppliesUsed();
+    // Primero los tipos que ya estaban vivos, para que ninguno cambie de tropa; después los que faltan.
+    const aliveByType = new Map<AllyUnitType, number>();
+    for (const t of aliveTypes) aliveByType.set(t, (aliveByType.get(t) ?? 0) + 1);
+    const kept: AllyUnitType[] = [];
+    const missing: AllyUnitType[] = [];
+    for (const t of desiredTypes) {
+      const n = aliveByType.get(t) ?? 0;
+      if (n > 0) {
+        kept.push(t);
+        aliveByType.set(t, n - 1);
+      } else {
+        missing.push(t);
+      }
+    }
+    const orderedTypes = [...kept, ...missing];
+
+    // Las vivas caben siempre (su propio consumo); las nuevas, solo en los suministros libres.
+    const budget = Math.max(currentUsage, this.getSuppliesCapacity() - this.getSuppliesUsed());
+    let used = 0;
     let supplyCapped = false;
     const outAngle = Math.atan2(slot.pos.x, slot.pos.z);
 
-    desiredTypes.forEach((unitType, i) => {
+    orderedTypes.forEach((unitType, i) => {
       const cfg = ALLY_UNITS[unitType];
       const unitStats = getAllyUnitStatsForLevel(unitType, slot.level);
-      // Enforce Supplies limit cleanly (always let at least 1 unit spawn if building has 0 and any supply exists)
-      if (used + unitStats.supplyCost > maxCap) {
+      if (used + unitStats.supplyCost > budget) {
         supplyCapped = true;
         return;
       }
       used += unitStats.supplyCost;
 
-      const spread = (i - (desiredTypes.length - 1) / 2) * 1.75;
+      const spread = (i - (orderedTypes.length - 1) / 2) * 1.75;
       const perpX = -Math.sin(outAngle);
       const perpZ = Math.cos(outAngle);
       const sx = slot.pos.x + Math.sin(outAngle) * 3.6 + perpX * spread;

@@ -80,6 +80,7 @@ test('el castillo seleccionado se proyecta al centro de la pantalla cuando la c√
     maxHp: 900,
     screenX: 640,
     screenY: 360,
+    troops: null,
   });
 });
 

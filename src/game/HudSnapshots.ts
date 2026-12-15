@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { BuildingSystem } from './BuildingSystem';
-import { BIOMES, DANGER_RING_RADII, MISSIONS } from './config';
+import { BIOMES, BUILDINGS, DANGER_RING_RADII, MISSIONS } from './config';
 import type { EnemyManager } from './EnemyManager';
 import { countRemainingChestGuardians, getControlKeyLabels, getFoundationCost } from './rules';
 import type {
@@ -67,11 +67,16 @@ export function buildSelectedFoundationInfo(
       hp: Math.round(buildings.castleHp),
       maxHp: buildings.castleMaxHp,
       ...projectToScreen(buildings.castlePos, 4.5, camera, viewportW, viewportH),
+      troops: null,
     };
   }
 
   const slot = buildings.getFoundationById(selectedFoundationId);
   if (!slot) return null;
+  const levelStats = slot.buildingType && slot.level > 0 ? BUILDINGS[slot.buildingType].levels[slot.level - 1] : null;
+  const roster = levelStats?.unitRoster
+    ? levelStats.unitRoster.reduce((acc, r) => acc + r.count, 0)
+    : (levelStats?.soldierCount ?? 0);
   return {
     id: slot.id,
     isCastle: false,
@@ -80,6 +85,7 @@ export function buildSelectedFoundationInfo(
     hp: Math.round(slot.hp),
     maxHp: slot.maxHp,
     ...projectToScreen(slot.pos, 2.2, camera, viewportW, viewportH),
+    troops: roster > 0 ? { alive: slot.soldiers.filter((s) => s.alive).length, roster } : null,
   };
 }
 

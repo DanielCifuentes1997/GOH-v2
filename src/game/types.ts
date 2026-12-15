@@ -710,6 +710,8 @@ export interface SelectedFoundationInfo {
   maxHp: number;
   screenX: number;
   screenY: number;
+  // Tropas vivas contra la plantilla del nivel; null si no es un edificio de ejército.
+  troops: { alive: number; roster: number } | null;
 }
 
 export interface IncomingWaveSummaryItem {

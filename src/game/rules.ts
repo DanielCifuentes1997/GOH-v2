@@ -615,6 +615,14 @@ export function computeSuppliesCapacity(
   return total;
 }
 
+// Mantenimiento al amanecer: 2 de oro por cada suministro usado por encima de la capacidad
+// (por ejemplo, tras perder una granja). Las tropas no desaparecen; solo cuestan oro.
+export const ARMY_UPKEEP_PER_EXTRA_SUPPLY = 2;
+
+export function armyUpkeepCost(suppliesUsed: number, suppliesCapacity: number): number {
+  return Math.max(0, suppliesUsed - suppliesCapacity) * ARMY_UPKEEP_PER_EXTRA_SUPPLY;
+}
+
 export function computeSuppliesUsed(
   units: Array<{ unitType: AllyUnitType; alive?: boolean }>,
 ): number {

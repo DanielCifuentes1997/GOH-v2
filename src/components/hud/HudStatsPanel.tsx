@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { DIFFICULTIES } from '../../game/config';
 import { COMMANDERS, MAX_RELIC_SLOTS, WEATHERS } from '../../game/phase4Data';
-import { getControlKeyLabels } from '../../game/rules';
+import { armyUpkeepCost, getControlKeyLabels } from '../../game/rules';
 import type { GameHUDProps } from './hudProps';
 
 type HudStatsPanelProps = Pick<
@@ -250,13 +250,20 @@ export function HudStatsPanel({
             data-testid="supplies-badge"
             title="Capacidad de Suministros para sostener tropas. Construye o mejora Granjas para ampliarla."
             className={`font-semibold ${
-              hud.suppliesUsed >= hud.suppliesMax ? 'text-[#fbbf24]' : 'text-[#cbd5e1]'
+              hud.suppliesUsed > hud.suppliesMax
+                ? 'text-[#f87171]'
+                : hud.suppliesUsed >= hud.suppliesMax
+                  ? 'text-[#fbbf24]'
+                  : 'text-[#cbd5e1]'
             }`}
           >
             Suministros:{' '}
             <span className="font-mono-num font-bold">
               {hud.suppliesUsed}/{hud.suppliesMax}
             </span>
+            {hud.suppliesUsed > hud.suppliesMax && (
+              <> · -{armyUpkeepCost(hud.suppliesUsed, hud.suppliesMax)} oro al amanecer</>
+            )}
           </span>
           {hud.warBannerBuffPct > 0 ? (
             <span className="px-1.5 py-0.5 rounded bg-[#422006] border border-[#f59e0b]/50 text-[#fde047] font-bold">

@@ -33,6 +33,7 @@ import {
 import { addLordXp, applyDawnOptionBonuses, queueLordLevelUps } from './Phase4Progression';
 import { createPlacementPreviewPad } from './ProceduralModels';
 import {
+  armyUpkeepCost,
   clampToPlayableIsland,
   computeCrownBankingOnDawn,
   computeDawnCrownReward,
@@ -2300,6 +2301,8 @@ export class GameEngine {
     this.audio.playDawnFanfare();
 
     this.buildings.repairAllAtDawn(this.difficulty, this.combat);
+    const upkeep = armyUpkeepCost(this.buildings.getSuppliesUsed(), this.buildings.getSuppliesCapacity());
+    this.gold = Math.max(0, this.gold - upkeep);
     this.hero.healFullAtDawn(this.combat, this.camera, this.viewportW, this.viewportH);
     this.enemies.nextWaveHpMult = 1;
     this.nextWaveHpReduction = 0;
@@ -2323,7 +2326,8 @@ export class GameEngine {
       securedFromDay > 0
         ? `¡+${totalBanked} Coronas aseguradas (${securedFromDay} botín + ${crownBonus} noche)!`
         : `+${totalBanked} Coronas aseguradas`;
-    this.showBanner(`¡AMANECER! Castillo 100% · +${income} Oro · ${crownMsg}`, 4.0);
+    const upkeepMsg = upkeep > 0 ? ` · Mantenimiento del ejército -${upkeep} Oro` : '';
+    this.showBanner(`¡AMANECER! Castillo 100% · +${income} Oro${upkeepMsg} · ${crownMsg}`, 4.0);
     this.emitHud();
   }
 
