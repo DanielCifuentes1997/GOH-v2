@@ -11,14 +11,18 @@ import type { CombatAndFX } from './CombatAndFX';
 import { BUILDINGS, DIFFICULTIES, ENEMIES } from './config';
 import { createEnemyModel, type EnemyModelRig } from './ProceduralModels';
 import {
+  BOSS_LEAP,
   applyEnemyDamageMitigation,
+  clampLeapLanding,
   computeBossPhase,
+  predictLeapTarget,
   getChestCycleScaling,
   getDistanceDangerMultiplier,
   getGuardianPursuitRanges,
   getInfiniteEnemyScale,
   groundHeightAt,
   remoteIslandGroundHeight,
+  shouldBossLeap,
   shouldShowWildBossBar,
 } from './rules';
 import type {
@@ -80,10 +84,19 @@ export interface ActiveEnemy {
   bossVolleyCooldown: number;
   bossSummonedMinions: boolean;
   bossTelegraphing: boolean;
+  bossLeapCooldown: number;
+  bossLeap: BossLeapState | null;
   // Swamp Lake Water-Emerge Ambush animation
   emergeTimer: number;
   emergeDuration: number;
   isLakeAmbusher: boolean;
+}
+
+interface BossLeapState {
+  stage: 'windup' | 'air';
+  timer: number;
+  from: Vec2;
+  to: Vec2;
 }
 
 interface PendingSpawn {
@@ -128,6 +141,9 @@ export class EnemyManager {
   public weatherSpeedMult = 1;
   public weatherDamageMult = 1;
   public nextWaveHpMult = 1;
+  // Velocidad del héroe medida entre fotogramas; los saltos de los jefes la usan para apuntar.
+  private heroVel: Vec2 = { x: 0, z: 0 };
+  private lastHeroPos: Vec2 | null = null;
 
   constructor(biomeId: BiomeId, portals: WorldPortal[], difficulty: DifficultyId) {
     this.biomeId = biomeId;
@@ -251,6 +267,8 @@ export class EnemyManager {
       e.speed = e.baseSpeed;
       e.damage = e.baseDamage;
       if (e.isBoss) e.bossPhase = 1;
+      e.bossLeap = null;
+      e.bossLeapCooldown = BOSS_LEAP.firstCooldown;
       e.rig.root.position.copy(e.pos);
       this.updateEnemyHpBar(e);
     }
@@ -485,6 +503,8 @@ export class EnemyManager {
       bossVolleyCooldown: 5.5,
       bossSummonedMinions: false,
       bossTelegraphing: false,
+      bossLeapCooldown: BOSS_LEAP.firstCooldown,
+      bossLeap: null,
       emergeTimer: 0,
       emergeDuration: 0,
       isLakeAmbusher: false,
@@ -627,6 +647,7 @@ export class EnemyManager {
     }
 
     const soldiers = buildings.getAllAliveSoldiers().filter((s) => s.locationKey === currentLocationKey);
+    this.trackHeroVelocity(hero, dt);
 
     // 2. Update enemies in the active location
     for (let i = this.enemies.length - 1; i >= 0; i--) {
@@ -725,7 +746,8 @@ export class EnemyManager {
           onBossPhaseChange,
         );
         if (pausedForStomp) {
-          e.rig.visualGroup.scale.set(1.12, 0.88, 1.12);
+          if (e.bossLeap?.stage === 'air') e.rig.visualGroup.scale.set(1, 1, 1);
+          else e.rig.visualGroup.scale.set(1.12, 0.88, 1.12);
           e.rig.root.position.copy(e.pos);
           continue;
         } else {
@@ -952,8 +974,16 @@ export class EnemyManager {
       onBossPhaseChange?.(e, 3);
     }
 
+    if (e.bossLeap) {
+      this.updateBossLeap(e, dt, hero, soldiers, buildings, combat, audio, getGroundY);
+      return true;
+    }
+
     const inLeash = !e.isWildGuardian || Math.hypot(e.homePos.x - e.pos.x, e.homePos.z - e.pos.z) < e.leashRadius;
     const distHero = Math.hypot(hero.pos.x - e.pos.x, hero.pos.z - e.pos.z);
+    if (e.isWildGuardian && !e.bossTelegraphing && this.tryStartBossLeap(e, dt, hero, distHero, combat, getGroundY)) {
+      return true;
+    }
     const nearSoldier = soldiers.find((s) => s.alive && Math.hypot(s.pos.x - e.pos.x, s.pos.z - e.pos.z) < 9.5);
 
     // Phase 2 & 3 Ranged Fan Volley (keeps ranged/kiting players on their toes!)
@@ -1098,6 +1128,91 @@ export class EnemyManager {
     }
 
     return e.bossTelegraphing;
+  }
+
+  private trackHeroVelocity(hero: HeroDamageInterface, dt: number): void {
+    const prev = this.lastHeroPos;
+    this.lastHeroPos = { x: hero.pos.x, z: hero.pos.z };
+    if (!prev || dt <= 0) return;
+    const dx = hero.pos.x - prev.x;
+    const dz = hero.pos.z - prev.z;
+    // Un cambio de lugar (cueva, barco) no es movimiento.
+    if (Math.hypot(dx, dz) > 5) {
+      this.heroVel = { x: 0, z: 0 };
+      return;
+    }
+    const k = Math.min(1, dt * 8);
+    this.heroVel.x += (dx / dt - this.heroVel.x) * k;
+    this.heroVel.z += (dz / dt - this.heroVel.z) * k;
+  }
+
+  private tryStartBossLeap(
+    e: ActiveEnemy,
+    dt: number,
+    hero: HeroDamageInterface,
+    distHero: number,
+    combat: CombatAndFX,
+    getGroundY: (x: number, z: number) => number,
+  ): boolean {
+    e.bossLeapCooldown = Math.max(0, e.bossLeapCooldown - dt);
+    const ranges = getGuardianPursuitRanges(e.leashRadius, e.attackRange, e.locationKey, e.provokedTimer > 0);
+    const heroInSanctuary = e.locationKey === 'main' && Math.hypot(hero.pos.x, hero.pos.z) < 34;
+    const heroIsTarget =
+      hero.isAlive() &&
+      !heroInSanctuary &&
+      distHero < Math.max(ranges.aggroRange, BOSS_LEAP.maxRange) &&
+      Math.hypot(hero.pos.x - e.homePos.x, hero.pos.z - e.homePos.z) < ranges.leashRadius;
+    if (!shouldBossLeap(distHero, e.bossLeapCooldown, heroIsTarget)) return false;
+
+    const home = { x: e.homePos.x, z: e.homePos.z };
+    const to = clampLeapLanding(home, predictLeapTarget({ x: hero.pos.x, z: hero.pos.z }, this.heroVel), ranges.leashRadius);
+    e.bossLeap = { stage: 'windup', timer: BOSS_LEAP.windup, from: { x: e.pos.x, z: e.pos.z }, to };
+    e.bossLeapCooldown = BOSS_LEAP.cooldownByPhase[e.bossPhase - 1];
+    e.rig.root.rotation.y = Math.atan2(to.x - e.pos.x, to.z - e.pos.z);
+    combat.spawnGroundRing(to.x, getGroundY(to.x, to.z), to.z, BOSS_LEAP.radius, 0xff2b3a, BOSS_LEAP.windup + BOSS_LEAP.airTime, undefined, true);
+    return true;
+  }
+
+  private updateBossLeap(
+    e: ActiveEnemy,
+    dt: number,
+    hero: HeroDamageInterface,
+    soldiers: AlliedSoldier[],
+    buildings: BuildingSystem,
+    combat: CombatAndFX,
+    audio: AudioManager,
+    getGroundY: (x: number, z: number) => number,
+  ): void {
+    const leap = e.bossLeap!;
+    leap.timer -= dt;
+    if (leap.stage === 'windup') {
+      if (leap.timer <= 0) {
+        leap.stage = 'air';
+        leap.timer = BOSS_LEAP.airTime;
+      }
+      return;
+    }
+
+    const t = Math.min(1, 1 - leap.timer / BOSS_LEAP.airTime);
+    e.pos.x = leap.from.x + (leap.to.x - leap.from.x) * t;
+    e.pos.z = leap.from.z + (leap.to.z - leap.from.z) * t;
+    e.pos.y = getGroundY(e.pos.x, e.pos.z) + Math.sin(t * Math.PI) * BOSS_LEAP.arcHeight;
+    if (t < 1) return;
+
+    e.pos.y = getGroundY(e.pos.x, e.pos.z);
+    e.bossLeap = null;
+    audio.playBossStomp();
+    combat.addShake(0.5);
+    combat.spawnBurst(new THREE.Vector3(e.pos.x, e.pos.y + 0.8, e.pos.z), 0xff6b35, 24, 9.5, 1.2, 0.55);
+    const dmg = Math.round(e.damage * BOSS_LEAP.damageMult);
+    if (hero.isAlive() && Math.hypot(hero.pos.x - e.pos.x, hero.pos.z - e.pos.z) <= BOSS_LEAP.radius) {
+      hero.takeDamage(dmg);
+    }
+    for (const sol of soldiers) {
+      if (sol.alive && Math.hypot(sol.pos.x - e.pos.x, sol.pos.z - e.pos.z) <= BOSS_LEAP.radius) {
+        buildings.damageSoldier(sol, Math.round(dmg * 0.85), combat);
+      }
+    }
   }
 
   /**

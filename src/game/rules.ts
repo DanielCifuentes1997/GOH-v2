@@ -898,6 +898,47 @@ export function computeBossPhase(hp: number, maxHp: number): 1 | 2 | 3 {
   return 1;
 }
 
+// Salto anunciado de los jefes de cofre: castiga mantener distancia sin moverse, se esquiva saliendo del círculo.
+export const BOSS_LEAP = {
+  minRange: 9,
+  maxRange: 24,
+  windup: 1.0,
+  airTime: 0.5,
+  radius: 4.5,
+  arcHeight: 5,
+  damageMult: 1.4,
+  // Apunta a donde va a estar el héroe si sigue en línea recta (parte del recorrido, con tope).
+  leadFactor: 0.85,
+  maxLead: 16,
+  firstCooldown: 3.5,
+  cooldownByPhase: [6.5, 5.5, 4.5],
+} as const;
+
+export function shouldBossLeap(distToHero: number, cooldown: number, heroIsTarget: boolean): boolean {
+  return heroIsTarget && cooldown <= 0 && distToHero >= BOSS_LEAP.minRange && distToHero <= BOSS_LEAP.maxRange;
+}
+
+export function predictLeapTarget(heroPos: Vec2, heroVel: Vec2): Vec2 {
+  const t = BOSS_LEAP.windup + BOSS_LEAP.airTime;
+  let lx = heroVel.x * t * BOSS_LEAP.leadFactor;
+  let lz = heroVel.z * t * BOSS_LEAP.leadFactor;
+  const len = Math.hypot(lx, lz);
+  if (len > BOSS_LEAP.maxLead) {
+    lx = (lx / len) * BOSS_LEAP.maxLead;
+    lz = (lz / len) * BOSS_LEAP.maxLead;
+  }
+  return { x: heroPos.x + lx, z: heroPos.z + lz };
+}
+
+// El jefe nunca aterriza fuera de su zona.
+export function clampLeapLanding(home: Vec2, target: Vec2, maxRadius: number): Vec2 {
+  const dx = target.x - home.x;
+  const dz = target.z - home.z;
+  const d = Math.hypot(dx, dz);
+  if (d <= maxRadius || d === 0) return { x: target.x, z: target.z };
+  return { x: home.x + (dx / d) * maxRadius, z: home.z + (dz / d) * maxRadius };
+}
+
 /**
  * Applies role-specific damage mitigation (e.g., Shieldbearer cuts ranged arrow/bolt
  * damage by 45%, while taking full melee, magic, and siege cannon damage).
