@@ -239,6 +239,23 @@ export class EnemyManager {
     }
   }
 
+  // Cuando el héroe deja una zona, sus guardianes vuelven de inmediato a su puesto con la vida completa,
+  // para que no queden lejos de su puesto y crucen la aldea al volver.
+  public resetGuardiansAtHome(locationKey: string): void {
+    for (const e of this.enemies) {
+      if (!e.alive || !e.isWildGuardian || e.locationKey !== locationKey) continue;
+      e.pos.copy(e.homePos);
+      e.knockbackVel.set(0, 0, 0);
+      e.provokedTimer = 0;
+      e.hp = e.maxHp;
+      e.speed = e.baseSpeed;
+      e.damage = e.baseDamage;
+      if (e.isBoss) e.bossPhase = 1;
+      e.rig.root.position.copy(e.pos);
+      this.updateEnemyHpBar(e);
+    }
+  }
+
   public setActiveLocation(locationKey: string): void {
     for (const e of this.enemies) {
       e.rig.root.visible = e.alive && e.locationKey === locationKey;

@@ -1785,6 +1785,10 @@ export function sanitizeSavedActiveRun(raw: unknown): SavedActiveRun | null {
         : 0,
     lordUpgrades: validUpgrades,
     pendingLordChoices: validPendingChoices,
+    queuedLordLevelUps:
+      typeof src.queuedLordLevelUps === 'number' && Number.isFinite(src.queuedLordLevelUps)
+        ? Math.max(0, Math.floor(src.queuedLordLevelUps))
+        : 0,
     weatherId: validWeather,
     eventSuppliesBonus: Number(src.eventSuppliesBonus) || 0,
     eventHeroMaxHpBonus: Number(src.eventHeroMaxHpBonus) || 0,

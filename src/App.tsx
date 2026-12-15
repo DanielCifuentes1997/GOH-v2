@@ -217,7 +217,8 @@ export default function App() {
 
   const handleChooseLordUpgrade = (upgradeId: LordUpgradeId) => {
     engineRef.current?.chooseLordUpgrade(upgradeId);
-    setShowLordLevelUp(false);
+    // Si quedan más mejoras por elegir, la ventana sigue abierta con la siguiente.
+    setShowLordLevelUp((hud?.pendingLordUpgrades ?? 1) > 1);
   };
 
   const handleBuyWeapon = (weaponId: WeaponId) => {

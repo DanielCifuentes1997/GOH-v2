@@ -30,7 +30,7 @@ import {
   RELICS,
   WEATHERS,
 } from './phase4Data';
-import { addLordXp, applyDawnOptionBonuses } from './Phase4Progression';
+import { addLordXp, applyDawnOptionBonuses, queueLordLevelUps } from './Phase4Progression';
 import { createPlacementPreviewPad } from './ProceduralModels';
 import {
   clampToPlayableIsland,
@@ -233,6 +233,8 @@ export class GameEngine {
   private lordXp = 0;
   private lordUpgrades: Partial<Record<LordUpgradeId, number>> = {};
   private pendingLordChoices: LordUpgradeId[] = [];
+  // Niveles subidos cuya mejora todavía no se ofreció: se ofrecen una tras otra para que ninguna se pierda.
+  private queuedLordLevelUps = 0;
   private weatherId: WeatherId = 'clear';
   private activeDawnEvent: DawnEventConfig | null = null;
   private seenDawnEventIds: string[] = [];
@@ -491,6 +493,7 @@ export class GameEngine {
     this.lordXp = 0;
     this.lordUpgrades = {};
     this.pendingLordChoices = [];
+    this.queuedLordLevelUps = 0;
     this.weatherId = 'clear';
     this.weatherFX.setWeather('clear');
     this.activeDawnEvent = null;
@@ -555,6 +558,7 @@ export class GameEngine {
       lordXp: this.lordXp,
       lordUpgrades: { ...this.lordUpgrades },
       pendingLordChoices: [...this.pendingLordChoices],
+      queuedLordLevelUps: this.queuedLordLevelUps,
       weatherId: this.weatherId,
       eventSuppliesBonus: this.eventBonuses.supplies,
       eventHeroMaxHpBonus: this.eventBonuses.heroMaxHp,
@@ -607,6 +611,7 @@ export class GameEngine {
     this.lordXp = progress.lordXp;
     this.lordUpgrades = progress.lordUpgrades;
     this.pendingLordChoices = progress.pendingLordChoices;
+    this.queuedLordLevelUps = progress.queuedLordLevelUps;
     this.weatherId = progress.weatherId;
     this.weatherFX.setWeather(this.weatherId);
     this.eventBonuses = progress.eventBonuses;
@@ -914,10 +919,13 @@ export class GameEngine {
   private grantLordXp(amount: number, worldPos?: THREE.Vector3): void {
     if (amount <= 0) return;
     const result = addLordXp(this.lordLevel, this.lordXp, amount);
+    const levelsGained = result.level - this.lordLevel;
     this.lordLevel = result.level;
     this.lordXp = result.xp;
     if (result.leveledUp) {
-      if (this.pendingLordChoices.length === 0) {
+      const queue = queueLordLevelUps(this.pendingLordChoices.length > 0, this.queuedLordLevelUps, levelsGained);
+      this.queuedLordLevelUps = queue.queued;
+      if (queue.showNewChoice) {
         this.pendingLordChoices = rollLordUpgradeChoices(this.lordUpgrades);
       }
       this.audio.playUpgrade();
@@ -1003,6 +1011,10 @@ export class GameEngine {
     if (!this.pendingLordChoices.includes(upgradeId)) return;
     this.lordUpgrades[upgradeId] = (this.lordUpgrades[upgradeId] ?? 0) + 1;
     this.pendingLordChoices = [];
+    if (this.queuedLordLevelUps > 0) {
+      this.queuedLordLevelUps -= 1;
+      this.pendingLordChoices = rollLordUpgradeChoices(this.lordUpgrades);
+    }
 
     if (upgradeId === 'granary_charter') {
       this.addGold(16, this.hero.pos, false);
@@ -1856,6 +1868,7 @@ export class GameEngine {
 
     this.cancelWallMode();
     this.wallMenuOpen = false;
+    this.enemies.resetGuardiansAtHome(this.getCurrentLocationKey());
     this.location = { kind: 'cave', caveId };
     this.selectedFoundationId = null;
     this.placingFoundation = false;
@@ -1882,6 +1895,7 @@ export class GameEngine {
 
   private exitCaveToSurface(): void {
     if (this.location.kind !== 'cave') return;
+    this.enemies.resetGuardiansAtHome(this.location.caveId);
     const cave = this.world.getCaveById(this.location.caveId);
     const parentLoc = cave?.parentLocation ?? 'main';
 
@@ -1941,6 +1955,7 @@ export class GameEngine {
 
     const plan = planVoyage(destId, this.world, this.biomeId);
     if (!plan) return;
+    this.enemies.resetGuardiansAtHome(this.getCurrentLocationKey());
     this.sailing = {
       targetId: destId,
       startPos: this.world.boatGroup.position.clone(),
@@ -2524,6 +2539,7 @@ export class GameEngine {
             () => {
               // If hero fell inside a cave or remote island, respawn safely at Main Island Castle
               if (this.location.kind !== 'main') {
+                this.enemies.resetGuardiansAtHome(this.getCurrentLocationKey());
                 this.location = { kind: 'main' };
                 this.world.setActiveCaveRoom(null);
                 this.buildings.root.visible = true;
@@ -2866,6 +2882,7 @@ export class GameEngine {
       lordXp: this.lordXp,
       lordXpToNext: getXpRequiredForLordLevel(this.lordLevel),
       pendingLordChoices: [...this.pendingLordChoices],
+      pendingLordUpgrades: (this.pendingLordChoices.length > 0 ? 1 : 0) + this.queuedLordLevelUps,
       lordUpgrades: { ...this.lordUpgrades },
       weatherId: this.weatherId,
       weatherName: WEATHERS[this.weatherId].name,

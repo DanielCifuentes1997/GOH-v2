@@ -249,11 +249,15 @@ export class WallSystem {
     return healed;
   }
 
-  // Daña un tramo; al llegar a cero queda un hueco en la muralla.
+  // Daña un tramo; al llegar a cero queda un hueco y su torreón vuelve al inventario con su arma.
   damageSegment(segment: WallSegmentState, amount: number): void {
     if (segment.hp <= 0 || amount <= 0) return;
     segment.hp = Math.max(0, segment.hp - amount);
     if (segment.hp === 0) {
+      const index = this.segments.indexOf(segment);
+      for (const t of this.turrets) {
+        if (t.segmentIndex === index) t.segmentIndex = null;
+      }
       this.rebuildMeshes();
       this.onSegmentDestroyed?.(segment);
     }
@@ -440,7 +444,8 @@ export class WallSystem {
       const weapon = isTowerWeapon(st.weapon) ? st.weapon : null;
       const index = st.segmentIndex;
       const taken = this.turrets.some((t) => t.segmentIndex === index);
-      const validIndex = index !== null && !taken && this.segments[index] && !this.segments[index].isGate ? index : null;
+      const seg = index !== null ? this.segments[index] : undefined;
+      const validIndex = index !== null && !taken && seg && !seg.isGate && seg.hp > 0 ? index : null;
       this.turrets.push({
         id: this.nextTurretId++,
         segmentIndex: validIndex,

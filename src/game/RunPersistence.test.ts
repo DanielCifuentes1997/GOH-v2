@@ -73,6 +73,7 @@ test('una partida antigua sin datos de comandante, reliquias ni Señor carga con
     lordXp: 0,
     lordUpgrades: {},
     pendingLordChoices: [],
+    queuedLordLevelUps: 0,
     weatherId: 'clear',
     eventBonuses: { supplies: 0, heroMaxHp: 0, allyDamage: 0, allyHp: 0, towerDamage: 0 },
     nextWaveHpReduction: 0,

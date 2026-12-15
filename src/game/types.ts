@@ -648,6 +648,7 @@ export interface DayCheckpoint {
   lordXp?: number;
   lordUpgrades?: Partial<Record<LordUpgradeId, number>>;
   pendingLordChoices?: LordUpgradeId[];
+  queuedLordLevelUps?: number;
   weatherId?: WeatherId;
   eventSuppliesBonus?: number;
   eventHeroMaxHpBonus?: number;
@@ -863,6 +864,7 @@ export interface HudSnapshot {
   lordXp: number;
   lordXpToNext: number;
   pendingLordChoices: LordUpgradeId[];
+  pendingLordUpgrades: number;
   lordUpgrades: Partial<Record<LordUpgradeId, number>>;
   weatherId: WeatherId;
   weatherName: string;

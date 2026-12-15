@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import * as THREE from 'three';
 import { BuildingSystem } from './BuildingSystem';
 import { EnemyManager } from './EnemyManager';
+import { getBiomeMapLayout } from './config';
 import { groundHeightAt } from './rules';
 import { fakeAudio as audio, fakeCombat as combat, installCanvasStub } from './testing/browserStubs';
 import type { EnemyType, Vec2, WaveDefinition } from './types';
@@ -123,4 +124,17 @@ test('la puerta también frena a los enemigos: con el doble de vida aguanta más
 
   const long = simulate('orc', 60, undefined, true);
   if (long.everInside) assert.equal(long.gapWhenEntering, true);
+});
+
+test('al dejar una zona, sus guardianes vuelven a su puesto con la vida completa', () => {
+  const enemies = new EnemyManager('emerald', [portal], 'normal');
+  enemies.spawnWildGuardians(getBiomeMapLayout('emerald').outerZones);
+  const g = enemies.enemies.find((e) => e.isWildGuardian && e.locationKey === 'main')!;
+  g.pos.set(g.homePos.x + 40, 0, g.homePos.z - 25);
+  g.hp = 1;
+  g.provokedTimer = 5;
+  enemies.resetGuardiansAtHome('main');
+  assert.equal(g.pos.distanceTo(g.homePos), 0);
+  assert.equal(g.hp, g.maxHp);
+  assert.equal(g.provokedTimer, 0);
 });

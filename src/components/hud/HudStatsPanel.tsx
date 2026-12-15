@@ -268,6 +268,17 @@ export function HudStatsPanel({
         </div>
       )}
 
+      {touchMode && hud.pendingLordUpgrades > 0 && (
+        <button
+          type="button"
+          data-testid="touch-lord-levelup-btn"
+          onClick={onOpenLordLevelUp}
+          className="mt-1 w-full rounded bg-[#a16207] border border-[#fde047] px-2 py-1 text-[11px] font-bold text-[#fef9c3]"
+        >
+          ¡Elegir {hud.pendingLordUpgrades > 1 ? `${hud.pendingLordUpgrades} mejoras` : 'mejora'} del Señor!
+        </button>
+      )}
+
       {/* Phase 4 Compact Strip: Lord Level/XP (or [L] Upgrade), Relics (X/6), Commander & Dynamic Weather (Desktop only) */}
       {!touchMode && (
         <div className="hidden sm:block pt-1.5 border-t border-white/10 space-y-1.5 text-[10px]">
@@ -283,7 +294,7 @@ export function HudStatsPanel({
                 }}
                 className="rounded bg-[#a16207] hover:bg-[#ca8a04] border border-[#fde047] px-2 py-0.5 font-bold text-[#fef9c3] cursor-pointer whitespace-nowrap"
               >
-                [L] ¡Subir Nv.{hud.lordLevel}!
+                [L] ¡Elegir {hud.pendingLordUpgrades > 1 ? `${hud.pendingLordUpgrades} mejoras` : 'mejora'}!
               </button>
             ) : (
               <div className="flex-1 min-w-0">

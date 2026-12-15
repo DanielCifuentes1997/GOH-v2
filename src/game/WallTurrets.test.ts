@@ -60,6 +60,8 @@ test('solo disparan los torreones colocados, armados y con su tramo en pie', () 
   assert.equal(wall.activeTurrets().length, 2);
   wall.damageSegment(wall.segments[9], 99999);
   assert.deepEqual(wall.activeTurrets().map((t) => t.buildingType), ['archer']);
+  assert.equal(wall.turrets[1].segmentIndex, null, 'el torreón del tramo caído vuelve al inventario');
+  assert.equal(wall.turrets[1].buildingType, 'cannon', 'y conserva su arma');
   wall.upgradeTurret(wall.turrets[0].id);
   assert.equal(wall.turrets[0].level, 2);
 });
