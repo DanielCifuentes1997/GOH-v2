@@ -898,6 +898,7 @@ export interface WallInfo {
   segments: number;
   ownedSegments: number;
   segmentMaxHp: number;
+  nextLevelSegmentHp: number | null;
   repairCost: number;
   upgradeCost: number | null;
   nextLevelCastleRequired: number | null;

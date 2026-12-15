@@ -183,6 +183,7 @@ export class GameEngine {
   private wallDraftPrevCamDistance: number | null = null;
   private wallMenuOpen = false;
   private turretPlacing = false;
+  private turretPlacingPrevCamDistance: number | null = null;
 
   // Game State Machine
   private screen: GameScreenState = 'title';
@@ -476,6 +477,7 @@ export class GameEngine {
     this.wallDraftPrevCamDistance = null;
     this.wallMenuOpen = false;
     this.turretPlacing = false;
+    this.turretPlacingPrevCamDistance = null;
     this.completedMissionIds.clear();
     this.dayCheckpoint = null;
     this.chestRespawnCycle = 0;
@@ -1242,7 +1244,7 @@ export class GameEngine {
     }
 
     this.cancelWallMode();
-    this.turretPlacing = false;
+    this.setTurretPlacing(false);
     this.phase = 'night';
     this.selectedFoundationId = null;
     this.placingFoundation = false;
@@ -1424,7 +1426,7 @@ export class GameEngine {
   public closeWallMenu(): void {
     if (!this.wallMenuOpen) return;
     this.wallMenuOpen = false;
-    this.turretPlacing = false;
+    this.setTurretPlacing(false);
     this.emitHud();
   }
 
@@ -1448,16 +1450,28 @@ export class GameEngine {
   // Modo colocar: tocar un tramo pone un torreón del inventario o lo devuelve si ya había uno.
   public toggleTurretPlacing(): void {
     if (this.turretPlacing) {
-      this.turretPlacing = false;
+      this.setTurretPlacing(false);
     } else if (this.phase !== 'day') {
       this.showBanner('Solo puedes mover torreones durante el Día', 2.4);
     } else if (this.buildings.wall.turrets.length === 0) {
       this.showBanner('Primero compra un torreón', 2.2);
     } else {
-      this.turretPlacing = true;
-      this.showBanner('Toca un tramo de la muralla para poner o quitar un torreón', 3.0);
+      this.setTurretPlacing(true);
     }
     this.emitHud();
+  }
+
+  // Al colocar torreones la cámara se aleja para ver toda la muralla y vuelve a su distancia al terminar.
+  private setTurretPlacing(on: boolean): void {
+    if (on === this.turretPlacing) return;
+    this.turretPlacing = on;
+    if (on) {
+      this.turretPlacingPrevCamDistance = this.cameraRig.distance;
+      this.cameraRig.distance = Math.max(this.cameraRig.distance, 48);
+    } else if (this.turretPlacingPrevCamDistance !== null) {
+      this.cameraRig.distance = this.turretPlacingPrevCamDistance;
+      this.turretPlacingPrevCamDistance = null;
+    }
   }
 
   private handleWallClick(object: THREE.Object3D, instanceId: number | null): void {
@@ -1470,6 +1484,7 @@ export class GameEngine {
     const result = segmentIndex === null ? 'invalid' : wall.toggleTurretAt(segmentIndex);
     if (result === 'none-available') this.showBanner('No te quedan torreones en el inventario', 2.2);
     else if (result === 'invalid') this.showBanner('La puerta no lleva torreón', 2.0);
+    else if (result === 'placed' && wall.turrets.every((t) => t.segmentIndex !== null)) this.setTurretPlacing(false);
     this.emitHud();
   }
 
@@ -1656,6 +1671,7 @@ export class GameEngine {
       segments: wall.segments.length,
       ownedSegments: wall.ownedSegments,
       segmentMaxHp: wallSegmentMaxHp(wall.level, false),
+      nextLevelSegmentHp: wall.level < 3 ? wallSegmentMaxHp(wall.level + 1, false) : null,
       repairCost: wall.hasWall() ? wallRepairCost(wall.segments, wall.level) : 0,
       upgradeCost: wallUpgradeCost(wall.level, this.buildings.castleLevel),
       nextLevelCastleRequired: nextLevel <= 3 ? nextLevel : null,
@@ -1767,6 +1783,7 @@ export class GameEngine {
     this.selectedFoundationId = id;
     if (id) {
       this.wallMenuOpen = false;
+      this.setTurretPlacing(false);
       this.placingFoundation = false;
       this.placementGhost.group.visible = false;
       this.boatMenuOpen = false;
@@ -1868,6 +1885,7 @@ export class GameEngine {
 
     this.cancelWallMode();
     this.wallMenuOpen = false;
+    this.setTurretPlacing(false);
     this.enemies.resetGuardiansAtHome(this.getCurrentLocationKey());
     this.location = { kind: 'cave', caveId };
     this.selectedFoundationId = null;
@@ -1948,6 +1966,7 @@ export class GameEngine {
 
     this.cancelWallMode();
     this.wallMenuOpen = false;
+    this.setTurretPlacing(false);
     this.boatMenuOpen = false;
     this.selectedFoundationId = null;
     this.placingFoundation = false;
@@ -2967,7 +2986,7 @@ export class GameEngine {
     if (this.wallDraft) {
       this.cancelWallMode();
     } else if (this.turretPlacing) {
-      this.turretPlacing = false;
+      this.setTurretPlacing(false);
       this.emitHud();
     } else if (this.wallMenuOpen) {
       this.closeWallMenu();
