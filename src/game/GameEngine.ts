@@ -113,6 +113,7 @@ import {
   wallBuildCost,
   wallRepairCost,
   wallSegmentMaxHp,
+  wallDefenseCounts,
   wallUpgradeCost,
   type WallLayoutCheck,
 } from './WallPlan';
@@ -648,12 +649,22 @@ export class GameEngine {
     }
   }
 
+  // Defensas que ve la facción enemiga para adaptar su oleada: edificios, muralla y torreones armados.
   private getMainBuildingCounts(): Partial<Record<BuildingType, number>> {
     const counts: Partial<Record<BuildingType, number>> = {};
     for (const f of this.buildings.foundations) {
       if (f.buildingType && f.level > 0) {
         counts[f.buildingType] = (counts[f.buildingType] ?? 0) + 1;
       }
+    }
+    const wall = this.buildings.wall;
+    const wallCounts = wallDefenseCounts(
+      wall.hasWall(),
+      wall.level,
+      wall.activeTurrets().map((t) => t.buildingType),
+    );
+    for (const [type, n] of Object.entries(wallCounts) as Array<[BuildingType, number]>) {
+      counts[type] = (counts[type] ?? 0) + n;
     }
     return counts;
   }

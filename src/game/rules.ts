@@ -27,6 +27,7 @@ import {
   RELICS,
   RELIC_ORDER,
 } from './phase4Data';
+import { distanceDangerMultiplier } from './maps/guardedLoot';
 import type {
   AllyUnitType,
   BiomeId,
@@ -545,12 +546,7 @@ export function getDangerZoneAt(
 }
 
 export function getDistanceDangerMultiplier(x: number, z: number, locationKind: 'main' | 'cave' | 'island'): number {
-  if (locationKind !== 'main') return 1.0;
-  const r = Math.hypot(x, z);
-  if (r < DANGER_RING_RADII.safeEnd) return 1.0;
-  if (r < DANGER_RING_RADII.frontierEnd) return 1.05;
-  if (r < DANGER_RING_RADII.wildsEnd) return 1.24;
-  return 1.5;
+  return distanceDangerMultiplier(x, z, locationKind, DANGER_RING_RADII);
 }
 
 export function shouldShowSoloDangerWarning(tier: DangerZoneTier, squadCount: number): boolean {

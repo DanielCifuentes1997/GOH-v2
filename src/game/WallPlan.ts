@@ -1,6 +1,6 @@
 import { BIOMES } from './config';
 import { groundHeightAt } from './rules';
-import type { BiomeId, ObstacleCircle, Vec2 } from './types';
+import type { BiomeId, BuildingType, ObstacleCircle, Vec2 } from './types';
 
 export const WALL_SEGMENT_LENGTH = 4;
 // Precio de un tramo según el nivel de la muralla (1, 2, 3): lo mismo cuesta construirlo que repararlo.
@@ -21,6 +21,23 @@ export const WALL_GATE_HP_MULT = 2;
 export const WALL_TURRET_COST = 40;
 export const WALL_TURRET_CAP = [4, 6, 8] as const;
 export const WALL_TURRET_RANGE_BONUS = 1.15;
+// Cuántas defensas "vale" la muralla para la reacción de la facción enemiga, según su nivel.
+export const WALL_ADAPTATION_WEIGHT = [3, 4, 5] as const;
+
+// Lo que la facción enemiga ve de la muralla: la muralla cuenta como varias defensas según su nivel y cada
+// torreón colocado y armado cuenta como la torre que lleva.
+export function wallDefenseCounts(
+  hasWall: boolean,
+  level: number,
+  armedTurretWeapons: BuildingType[],
+): Partial<Record<BuildingType, number>> {
+  if (!hasWall) return {};
+  const counts: Partial<Record<BuildingType, number>> = {
+    wall: WALL_ADAPTATION_WEIGHT[Math.max(0, Math.min(2, level - 1))],
+  };
+  for (const weapon of armedTurretWeapons) counts[weapon] = (counts[weapon] ?? 0) + 1;
+  return counts;
+}
 
 const CASTLE_CLEAR_RADIUS = 8.4;
 const FOUNDATION_CLEAR_RADIUS = 2.55;

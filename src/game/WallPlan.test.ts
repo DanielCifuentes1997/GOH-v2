@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { generateWaveDefinition } from './rules';
 import type { Vec2 } from './types';
 import {
   WALL_HALF_THICKNESS,
@@ -11,6 +12,7 @@ import {
   wallBuildCost,
   wallRepairCost,
   wallSegmentMaxHp,
+  wallDefenseCounts,
   wallUpgradeCost,
   type WallSiteContext,
 } from './WallPlan';
@@ -163,4 +165,21 @@ test('el choque empuja fuera de la muralla y la puerta solo deja pasar a los ali
   const gateMid = { x: (segments[0].a.x + segments[0].b.x) / 2, z: (segments[0].a.z + segments[0].b.z) / 2 };
   assert.deepEqual(resolveWallCollision(gateMid.x, gateMid.z, 0.5, segments, true), gateMid);
   assert.notDeepEqual(resolveWallCollision(gateMid.x, gateMid.z, 0.5, segments, false), gateMid);
+});
+
+test('la facción enemiga ve la muralla nueva y reacciona con brutos y pirómanos cuando domina la defensa', () => {
+  assert.deepEqual(wallDefenseCounts(false, 1, []), {});
+  assert.deepEqual(wallDefenseCounts(true, 2, ['archer', 'archer', 'cannon']), { wall: 4, archer: 2, cannon: 1 });
+
+  const withWall = generateWaveDefinition('emerald', 3, false, 'normal', { ...wallDefenseCounts(true, 1, []), archer: 1 });
+  assert.equal(withWall.adaptation?.id, 'anti_wall');
+  assert.ok(withWall.groups.some((g) => g.type === 'brute'));
+
+  const turretsDominate = generateWaveDefinition('emerald', 3, false, 'normal', {
+    ...wallDefenseCounts(true, 1, ['archer', 'archer', 'archer', 'archer']),
+    archery_camp: 1,
+  });
+  assert.equal(turretsDominate.adaptation?.id, 'anti_archer', 'si dominan los arqueros, la reacción es a los arqueros');
+
+  assert.equal(generateWaveDefinition('emerald', 3, false, 'normal', { farm: 2 }).adaptation, null);
 });
