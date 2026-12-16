@@ -55,6 +55,7 @@ export interface RunProgress {
   lordXp: number;
   lordUpgrades: Partial<Record<LordUpgradeId, number>>;
   pendingLordChoices: LordUpgradeId[];
+  queuedLordLevelUps: number;
   weatherId: WeatherId;
   eventBonuses: Phase4EventAccumulatedBonuses;
   nextWaveHpReduction: number;
@@ -72,6 +73,7 @@ export function readRunProgress(saved: DayCheckpoint, fallbackCommanderId: Comma
     lordXp: saved.lordXp ?? 0,
     lordUpgrades: saved.lordUpgrades ? { ...saved.lordUpgrades } : {},
     pendingLordChoices: saved.pendingLordChoices ? [...saved.pendingLordChoices] : [],
+    queuedLordLevelUps: saved.queuedLordLevelUps ?? 0,
     weatherId: saved.weatherId ?? 'clear',
     eventBonuses: {
       supplies: saved.eventSuppliesBonus ?? 0,

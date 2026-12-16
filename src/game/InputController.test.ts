@@ -32,6 +32,8 @@ function fakeHost(state: FakeState): InputHost {
     isModalPaused: () => state.modalPaused,
     getControlScheme: () => state.scheme,
     isPlacingFoundation: () => state.placing,
+    isWallMode: () => false,
+    wallPointer: () => {},
     isSailing: () => state.sailing,
     getLocationKind: () => 'main',
     getClickProxies: () => [],
@@ -45,6 +47,7 @@ function fakeHost(state: FakeState): InputHost {
     commitPlacement: log('commit'),
     cancelPlacement: log('cancel'),
     toggleFoundationSelection: (fid) => state.calls.push(`select:${fid}`),
+    wallClicked: () => state.calls.push('wall'),
     clearSelection: log('clearSelection'),
     clearSelectionAndBoatMenu: log('clearSelectionAndBoatMenu'),
   };
@@ -94,6 +97,7 @@ test('esquema WASD: cada tecla dispara la misma acción que en el código origin
     KeyX: 'squadOrder:charge',
     KeyC: 'squadOrder:hold',
     KeyV: 'squadOrder:retreat',
+    KeyU: 'squadOrder:wall',
   };
   for (const [code, action] of Object.entries(expected)) {
     const r = resolveGameplayKey(code, 'wasd');
@@ -119,6 +123,7 @@ test('esquema Flechas: cada tecla dispara la misma acción que en el código ori
     KeyX: 'squadOrder:charge',
     KeyH: 'squadOrder:hold',
     KeyJ: 'squadOrder:retreat',
+    KeyU: 'squadOrder:wall',
   };
   for (const [code, action] of Object.entries(expected)) {
     const r = resolveGameplayKey(code, 'classic');

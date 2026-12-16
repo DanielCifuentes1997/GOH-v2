@@ -137,7 +137,7 @@ export interface DangerZoneInfo {
   accentColor: string;
 }
 
-export type SquadOrder = 'follow' | 'charge' | 'hold' | 'retreat';
+export type SquadOrder = 'follow' | 'charge' | 'hold' | 'retreat' | 'wall';
 
 export interface Vec2 {
   x: number;
@@ -479,12 +479,7 @@ export interface ControlKeyLabels {
   night: string;
   mute: string;
   camera: string;
-  orders: {
-    follow: string;
-    charge: string;
-    hold: string;
-    retreat: string;
-  };
+  orders: Record<SquadOrder, string>;
   summaryLine: string;
 }
 
@@ -648,6 +643,7 @@ export interface DayCheckpoint {
   lordXp?: number;
   lordUpgrades?: Partial<Record<LordUpgradeId, number>>;
   pendingLordChoices?: LordUpgradeId[];
+  queuedLordLevelUps?: number;
   weatherId?: WeatherId;
   eventSuppliesBonus?: number;
   eventHeroMaxHpBonus?: number;
@@ -658,6 +654,24 @@ export interface DayCheckpoint {
   pendingCrowns?: number;
   lakeAmbushTriggeredCycle?: number;
   equippedWeapon?: WeaponId;
+  wall?: SavedWallState;
+}
+
+export interface SavedWallState {
+  gate: Vec2;
+  path: Vec2[];
+  level: number;
+  ownedSegments: number;
+  gateOwned: boolean;
+  // Vida de cada tramo como fracción de su máximo (0 a 1), para que cambiar el balance no dañe partidas guardadas.
+  segmentHealth: number[];
+  turrets?: SavedWallTurret[];
+}
+
+export interface SavedWallTurret {
+  segmentIndex: number | null;
+  weapon: BuildingType | null;
+  level: number;
 }
 
 export interface SavedActiveRun extends DayCheckpoint {
@@ -691,6 +705,8 @@ export interface SelectedFoundationInfo {
   maxHp: number;
   screenX: number;
   screenY: number;
+  // Tropas vivas contra la plantilla del nivel; null si no es un edificio de ejército.
+  troops: { alive: number; roster: number } | null;
 }
 
 export interface IncomingWaveSummaryItem {
@@ -845,6 +861,7 @@ export interface HudSnapshot {
   lordXp: number;
   lordXpToNext: number;
   pendingLordChoices: LordUpgradeId[];
+  pendingLordUpgrades: number;
   lordUpgrades: Partial<Record<LordUpgradeId, number>>;
   weatherId: WeatherId;
   weatherName: string;
@@ -855,4 +872,56 @@ export interface HudSnapshot {
   musicMuted: boolean;
   terrainRegion: TerrainRegionInfo;
   controlScheme: ControlScheme;
+  wallDraft: WallDraftInfo | null;
+  wall: WallInfo;
+}
+
+export interface WallDraftInfo {
+  stage: 'gate' | 'path';
+  segments: number;
+  cap: number;
+  cost: number;
+  ownedSegments: number;
+  closed: boolean;
+  valid: boolean;
+  canAfford: boolean;
+  reason: string | null;
+  rebuilding: boolean;
+}
+
+export interface WallInfo {
+  exists: boolean;
+  level: number;
+  segments: number;
+  ownedSegments: number;
+  segmentMaxHp: number;
+  nextLevelSegmentHp: number | null;
+  repairCost: number;
+  upgradeCost: number | null;
+  nextLevelCastleRequired: number | null;
+  damagedSegments: number;
+  destroyedSegments: number;
+  menuOpen: boolean;
+  turretCap: number;
+  turretCost: number;
+  turretPlacing: boolean;
+  turretsInInventory: number;
+  turrets: WallTurretInfo[];
+  weaponOptions: TurretWeaponOption[];
+}
+
+export interface WallTurretInfo {
+  id: number;
+  placed: boolean;
+  weapon: BuildingType | null;
+  weaponName: string | null;
+  level: number;
+  upgradeCost: number | null;
+  active: boolean;
+}
+
+export interface TurretWeaponOption {
+  type: BuildingType;
+  name: string;
+  cost: number;
 }

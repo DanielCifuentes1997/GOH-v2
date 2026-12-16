@@ -8,6 +8,6 @@ const BIOME_MAP_BUILDERS: Record<BiomeId, (biomeId: BiomeId) => BiomeMapLayout> 
   crater: buildSharedIslandLayout,
 };
 
-export function getBiomeMapLayout(biomeId: BiomeId): BiomeMapLayout {
+export function buildBiomeMapLayout(biomeId: BiomeId): BiomeMapLayout {
   return BIOME_MAP_BUILDERS[biomeId](biomeId);
 }

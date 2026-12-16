@@ -217,7 +217,8 @@ export default function App() {
 
   const handleChooseLordUpgrade = (upgradeId: LordUpgradeId) => {
     engineRef.current?.chooseLordUpgrade(upgradeId);
-    setShowLordLevelUp(false);
+    // Si quedan más mejoras por elegir, la ventana sigue abierta con la siguiente.
+    setShowLordLevelUp((hud?.pendingLordUpgrades ?? 1) > 1);
   };
 
   const handleBuyWeapon = (weaponId: WeaponId) => {
@@ -298,6 +299,18 @@ export default function App() {
           onSetAllSquad={(all: boolean) => engineRef.current?.setAllExpeditionUnits(all)}
           onSetSquadOrder={(order: SquadOrder) => engineRef.current?.setSquadOrder(order)}
           onTogglePlacementMode={() => engineRef.current?.togglePlacementMode()}
+          onToggleWallMode={() => engineRef.current?.toggleWallMode()}
+          onConfirmWall={() => engineRef.current?.confirmWall()}
+          onResetWall={() => engineRef.current?.resetWallDraft()}
+          onUpgradeWall={() => engineRef.current?.upgradeWall()}
+          onRepairWall={() => engineRef.current?.repairWall()}
+          onWallButton={() => engineRef.current?.pressWallButton()}
+          onReorganizeWall={() => engineRef.current?.reorganizeWall()}
+          onCloseWallMenu={() => engineRef.current?.closeWallMenu()}
+          onBuyTurret={() => engineRef.current?.buyWallTurret()}
+          onToggleTurretPlacing={() => engineRef.current?.toggleTurretPlacing()}
+          onSetTurretWeapon={(id, weapon) => engineRef.current?.setWallTurretWeapon(id, weapon)}
+          onUpgradeTurret={(id) => engineRef.current?.upgradeWallTurret(id)}
           onSailTo={(destId) => engineRef.current?.sailToDestination(destId)}
           onCloseBoatMenu={() => engineRef.current?.closeBoatMenu()}
           onStartNight={() => engineRef.current?.triggerStartNight()}
@@ -358,6 +371,7 @@ export default function App() {
             onInteract={() => engineRef.current?.triggerInteractFromHud()}
             onConfirmPlacement={() => engineRef.current?.confirmPlacementFromHud()}
             onTogglePlacementMode={() => engineRef.current?.togglePlacementMode()}
+            onWallButton={() => engineRef.current?.pressWallButton()}
             onSelectWeapon={(wId) => engineRef.current?.selectWeapon(wId)}
             onToggleMissions={() => {
               setShowArmory(false);

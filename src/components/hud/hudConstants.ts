@@ -10,4 +10,5 @@ export const SQUAD_ORDER_OPTIONS: Array<{
   { id: 'charge', keyHint: 'X', label: 'Cargar', activeClass: 'bg-[#b91c1c] text-white border-[#f87171]' },
   { id: 'hold', keyHint: 'H', label: 'Mantener', activeClass: 'bg-[#047857] text-white border-[#34d399]' },
   { id: 'retreat', keyHint: 'J', label: 'Retirada', activeClass: 'bg-[#a16207] text-white border-[#facc15]' },
+  { id: 'wall', keyHint: 'U', label: 'Muralla', activeClass: 'bg-[#57534e] text-white border-[#d6d3d1]' },
 ];

@@ -9,6 +9,7 @@ import type {
   AllyUnitType,
   BiomeConfig,
   BiomeId,
+  BiomeMapLayout,
   BuildingConfig,
   BuildingType,
   CastleLevelStats,
@@ -25,6 +26,8 @@ import type {
   WeaponConfig,
   WeaponId,
 } from './types';
+import { buildBiomeMapLayout } from './maps';
+import { applyGuardedLootRules } from './maps/guardedLoot';
 
 // ----------------------------------------------------------------------------
 // 0. DIFFICULTY PRESETS & ARMY UNIT LABELS
@@ -869,6 +872,9 @@ export const BUILDING_ORDER: BuildingType[] = [
   'siege_workshop',
 ];
 
+// Edificios del menú de construcción. La muralla sobre cimiento ya no se ofrece: la reemplaza la muralla por tramos.
+export const BUILD_MENU_ORDER: BuildingType[] = BUILDING_ORDER.filter((type) => type !== 'wall');
+
 // ----------------------------------------------------------------------------
 // 4. WEAPONS
 // ----------------------------------------------------------------------------
@@ -1413,4 +1419,16 @@ export const MISSIONS: MissionDefinition[] = [
   },
 ];
 
-export { getBiomeMapLayout } from './maps';
+// Oro que recibe el jugador en Normal por cada 1.000 de vida de los guardianes que protegen un cofre.
+export const GUARDED_CHEST_GOLD_PER_1000_HP = 28;
+export const ISLAND_GUARDIAN_MULT = 1.4;
+
+export function getBiomeMapLayout(biomeId: BiomeId): BiomeMapLayout {
+  const normal = DIFFICULTIES.normal;
+  return applyGuardedLootRules(buildBiomeMapLayout(biomeId), {
+    enemyMaxHp: (type) => ENEMIES[type].maxHp,
+    dangerRings: DANGER_RING_RADII,
+    baseGoldPerGuardianHp: (GUARDED_CHEST_GOLD_PER_1000_HP / 1000) * (normal.enemyHpMult / normal.killGoldMult),
+    islandGuardianMult: ISLAND_GUARDIAN_MULT,
+  });
+}

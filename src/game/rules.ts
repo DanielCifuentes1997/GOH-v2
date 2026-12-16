@@ -27,6 +27,7 @@ import {
   RELICS,
   RELIC_ORDER,
 } from './phase4Data';
+import { distanceDangerMultiplier } from './maps/guardedLoot';
 import type {
   AllyUnitType,
   BiomeId,
@@ -48,6 +49,7 @@ import type {
   RelicId,
   SaveData,
   SavedActiveRun,
+  SavedWallState,
   SavedRunSummary,
   SquadOrder,
   TerrainRegionInfo,
@@ -544,12 +546,7 @@ export function getDangerZoneAt(
 }
 
 export function getDistanceDangerMultiplier(x: number, z: number, locationKind: 'main' | 'cave' | 'island'): number {
-  if (locationKind !== 'main') return 1.0;
-  const r = Math.hypot(x, z);
-  if (r < DANGER_RING_RADII.safeEnd) return 1.0;
-  if (r < DANGER_RING_RADII.frontierEnd) return 1.05;
-  if (r < DANGER_RING_RADII.wildsEnd) return 1.24;
-  return 1.5;
+  return distanceDangerMultiplier(x, z, locationKind, DANGER_RING_RADII);
 }
 
 export function shouldShowSoloDangerWarning(tier: DangerZoneTier, squadCount: number): boolean {
@@ -612,6 +609,14 @@ export function computeSuppliesCapacity(
     }
   }
   return total;
+}
+
+// Mantenimiento al amanecer: 2 de oro por cada suministro usado por encima de la capacidad
+// (por ejemplo, tras perder una granja). Las tropas no desaparecen; solo cuestan oro.
+export const ARMY_UPKEEP_PER_EXTRA_SUPPLY = 2;
+
+export function armyUpkeepCost(suppliesUsed: number, suppliesCapacity: number): number {
+  return Math.max(0, suppliesUsed - suppliesCapacity) * ARMY_UPKEEP_PER_EXTRA_SUPPLY;
 }
 
 export function computeSuppliesUsed(
@@ -891,6 +896,47 @@ export function computeBossPhase(hp: number, maxHp: number): 1 | 2 | 3 {
   if (ratio <= 0.33) return 3;
   if (ratio <= 0.66) return 2;
   return 1;
+}
+
+// Salto anunciado de los jefes de cofre: castiga mantener distancia sin moverse, se esquiva saliendo del círculo.
+export const BOSS_LEAP = {
+  minRange: 9,
+  maxRange: 24,
+  windup: 1.0,
+  airTime: 0.5,
+  radius: 4.5,
+  arcHeight: 5,
+  damageMult: 1.4,
+  // Apunta a donde va a estar el héroe si sigue en línea recta (parte del recorrido, con tope).
+  leadFactor: 0.85,
+  maxLead: 16,
+  firstCooldown: 3.5,
+  cooldownByPhase: [6.5, 5.5, 4.5],
+} as const;
+
+export function shouldBossLeap(distToHero: number, cooldown: number, heroIsTarget: boolean): boolean {
+  return heroIsTarget && cooldown <= 0 && distToHero >= BOSS_LEAP.minRange && distToHero <= BOSS_LEAP.maxRange;
+}
+
+export function predictLeapTarget(heroPos: Vec2, heroVel: Vec2): Vec2 {
+  const t = BOSS_LEAP.windup + BOSS_LEAP.airTime;
+  let lx = heroVel.x * t * BOSS_LEAP.leadFactor;
+  let lz = heroVel.z * t * BOSS_LEAP.leadFactor;
+  const len = Math.hypot(lx, lz);
+  if (len > BOSS_LEAP.maxLead) {
+    lx = (lx / len) * BOSS_LEAP.maxLead;
+    lz = (lz / len) * BOSS_LEAP.maxLead;
+  }
+  return { x: heroPos.x + lx, z: heroPos.z + lz };
+}
+
+// El jefe nunca aterriza fuera de su zona.
+export function clampLeapLanding(home: Vec2, target: Vec2, maxRadius: number): Vec2 {
+  const dx = target.x - home.x;
+  const dz = target.z - home.z;
+  const d = Math.hypot(dx, dz);
+  if (d <= maxRadius || d === 0) return { x: target.x, z: target.z };
+  return { x: home.x + (dx / d) * maxRadius, z: home.z + (dz / d) * maxRadius };
 }
 
 /**
@@ -1620,6 +1666,52 @@ export function computeCrownBankingOnDawn(
  * Validates and sanitizes a persisted active campaign run from localStorage.
  * Returns null if the payload is missing, malformed, or corrupted.
  */
+function isFiniteVec2(v: unknown): v is Vec2 {
+  const p = v as Vec2 | null;
+  return !!p && typeof p === 'object' && Number.isFinite(p.x) && Number.isFinite(p.z);
+}
+
+// Vida máxima por tramo antes del ajuste de balance (14-dic-2026); sirve para convertir partidas viejas.
+const LEGACY_WALL_SEGMENT_HP = [300, 520, 850];
+
+// Vida de los tramos como fracción. Las partidas viejas guardaban la vida en números absolutos (segmentHp).
+function readSavedWallHealth(src: Partial<SavedWallState> & { segmentHp?: unknown }, level: number): number[] {
+  const clamp01 = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 1);
+  if (Array.isArray(src.segmentHealth)) return src.segmentHealth.map(clamp01);
+  if (Array.isArray(src.segmentHp)) {
+    const base = LEGACY_WALL_SEGMENT_HP[level - 1];
+    return src.segmentHp.map((hp, i) => clamp01(typeof hp === 'number' ? hp / (i === 0 ? base * 2 : base) : 1));
+  }
+  return [];
+}
+
+// Muralla guardada: descarta la que tenga datos inválidos en lugar de romper la partida.
+export function sanitizeSavedWall(raw: unknown): SavedWallState | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const src = raw as Partial<SavedWallState>;
+  if (!isFiniteVec2(src.gate) || !Array.isArray(src.path) || !src.path.every(isFiniteVec2) || src.path.length < 2) {
+    return undefined;
+  }
+  const level = Number.isFinite(src.level) ? Math.max(1, Math.min(3, Math.floor(src.level as number))) : 1;
+  return {
+    gate: { x: src.gate.x, z: src.gate.z },
+    path: src.path.map((p) => ({ x: p.x, z: p.z })),
+    level,
+    ownedSegments: Number.isFinite(src.ownedSegments) ? Math.max(0, Math.floor(src.ownedSegments as number)) : 0,
+    gateOwned: src.gateOwned === true,
+    segmentHealth: readSavedWallHealth(src, level),
+    turrets: Array.isArray(src.turrets)
+      ? src.turrets
+          .filter((t) => t && typeof t === 'object')
+          .map((t) => ({
+            segmentIndex: Number.isInteger(t.segmentIndex) && (t.segmentIndex as number) >= 0 ? (t.segmentIndex as number) : null,
+            weapon: t.weapon && t.weapon in BUILDINGS ? t.weapon : null,
+            level: Number.isFinite(t.level) ? Math.max(0, Math.min(3, Math.floor(t.level))) : 0,
+          }))
+      : [],
+  };
+}
+
 export function sanitizeSavedActiveRun(raw: unknown): SavedActiveRun | null {
   if (!raw || typeof raw !== 'object') return null;
   const src = raw as Partial<SavedActiveRun>;
@@ -1668,7 +1760,7 @@ export function sanitizeSavedActiveRun(raw: unknown): SavedActiveRun | null {
   }
 
   const validOrder: SquadOrder =
-    src.squadOrder === 'charge' || src.squadOrder === 'hold' || src.squadOrder === 'retreat'
+    src.squadOrder === 'charge' || src.squadOrder === 'hold' || src.squadOrder === 'retreat' || src.squadOrder === 'wall'
       ? src.squadOrder
       : 'follow';
 
@@ -1738,6 +1830,10 @@ export function sanitizeSavedActiveRun(raw: unknown): SavedActiveRun | null {
         : 0,
     lordUpgrades: validUpgrades,
     pendingLordChoices: validPendingChoices,
+    queuedLordLevelUps:
+      typeof src.queuedLordLevelUps === 'number' && Number.isFinite(src.queuedLordLevelUps)
+        ? Math.max(0, Math.floor(src.queuedLordLevelUps))
+        : 0,
     weatherId: validWeather,
     eventSuppliesBonus: Number(src.eventSuppliesBonus) || 0,
     eventHeroMaxHpBonus: Number(src.eventHeroMaxHpBonus) || 0,
@@ -1754,6 +1850,7 @@ export function sanitizeSavedActiveRun(raw: unknown): SavedActiveRun | null {
         ? Math.floor(src.lakeAmbushTriggeredCycle)
         : -1,
     equippedWeapon: validWeapon,
+    wall: sanitizeSavedWall(src.wall),
     runElapsed: typeof src.runElapsed === 'number' && Number.isFinite(src.runElapsed) ? Math.max(0, src.runElapsed) : 0,
     runEnemiesDefeated:
       typeof src.runEnemiesDefeated === 'number' && Number.isFinite(src.runEnemiesDefeated)
@@ -1839,9 +1936,10 @@ export function getControlKeyLabels(scheme: ControlScheme): ControlKeyLabels {
         charge: 'X',
         hold: 'H',
         retreat: 'J',
+        wall: 'U',
       },
       summaryLine:
-        'Flechas Mover · A Atacar · S/Esp Especial · D Dash · F Comandante · E/X/H/J Escolta · Q/W Cimientos · C Interactuar · Z Ejército · G Guía · K Noche',
+        'Flechas Mover · A Atacar · S/Esp Especial · D Dash · F Comandante · E/X/H/J Escolta · U Muralla · Q/W Cimientos · C Interactuar · Z Ejército · G Guía · K Noche',
     };
   }
 
@@ -1868,9 +1966,10 @@ export function getControlKeyLabels(scheme: ControlScheme): ControlKeyLabels {
       charge: 'X',
       hold: 'C',
       retreat: 'V',
+      wall: 'U',
     },
     summaryLine:
-      'WASD Mover · Clic/J Atacar · Esp Dash · Q Especial · R Comandante · E Interactuar · B Cimiento · Z/X/C/V Escolta · Tab Ejército · G Guía · N Noche',
+      'WASD Mover · Clic/J Atacar · Esp Dash · Q Especial · R Comandante · E Interactuar · B Cimiento · Z/X/C/V Escolta · U Muralla · Tab Ejército · G Guía · N Noche',
   };
 }
 

@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { DIFFICULTIES } from '../../game/config';
 import { COMMANDERS, MAX_RELIC_SLOTS, WEATHERS } from '../../game/phase4Data';
-import { getControlKeyLabels } from '../../game/rules';
+import { armyUpkeepCost, getControlKeyLabels } from '../../game/rules';
 import type { GameHUDProps } from './hudProps';
 
 type HudStatsPanelProps = Pick<
@@ -250,13 +250,20 @@ export function HudStatsPanel({
             data-testid="supplies-badge"
             title="Capacidad de Suministros para sostener tropas. Construye o mejora Granjas para ampliarla."
             className={`font-semibold ${
-              hud.suppliesUsed >= hud.suppliesMax ? 'text-[#fbbf24]' : 'text-[#cbd5e1]'
+              hud.suppliesUsed > hud.suppliesMax
+                ? 'text-[#f87171]'
+                : hud.suppliesUsed >= hud.suppliesMax
+                  ? 'text-[#fbbf24]'
+                  : 'text-[#cbd5e1]'
             }`}
           >
             Suministros:{' '}
             <span className="font-mono-num font-bold">
               {hud.suppliesUsed}/{hud.suppliesMax}
             </span>
+            {hud.suppliesUsed > hud.suppliesMax && (
+              <> · -{armyUpkeepCost(hud.suppliesUsed, hud.suppliesMax)} oro al amanecer</>
+            )}
           </span>
           {hud.warBannerBuffPct > 0 ? (
             <span className="px-1.5 py-0.5 rounded bg-[#422006] border border-[#f59e0b]/50 text-[#fde047] font-bold">
@@ -266,6 +273,17 @@ export function HudStatsPanel({
             <span className="text-[#94a3b8]">Granjas +Sum.</span>
           )}
         </div>
+      )}
+
+      {touchMode && hud.pendingLordUpgrades > 0 && (
+        <button
+          type="button"
+          data-testid="touch-lord-levelup-btn"
+          onClick={onOpenLordLevelUp}
+          className="mt-1 w-full rounded bg-[#a16207] border border-[#fde047] px-2 py-1 text-[11px] font-bold text-[#fef9c3]"
+        >
+          ¡Elegir {hud.pendingLordUpgrades > 1 ? `${hud.pendingLordUpgrades} mejoras` : 'mejora'} del Señor!
+        </button>
       )}
 
       {/* Phase 4 Compact Strip: Lord Level/XP (or [L] Upgrade), Relics (X/6), Commander & Dynamic Weather (Desktop only) */}
@@ -283,7 +301,7 @@ export function HudStatsPanel({
                 }}
                 className="rounded bg-[#a16207] hover:bg-[#ca8a04] border border-[#fde047] px-2 py-0.5 font-bold text-[#fef9c3] cursor-pointer whitespace-nowrap"
               >
-                [L] ¡Subir Nv.{hud.lordLevel}!
+                [L] ¡Elegir {hud.pendingLordUpgrades > 1 ? `${hud.pendingLordUpgrades} mejoras` : 'mejora'}!
               </button>
             ) : (
               <div className="flex-1 min-w-0">

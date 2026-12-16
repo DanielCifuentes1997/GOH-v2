@@ -1,5 +1,7 @@
 import {
   Bell,
+  BrickWall,
+  Castle,
   Check,
   Crown,
   Flag,
@@ -36,6 +38,7 @@ type DesktopActionBarProps = Pick<
   | 'onSetAllSquad'
   | 'onSetSquadOrder'
   | 'onTogglePlacementMode'
+  | 'onWallButton'
   | 'onStartNight'
   | 'onSelectWeapon'
   | 'onAttack'
@@ -56,6 +59,7 @@ export function DesktopActionBar({
   onSetAllSquad,
   onSetSquadOrder,
   onTogglePlacementMode,
+  onWallButton,
   onStartNight,
   onSelectWeapon,
   onAttack,
@@ -180,7 +184,10 @@ export function DesktopActionBar({
         )}
 
       {/* Real-Time 1-Click Tactical Escort Orders Strip shown whenever escort troops exist */}
-      {hud.squadCount > 0 && !hud.selectedFoundation && !hud.boatMenuOpen && !missionsOpen && (
+      {(hud.squadCount > 0 || (hud.wall.exists && hud.totalSoldiersAvailable > 0)) &&
+        !hud.selectedFoundation &&
+        !hud.boatMenuOpen &&
+        !missionsOpen && (
         <div
           data-testid="squad-orders-bar"
           className="goh-panel-soft pointer-events-auto rounded-lg px-2 py-1 flex items-center gap-1"
@@ -213,6 +220,7 @@ export function DesktopActionBar({
                 {opt.id === 'charge' && <Swords className="w-3 h-3" aria-hidden="true" />}
                 {opt.id === 'hold' && <Flag className="w-3 h-3" aria-hidden="true" />}
                 {opt.id === 'retreat' && <RotateCcw className="w-3 h-3" aria-hidden="true" />}
+                {opt.id === 'wall' && <BrickWall className="w-3 h-3" aria-hidden="true" />}
                 <span>
                   [{orderKey}] {opt.label}
                 </span>
@@ -367,6 +375,28 @@ export function DesktopActionBar({
               <Hammer className="w-3.5 h-3.5 text-[#f0c76e]" aria-hidden="true" />
               <span>{hud.placingFoundation ? `[${kl.foundation}] Cancelar` : `[${kl.foundation}] Cimiento`}</span>
               <span className="font-mono-num text-[#fde047] font-bold">{hud.foundationCost}g</span>
+            </button>
+          )}
+
+          {hud.phase === 'day' && hud.locationKind === 'main' && (
+            <button
+              type="button"
+              tabIndex={-1}
+              data-testid="wall-mode-btn"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                onWallButton();
+              }}
+              aria-label={hud.wall.exists ? 'Abrir el menú de la muralla' : 'Construir la muralla'}
+              className={`rounded-lg px-2.5 py-2 text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap border ${
+                hud.wallDraft || hud.wall.menuOpen
+                  ? 'bg-[#065f46] text-[#d1fae5] border-[#34d399]'
+                  : 'bg-[#1a212b] hover:bg-[#242e3d] text-[#f3e6cc] border-[#d6b370]/30'
+              }`}
+            >
+              <Castle className="w-3.5 h-3.5 text-[#f0c76e]" aria-hidden="true" />
+              <span>{hud.wallDraft ? 'Cancelar muralla' : 'Muralla'}</span>
+              {!hud.wallDraft && hud.wall.repairCost > 0 && <span className="text-[#fbbf24] font-bold">(dañada)</span>}
             </button>
           )}
 

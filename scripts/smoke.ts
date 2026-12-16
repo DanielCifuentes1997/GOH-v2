@@ -90,6 +90,23 @@ async function run(page: Page): Promise<void> {
   await page.mouse.click(cx + 200, cy + 120);
   log('cimiento cancelado con clic derecho y con Escape, rueda y clic de ataque');
 
+  step = 'modo muralla';
+  await page.getByTestId('wall-mode-btn').click();
+  await page.getByTestId('wall-panel').waitFor({ timeout: 5_000 });
+  await page.mouse.click(cx + 160, cy);
+  await page.mouse.down();
+  for (let i = 1; i <= 12; i++) {
+    const a = (i / 12) * Math.PI;
+    await page.mouse.move(cx + Math.cos(a) * 160, cy + Math.sin(a) * 120, { steps: 3 });
+  }
+  await page.mouse.up();
+  await page.waitForTimeout(600);
+  const drawnSegments = Number((await page.getByTestId('wall-segments').innerText()).split('/')[0]);
+  if (!(drawnSegments > 0)) throw new Error(`se esperaban tramos dibujados y hay ${drawnSegments}`);
+  await page.getByTestId('wall-cancel-btn').click();
+  await page.getByTestId('wall-panel').waitFor({ state: 'hidden', timeout: 5_000 });
+  log(`muralla: puerta colocada, ${drawnSegments} tramos dibujados y cancelada`);
+
   step = 'pausa';
   await page.keyboard.press('Escape');
   await page.getByTestId('pause-modal').waitFor({ timeout: 5_000 });

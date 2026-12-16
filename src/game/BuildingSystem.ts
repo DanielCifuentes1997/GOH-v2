@@ -43,6 +43,19 @@ import type {
   SquadOrder,
   Vec2,
 } from './types';
+import { isTowerWeapon, type TowerWeapon } from './towers';
+import {
+  canMountWall,
+  gateRallyPoints,
+  hpAfterWallFall,
+  nextStepAcrossWall,
+  planWallPosts,
+  threatPoint,
+  wallRangedCap,
+  type WallPost,
+} from './WallGarrison';
+import { WALL_TURRET_RANGE_BONUS } from './WallPlan';
+import { WallSystem, wallHeight } from './WallSystem';
 
 function createDefaultPhase4Mods(): Phase4RuntimeModifiers {
   return {
@@ -72,6 +85,12 @@ function createDefaultPhase4Mods(): Phase4RuntimeModifiers {
   };
 }
 
+const WALL_REPLAN_SECONDS = 2;
+
+function samePost(a: WallPost, b: WallPost): boolean {
+  return a.segmentIndex === b.segmentIndex && Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z) < 0.01;
+}
+
 export interface AlliedSoldier {
   id: string;
   unitType: AllyUnitType;
@@ -97,6 +116,10 @@ export interface AlliedSoldier {
   patrolAngle: number;
   locationKey: string;
   isExpedition: boolean;
+  // Orden "Defender muralla": puesto en el adarve (arqueros y ballesteros) o lugar tras la puerta.
+  onWall: boolean;
+  wallPost: WallPost | null;
+  wallRally: Vec2 | null;
 }
 
 export interface FoundationSlot {
@@ -119,6 +142,24 @@ export interface FoundationSlot {
 }
 
 const _tmpVec = new THREE.Vector3();
+
+// Lo mínimo que necesita una torre para disparar: posición, tipo, nivel, enfriamiento y la pieza que apunta.
+export interface TowerShooter {
+  pos: THREE.Vector3;
+  buildingType: TowerWeapon;
+  level: number;
+  fireCooldown: number;
+  animPart?: THREE.Object3D;
+}
+
+type EnemyHitCallback = (
+  enemy: ActiveEnemy,
+  dmg: number,
+  isCrit: boolean,
+  slowFactor?: number,
+  slowDuration?: number,
+  source?: EnemyDamageSource,
+) => void;
 
 function isArmyBuilding(type: BuildingType | null): boolean {
   return (
@@ -151,6 +192,7 @@ function createEmptySquadMap(): Record<AllyUnitType, number> {
 export class BuildingSystem {
   public root = new THREE.Group();
   public soldiersRoot = new THREE.Group();
+  public wall: WallSystem;
   public clickProxies: THREE.Object3D[] = [];
   public torches: THREE.Mesh[] = [];
 
@@ -170,6 +212,10 @@ export class BuildingSystem {
   // Expedition Squad selection per unit type & real-time Tactical Order
   public squadDesiredByType: Record<AllyUnitType, number> = createEmptySquadMap();
   public squadOrder: SquadOrder = 'follow';
+  // Posiciones de los portales de la isla principal: indican por dónde vendrá el peligro antes de que aparezca.
+  public wallThreatPortals: Vec2[] = [];
+  private wallPlanTimer = 0;
+  private wallPlanKey = '';
   public holdAnchor: THREE.Vector3 | null = null;
   public holdLocationKey = 'main';
   private holdBannerGroup: THREE.Group;
@@ -185,6 +231,10 @@ export class BuildingSystem {
     this.biomeId = biomeId;
     const castleY = groundHeightAt(0, 0, biomeId);
     this.castlePos.set(0, castleY, 0);
+
+    // La muralla cuelga de la raíz de la aldea: se oculta junto con ella en cuevas e islas y se libera en dispose.
+    this.wall = new WallSystem(biomeId);
+    this.root.add(this.wall.root, this.wall.previewRoot);
 
     // Build Castle Lv 1
     this.castleModel = createCastleModel(1, this.torches);
@@ -255,6 +305,8 @@ export class BuildingSystem {
     getGroundY: (x: number, z: number) => number,
   ): void {
     this.squadOrder = order;
+    if (order !== 'wall') this.releaseWallDefenders();
+    this.wallPlanTimer = 0;
     if (order === 'hold') {
       const gy = getGroundY(heroPos.x, heroPos.z);
       this.holdAnchor = new THREE.Vector3(heroPos.x, gy, heroPos.z);
@@ -568,7 +620,11 @@ export class BuildingSystem {
     }
   }
 
+  // Rehace las tropas del edificio con la plantilla de su nivel. Las tropas vivas se conservan siempre, aunque
+  // falten suministros; las que faltan solo se crean si hay suministros libres. Devuelve true si faltaron.
   private refreshArmyUnits(slot: FoundationSlot): boolean {
+    const aliveTypes = slot.soldiers.filter((s) => s.alive).map((s) => s.unitType);
+    const currentUsage = aliveTypes.reduce((acc, t) => acc + getAllyUnitStatsForLevel(t, slot.level).supplyCost, 0);
     for (const s of slot.soldiers) {
       this.soldiersRoot.remove(s.mesh);
     }
@@ -587,22 +643,38 @@ export class BuildingSystem {
       for (let c = 0; c < entry.count; c++) desiredTypes.push(entry.unitType);
     }
 
-    const maxCap = this.getSuppliesCapacity();
-    let used = this.getSuppliesUsed();
+    // Primero los tipos que ya estaban vivos, para que ninguno cambie de tropa; después los que faltan.
+    const aliveByType = new Map<AllyUnitType, number>();
+    for (const t of aliveTypes) aliveByType.set(t, (aliveByType.get(t) ?? 0) + 1);
+    const kept: AllyUnitType[] = [];
+    const missing: AllyUnitType[] = [];
+    for (const t of desiredTypes) {
+      const n = aliveByType.get(t) ?? 0;
+      if (n > 0) {
+        kept.push(t);
+        aliveByType.set(t, n - 1);
+      } else {
+        missing.push(t);
+      }
+    }
+    const orderedTypes = [...kept, ...missing];
+
+    // Las vivas caben siempre (su propio consumo); las nuevas, solo en los suministros libres.
+    const budget = Math.max(currentUsage, this.getSuppliesCapacity() - this.getSuppliesUsed());
+    let used = 0;
     let supplyCapped = false;
     const outAngle = Math.atan2(slot.pos.x, slot.pos.z);
 
-    desiredTypes.forEach((unitType, i) => {
+    orderedTypes.forEach((unitType, i) => {
       const cfg = ALLY_UNITS[unitType];
       const unitStats = getAllyUnitStatsForLevel(unitType, slot.level);
-      // Enforce Supplies limit cleanly (always let at least 1 unit spawn if building has 0 and any supply exists)
-      if (used + unitStats.supplyCost > maxCap) {
+      if (used + unitStats.supplyCost > budget) {
         supplyCapped = true;
         return;
       }
       used += unitStats.supplyCost;
 
-      const spread = (i - (desiredTypes.length - 1) / 2) * 1.75;
+      const spread = (i - (orderedTypes.length - 1) / 2) * 1.75;
       const perpX = -Math.sin(outAngle);
       const perpZ = Math.cos(outAngle);
       const sx = slot.pos.x + Math.sin(outAngle) * 3.6 + perpX * spread;
@@ -638,6 +710,9 @@ export class BuildingSystem {
         patrolAngle: i * 1.8,
         locationKey: 'main',
         isExpedition: false,
+        onWall: false,
+        wallPost: null,
+        wallRally: null,
       });
     });
 
@@ -738,6 +813,9 @@ export class BuildingSystem {
     this.syncExpeditionFlags(locationKey);
     const squad = this.getExpeditionSoldiers();
     squad.forEach((s, idx) => {
+      s.onWall = false;
+      s.wallPost = null;
+      s.wallRally = null;
       const ring = Math.floor(idx / 6);
       const slotInRing = idx % 6;
       const angle = (slotInRing / Math.min(6, squad.length)) * Math.PI * 2 + ring * 0.5;
@@ -1082,6 +1160,16 @@ export class BuildingSystem {
 
     const mainEnemies = enemies.filter((e) => e.alive && e.locationKey === 'main');
     const localEnemies = enemies.filter((e) => e.alive && e.locationKey === currentLocationKey);
+    const wallDefense =
+      this.squadOrder === 'wall' && currentLocationKey === 'main' && !isSailing && this.wall.hasWall();
+    if (wallDefense) this.planWallDefense(dt, mainEnemies, combat);
+
+    // Torreones de la muralla: disparan como las torres, con más alcance por la altura.
+    if (currentLocationKey === 'main') {
+      for (const turret of this.wall.activeTurrets()) {
+        this.fireTower(turret, dt, mainEnemies, siegeDmgMult, siegeRangeMult, combat, audio, onEnemyHit, WALL_TURRET_RANGE_BONUS);
+      }
+    }
 
     // Castle Level 2-3 Rooftop Turret (active on Main Island)
     if (currentLocationKey === 'main') {
@@ -1188,132 +1276,17 @@ export class BuildingSystem {
       }
 
       // Tower Firing AI (Archer, Ballista, Brazier, Cannon, Ice on Main Island)
-      if (
-        currentLocationKey === 'main' &&
-        (f.buildingType === 'archer' ||
-          f.buildingType === 'ballista_tower' ||
-          f.buildingType === 'brazier_tower' ||
-          f.buildingType === 'cannon' ||
-          f.buildingType === 'ice')
-      ) {
-        f.fireCooldown = Math.max(0, f.fireCooldown - dt);
-        const stats = BUILDINGS[f.buildingType].levels[f.level - 1];
-        const range = (stats.range ?? 20) * siegeRangeMult * this.phase4Mods.towerRangeMult;
-
-        if (f.fireCooldown <= 0 && mainEnemies.length > 0) {
-          const target = this.findNearestEnemy(f.pos, range, mainEnemies);
-          if (target) {
-            f.fireCooldown = 1 / (stats.fireRate ?? 1);
-            const magicBoost = f.buildingType === 'brazier_tower' ? this.phase4Mods.magicDamageMult : 1;
-            const dmg = Math.round((stats.damage ?? 18) * siegeDmgMult * this.phase4Mods.towerDamageMult * magicBoost);
-            const startY = f.pos.y + (f.buildingType === 'archer' ? 4.4 + f.level * 0.7 : 3.4 + f.level * 0.55);
-            const start = new THREE.Vector3(f.pos.x, startY, f.pos.z);
-            const aimPos = target.pos.clone();
-            aimPos.y += target.isFlying ? 2.6 : 1.1;
-
-            if ((f.buildingType === 'cannon' || f.buildingType === 'ballista_tower') && f.animPart) {
-              f.animPart.rotation.y = Math.atan2(target.pos.x - f.pos.x, target.pos.z - f.pos.z);
-            }
-
-            if (f.buildingType === 'archer') {
-              audio.playBowShot();
-              combat.spawnProjectile({
-                kind: 'arrow',
-                start,
-                targetPos: aimPos,
-                speed: 38,
-                arcHeight: 1.4,
-                damage: dmg,
-                onImpact: (pos) => {
-                  combat.spawnBurst(pos, 0xfef08a, 5, 4.5, 0.55, 0.28);
-                  if (target.alive) onEnemyHit(target, dmg, false, undefined, undefined, 'ranged');
-                },
-              });
-            } else if (f.buildingType === 'ballista_tower') {
-              audio.playBowShot();
-              const isHeavyTarget = target.isBoss || target.type === 'brute' || target.type === 'shieldbearer';
-              const boltDmg = isHeavyTarget ? Math.round(dmg * 1.4) : dmg;
-              combat.spawnProjectile({
-                kind: 'arrow',
-                start,
-                targetPos: aimPos,
-                speed: 48,
-                arcHeight: 0.45,
-                damage: boltDmg,
-                onImpact: (pos) => {
-                  combat.spawnBurst(pos, 0xfbbf24, 10, 6.8, 0.85, 0.34);
-                  if (target.alive) onEnemyHit(target, boltDmg, isHeavyTarget, undefined, undefined, 'siege');
-                },
-              });
-            } else if (f.buildingType === 'brazier_tower') {
-              audio.playArcaneCast();
-              const splash = stats.splashRadius ?? 4.6;
-              combat.spawnProjectile({
-                kind: 'fireBomb',
-                start,
-                targetPos: aimPos,
-                speed: 22,
-                arcHeight: 4.5,
-                damage: dmg,
-                splashRadius: splash,
-                onImpact: (impactPos) => {
-                  combat.spawnBurst(impactPos, 0xf97316, 18, 8.2, 1.15, 0.5);
-                  for (const e of mainEnemies) {
-                    if (!e.alive) continue;
-                    if (Math.hypot(e.pos.x - impactPos.x, e.pos.z - impactPos.z) <= splash) {
-                      onEnemyHit(e, dmg, false, undefined, undefined, 'magic');
-                    }
-                  }
-                },
-              });
-            } else if (f.buildingType === 'cannon') {
-              audio.playCannonBoom();
-              const splash = stats.splashRadius ?? 5.0;
-              combat.spawnProjectile({
-                kind: 'cannonball',
-                start,
-                targetPos: aimPos,
-                speed: 19,
-                arcHeight: 5.8,
-                damage: dmg,
-                splashRadius: splash,
-                onImpact: (impactPos) => {
-                  combat.spawnBurst(impactPos, 0xff7b29, 20, 9.0, 1.25, 0.55);
-                  combat.addShake(0.24);
-                  for (const e of mainEnemies) {
-                    if (!e.alive) continue;
-                    if (Math.hypot(e.pos.x - impactPos.x, e.pos.z - impactPos.z) <= splash) {
-                      onEnemyHit(e, dmg, false, undefined, undefined, 'siege');
-                    }
-                  }
-                },
-              });
-            } else if (f.buildingType === 'ice') {
-              audio.playIceBeam();
-              const splash = stats.splashRadius ?? 5.2;
-              const slowFactor = stats.slowFactor ?? 0.55;
-              const slowDuration = stats.slowDuration ?? 3.0;
-              combat.spawnProjectile({
-                kind: 'iceShard',
-                start,
-                targetPos: aimPos,
-                speed: 28,
-                arcHeight: 1.0,
-                damage: dmg,
-                splashRadius: splash,
-                onImpact: (impactPos) => {
-                  combat.spawnBurst(impactPos, 0x67e8f9, 16, 7.0, 1.0, 0.5, 6);
-                  for (const e of mainEnemies) {
-                    if (!e.alive) continue;
-                    if (Math.hypot(e.pos.x - impactPos.x, e.pos.z - impactPos.z) <= splash) {
-                      onEnemyHit(e, dmg, false, slowFactor, slowDuration, 'magic');
-                    }
-                  }
-                },
-              });
-            }
-          }
-        }
+      if (currentLocationKey === 'main' && isTowerWeapon(f.buildingType)) {
+        this.fireTower(
+          f as TowerShooter,
+          dt,
+          mainEnemies,
+          siegeDmgMult,
+          siegeRangeMult,
+          combat,
+          audio,
+          onEnemyHit,
+        );
       }
 
       // Combined-Arms Army AI (All 12 Iconic Casa Vaelor Troops: Vanguard, Ranged, Cavalry, Beasts, Clerics, Mages, Siege!)
@@ -1470,7 +1443,14 @@ export class BuildingSystem {
             }
           };
 
+          if (wallDefense && sol.locationKey === 'main') {
+            sol.mesh.visible = true;
+            this.updateWallDefender(sol, dt, elapsed, mainEnemies, getGroundY, clampPos, performUnitAttack);
+            continue;
+          }
+
           if (sol.isExpedition) {
+            if (sol.onWall) this.dismountWall(sol);
             globalExpIdx++;
             sol.locationKey = currentLocationKey;
             sol.mesh.visible = true;
@@ -1480,10 +1460,14 @@ export class BuildingSystem {
             // 1. RETREAT [J]: Disengage immediately, ignore enemies, sprint tightly to Hero!
             if (order === 'retreat') {
               const angle = globalExpIdx * 1.35;
-              const desiredX = heroPos.x + Math.cos(angle) * 2.5;
-              const desiredZ = heroPos.z + Math.sin(angle) * 2.5;
-              const dx = desiredX - sol.pos.x;
-              const dz = desiredZ - sol.pos.z;
+              const way = this.wallWaypoint(
+                sol.pos,
+                heroPos.x + Math.cos(angle) * 2.5,
+                heroPos.z + Math.sin(angle) * 2.5,
+                currentLocationKey,
+              );
+              const dx = way.x - sol.pos.x;
+              const dz = way.z - sol.pos.z;
               const dist = Math.hypot(dx, dz);
               if (dist > 0.65) {
                 sol.mesh.rotation.y = Math.atan2(dx, dz);
@@ -1547,8 +1531,13 @@ export class BuildingSystem {
               const moveMult = order === 'charge' ? 1.18 : 1.0;
               if (dist > stopDist) {
                 const step = Math.min(dist - stopDist * 0.85, sol.speed * moveMult * dt);
-                sol.pos.x += (dx / dist) * step;
-                sol.pos.z += (dz / dist) * step;
+                const way = this.wallWaypoint(sol.pos, target.pos.x, target.pos.z, currentLocationKey);
+                const wx = way.x - sol.pos.x;
+                const wz = way.z - sol.pos.z;
+                const wd = Math.hypot(wx, wz) || 1;
+                sol.mesh.rotation.y = Math.atan2(wx, wz);
+                sol.pos.x += (wx / wd) * step;
+                sol.pos.z += (wz / wd) * step;
                 const clamped = clampPos(sol.pos.x, sol.pos.z, 0.65);
                 sol.pos.x = clamped.x;
                 sol.pos.z = clamped.z;
@@ -1570,10 +1559,14 @@ export class BuildingSystem {
               const angle = globalExpIdx * 1.12 + ring * 0.6;
               const baseR = order === 'hold' ? (sol.isRanged ? 2.4 : 3.4) : sol.isRanged ? 5.0 : 3.4;
               const desiredRadius = baseR + ring * 1.6;
-              const desiredX = anchorPos.x + Math.cos(angle) * desiredRadius;
-              const desiredZ = anchorPos.z + Math.sin(angle) * desiredRadius;
-              const dx = desiredX - sol.pos.x;
-              const dz = desiredZ - sol.pos.z;
+              const way = this.wallWaypoint(
+                sol.pos,
+                anchorPos.x + Math.cos(angle) * desiredRadius,
+                anchorPos.z + Math.sin(angle) * desiredRadius,
+                currentLocationKey,
+              );
+              const dx = way.x - sol.pos.x;
+              const dz = way.z - sol.pos.z;
               const dist = Math.hypot(dx, dz);
               if (dist > 0.75) {
                 sol.mesh.rotation.y = Math.atan2(dx, dz);
@@ -1647,6 +1640,196 @@ export class BuildingSystem {
     }
   }
 
+  // Reparte a las tropas de la isla principal: las de distancia a los puestos del adarve y el resto tras la puerta.
+  private planWallDefense(dt: number, mainEnemies: ActiveEnemy[], combat: CombatAndFX): void {
+    const troops = this.getAllAliveSoldiers().filter((s) => s.locationKey === 'main');
+    const segments = this.wall.segments;
+
+    // Si cae el tramo de una tropa, baja herida con la mitad de la vida que tenía.
+    for (const s of troops) {
+      if (!s.onWall || !s.wallPost) continue;
+      const seg = segments[s.wallPost.segmentIndex];
+      if (seg && seg.hp > 0) continue;
+      s.hp = hpAfterWallFall(s.hp);
+      this.dismountWall(s);
+      s.wallPost = null;
+      combat.spawnBurst(s.pos.clone().add(new THREE.Vector3(0, 1, 0)), 0x9ca3af, 10, 5, 0.7, 0.4);
+      this.wallPlanTimer = 0;
+    }
+
+    this.wallPlanTimer -= dt;
+    const climbers = troops.filter((s) => canMountWall(s.unitType));
+    const key = `${troops.length}|${climbers.length}|${segments.filter((s) => s.hp > 0).length}|${this.wall.level}|${this.wall.turrets.map((t) => t.segmentIndex).join(',')}`;
+    if (key === this.wallPlanKey && this.wallPlanTimer > 0) return;
+    this.wallPlanKey = key;
+    this.wallPlanTimer = WALL_REPLAN_SECONDS;
+
+    const blocked = new Set<number>();
+    for (const t of this.wall.turrets) if (t.segmentIndex !== null) blocked.add(t.segmentIndex);
+    const threat = threatPoint(
+      mainEnemies.map((e) => ({ x: e.pos.x, z: e.pos.z })),
+      this.wallThreatPortals,
+    );
+    const free = planWallPosts(segments, blocked, threat, Math.min(wallRangedCap(this.wall.level), climbers.length));
+
+    // Quien ya tiene un puesto que sigue en el plan lo conserva; los demás toman el libre más cercano.
+    const waiting: AlliedSoldier[] = [];
+    for (const s of climbers) {
+      const k = s.wallPost ? free.findIndex((p) => samePost(p, s.wallPost as WallPost)) : -1;
+      if (k >= 0) {
+        s.wallPost = free.splice(k, 1)[0];
+      } else {
+        waiting.push(s);
+      }
+    }
+    for (const s of waiting) {
+      if (s.onWall) this.dismountWall(s);
+      s.wallPost = null;
+      if (free.length === 0) continue;
+      let best = 0;
+      let bestD = Infinity;
+      free.forEach((p, i) => {
+        const d = Math.hypot(p.foot.x - s.pos.x, p.foot.z - s.pos.z);
+        if (d < bestD) {
+          bestD = d;
+          best = i;
+        }
+      });
+      s.wallPost = free.splice(best, 1)[0];
+    }
+
+    const ground = troops.filter((s) => !s.wallPost);
+    const rally = gateRallyPoints(segments, ground.length);
+    ground.forEach((s, i) => {
+      s.wallRally = rally[i] ?? null;
+    });
+    for (const s of troops) if (s.wallPost) s.wallRally = null;
+  }
+
+  private updateWallDefender(
+    sol: AlliedSoldier,
+    dt: number,
+    elapsed: number,
+    mainEnemies: ActiveEnemy[],
+    getGroundY: (x: number, z: number) => number,
+    clampPos: (x: number, z: number, pad: number) => Vec2,
+    attack: (target: ActiveEnemy) => void,
+  ): void {
+    const post = sol.wallPost;
+    if (post && sol.onWall) {
+      // Arriba: dispara sin moverse, con el alcance extra de la altura.
+      sol.pos.set(post.pos.x, getGroundY(post.pos.x, post.pos.z) + wallHeight(this.wall.level), post.pos.z);
+      sol.mesh.position.copy(sol.pos);
+      const target = this.findNearestEnemy(sol.pos, sol.attackRange * WALL_TURRET_RANGE_BONUS, mainEnemies);
+      if (target) {
+        sol.mesh.rotation.y = Math.atan2(target.pos.x - sol.pos.x, target.pos.z - sol.pos.z);
+        if (sol.attackCooldown <= 0) attack(target);
+      }
+      return;
+    }
+    if (post) {
+      if (this.walkInsideWall(sol, post.foot, dt, elapsed, getGroundY, clampPos)) {
+        sol.onWall = true;
+        sol.pos.set(post.pos.x, getGroundY(post.pos.x, post.pos.z) + wallHeight(this.wall.level), post.pos.z);
+        sol.mesh.position.copy(sol.pos);
+      }
+      return;
+    }
+
+    // En el suelo tras la puerta: pelean con lo que se acerque a su lugar, sin alejarse.
+    const anchor = sol.wallRally ?? { x: sol.pos.x, z: sol.pos.z };
+    let target: ActiveEnemy | null = null;
+    let bestDist = sol.isRanged ? 20 : 12;
+    for (const e of mainEnemies) {
+      if (!e.alive || (!sol.isRanged && e.isFlying)) continue;
+      const d = Math.hypot(e.pos.x - anchor.x, e.pos.z - anchor.z);
+      if (d < bestDist) {
+        bestDist = d;
+        target = e;
+      }
+    }
+    if (!target) {
+      this.walkInsideWall(sol, anchor, dt, elapsed, getGroundY, clampPos);
+      return;
+    }
+    const dx = target.pos.x - sol.pos.x;
+    const dz = target.pos.z - sol.pos.z;
+    const dist = Math.hypot(dx, dz);
+    sol.mesh.rotation.y = Math.atan2(dx, dz);
+    const stopDist = sol.attackRange + target.radius * 0.55;
+    if (dist > stopDist) {
+      const step = Math.min(dist - stopDist * 0.85, sol.speed * dt);
+      this.stepSoldier(sol, (dx / dist) * step, (dz / dist) * step, elapsed, getGroundY, clampPos);
+    } else if (sol.attackCooldown <= 0) {
+      attack(target);
+    }
+  }
+
+  // Camina hacia un punto cruzando la muralla por una abertura si hace falta. Devuelve true al llegar.
+  private walkInsideWall(
+    sol: AlliedSoldier,
+    goal: Vec2,
+    dt: number,
+    elapsed: number,
+    getGroundY: (x: number, z: number) => number,
+    clampPos: (x: number, z: number, pad: number) => Vec2,
+  ): boolean {
+    const dest = nextStepAcrossWall(sol.pos, goal, this.wall.segments);
+    const dx = dest.x - sol.pos.x;
+    const dz = dest.z - sol.pos.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist <= 0.6) {
+      sol.pos.y = getGroundY(sol.pos.x, sol.pos.z);
+      sol.mesh.position.copy(sol.pos);
+      return dest === goal;
+    }
+    sol.mesh.rotation.y = Math.atan2(dx, dz);
+    const speed = dist > 9 ? Math.max(sol.speed * 1.45, 13.5) : sol.speed;
+    const step = Math.min(dist, speed * dt);
+    this.stepSoldier(sol, (dx / dist) * step, (dz / dist) * step, elapsed, getGroundY, clampPos);
+    return false;
+  }
+
+  private stepSoldier(
+    sol: AlliedSoldier,
+    mx: number,
+    mz: number,
+    elapsed: number,
+    getGroundY: (x: number, z: number) => number,
+    clampPos: (x: number, z: number, pad: number) => Vec2,
+  ): void {
+    const clamped = clampPos(sol.pos.x + mx, sol.pos.z + mz, 0.65);
+    sol.pos.x = clamped.x;
+    sol.pos.z = clamped.z;
+    sol.pos.y = getGroundY(sol.pos.x, sol.pos.z);
+    sol.mesh.position.set(sol.pos.x, sol.pos.y + Math.abs(Math.sin(elapsed * 10.5)) * 0.12, sol.pos.z);
+  }
+
+  // Punto al que camina una tropa para llegar a (x, z) sin quedarse pegada a la muralla.
+  private wallWaypoint(from: THREE.Vector3, x: number, z: number, locationKey: string): Vec2 {
+    if (locationKey !== 'main' || !this.wall.hasWall()) return { x, z };
+    return nextStepAcrossWall(from, { x, z }, this.wall.segments);
+  }
+
+  // Baja del adarve al pie de su puesto, por dentro.
+  private dismountWall(sol: AlliedSoldier): void {
+    if (sol.onWall && sol.wallPost) {
+      const { x, z } = sol.wallPost.foot;
+      sol.pos.set(x, groundHeightAt(x, z, this.biomeId), z);
+      sol.mesh.position.copy(sol.pos);
+    }
+    sol.onWall = false;
+  }
+
+  private releaseWallDefenders(): void {
+    for (const s of this.getAllAliveSoldiers()) {
+      this.dismountWall(s);
+      s.wallPost = null;
+      s.wallRally = null;
+    }
+    this.wallPlanKey = '';
+  }
+
   public damageSoldier(sol: AlliedSoldier, amount: number, combat: CombatAndFX, fromRanged = false): void {
     if (!sol.alive) return;
     let { amount: finalDmg, blocked } = computeAllyIncomingDamage(amount, sol.unitType, fromRanged);
@@ -1663,6 +1846,139 @@ export class BuildingSystem {
       sol.mesh.visible = false;
       combat.spawnBurst(sol.pos.clone().add(new THREE.Vector3(0, 1, 0)), 0x60a5fa, 12, 5.5, 0.8, 0.45);
       this.syncExpeditionFlags(sol.locationKey);
+    }
+  }
+
+  // Disparo de una torre de defensa (arqueros, balista, brasero, cañón o hielo). Lo usan las torres sobre
+  // cimiento y los torreones de la muralla; rangeBonus es el alcance extra (los torreones ganan por la altura).
+  private fireTower(
+    tower: TowerShooter,
+    dt: number,
+    mainEnemies: ActiveEnemy[],
+    siegeDmgMult: number,
+    siegeRangeMult: number,
+    combat: CombatAndFX,
+    audio: AudioManager,
+    onEnemyHit: EnemyHitCallback,
+    rangeBonus = 1,
+  ): void {
+    tower.fireCooldown = Math.max(0, tower.fireCooldown - dt);
+    const stats = BUILDINGS[tower.buildingType].levels[tower.level - 1];
+    const range = (stats.range ?? 20) * siegeRangeMult * this.phase4Mods.towerRangeMult * rangeBonus;
+
+    if (tower.fireCooldown <= 0 && mainEnemies.length > 0) {
+      const target = this.findNearestEnemy(tower.pos, range, mainEnemies);
+      if (target) {
+        tower.fireCooldown = 1 / (stats.fireRate ?? 1);
+        const magicBoost = tower.buildingType === 'brazier_tower' ? this.phase4Mods.magicDamageMult : 1;
+        const dmg = Math.round((stats.damage ?? 18) * siegeDmgMult * this.phase4Mods.towerDamageMult * magicBoost);
+        const startY = tower.pos.y + (tower.buildingType === 'archer' ? 4.4 + tower.level * 0.7 : 3.4 + tower.level * 0.55);
+        const start = new THREE.Vector3(tower.pos.x, startY, tower.pos.z);
+        const aimPos = target.pos.clone();
+        aimPos.y += target.isFlying ? 2.6 : 1.1;
+
+        if ((tower.buildingType === 'cannon' || tower.buildingType === 'ballista_tower') && tower.animPart) {
+          tower.animPart.rotation.y = Math.atan2(target.pos.x - tower.pos.x, target.pos.z - tower.pos.z);
+        }
+
+        if (tower.buildingType === 'archer') {
+          audio.playBowShot();
+          combat.spawnProjectile({
+            kind: 'arrow',
+            start,
+            targetPos: aimPos,
+            speed: 38,
+            arcHeight: 1.4,
+            damage: dmg,
+            onImpact: (pos) => {
+              combat.spawnBurst(pos, 0xfef08a, 5, 4.5, 0.55, 0.28);
+              if (target.alive) onEnemyHit(target, dmg, false, undefined, undefined, 'ranged');
+            },
+          });
+        } else if (tower.buildingType === 'ballista_tower') {
+          audio.playBowShot();
+          const isHeavyTarget = target.isBoss || target.type === 'brute' || target.type === 'shieldbearer';
+          const boltDmg = isHeavyTarget ? Math.round(dmg * 1.4) : dmg;
+          combat.spawnProjectile({
+            kind: 'arrow',
+            start,
+            targetPos: aimPos,
+            speed: 48,
+            arcHeight: 0.45,
+            damage: boltDmg,
+            onImpact: (pos) => {
+              combat.spawnBurst(pos, 0xfbbf24, 10, 6.8, 0.85, 0.34);
+              if (target.alive) onEnemyHit(target, boltDmg, isHeavyTarget, undefined, undefined, 'siege');
+            },
+          });
+        } else if (tower.buildingType === 'brazier_tower') {
+          audio.playArcaneCast();
+          const splash = stats.splashRadius ?? 4.6;
+          combat.spawnProjectile({
+            kind: 'fireBomb',
+            start,
+            targetPos: aimPos,
+            speed: 22,
+            arcHeight: 4.5,
+            damage: dmg,
+            splashRadius: splash,
+            onImpact: (impactPos) => {
+              combat.spawnBurst(impactPos, 0xf97316, 18, 8.2, 1.15, 0.5);
+              for (const e of mainEnemies) {
+                if (!e.alive) continue;
+                if (Math.hypot(e.pos.x - impactPos.x, e.pos.z - impactPos.z) <= splash) {
+                  onEnemyHit(e, dmg, false, undefined, undefined, 'magic');
+                }
+              }
+            },
+          });
+        } else if (tower.buildingType === 'cannon') {
+          audio.playCannonBoom();
+          const splash = stats.splashRadius ?? 5.0;
+          combat.spawnProjectile({
+            kind: 'cannonball',
+            start,
+            targetPos: aimPos,
+            speed: 19,
+            arcHeight: 5.8,
+            damage: dmg,
+            splashRadius: splash,
+            onImpact: (impactPos) => {
+              combat.spawnBurst(impactPos, 0xff7b29, 20, 9.0, 1.25, 0.55);
+              combat.addShake(0.24);
+              for (const e of mainEnemies) {
+                if (!e.alive) continue;
+                if (Math.hypot(e.pos.x - impactPos.x, e.pos.z - impactPos.z) <= splash) {
+                  onEnemyHit(e, dmg, false, undefined, undefined, 'siege');
+                }
+              }
+            },
+          });
+        } else if (tower.buildingType === 'ice') {
+          audio.playIceBeam();
+          const splash = stats.splashRadius ?? 5.2;
+          const slowFactor = stats.slowFactor ?? 0.55;
+          const slowDuration = stats.slowDuration ?? 3.0;
+          combat.spawnProjectile({
+            kind: 'iceShard',
+            start,
+            targetPos: aimPos,
+            speed: 28,
+            arcHeight: 1.0,
+            damage: dmg,
+            splashRadius: splash,
+            onImpact: (impactPos) => {
+              combat.spawnBurst(impactPos, 0x67e8f9, 16, 7.0, 1.0, 0.5, 6);
+              for (const e of mainEnemies) {
+                if (!e.alive) continue;
+                if (Math.hypot(e.pos.x - impactPos.x, e.pos.z - impactPos.z) <= splash) {
+                  onEnemyHit(e, dmg, false, slowFactor, slowDuration, 'magic');
+                }
+              }
+            },
+          });
+        }
+      }
     }
   }
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addLordXp, applyDawnOptionBonuses } from './Phase4Progression';
+import { addLordXp, applyDawnOptionBonuses, queueLordLevelUps } from './Phase4Progression';
 import { getXpRequiredForLordLevel } from './rules';
 
 test('el XP del Señor sube de nivel y guarda el sobrante', () => {
@@ -38,4 +38,11 @@ test('debilitar la próxima oleada se acumula con tope de 35%', () => {
   const option = { id: 'w', label: 'W', effectSummary: '', weakenNextWavePct: 0.2 };
   assert.equal(applyDawnOptionBonuses(zero, 0, option).nextWaveHpReduction, 0.2);
   assert.equal(applyDawnOptionBonuses(zero, 0.3, option).nextWaveHpReduction, 0.35);
+});
+
+test('subir varios niveles sin elegir deja una elección a la vista y el resto en cola: ninguna se pierde', () => {
+  assert.deepEqual(queueLordLevelUps(false, 0, 6), { showNewChoice: true, queued: 5 });
+  assert.deepEqual(queueLordLevelUps(true, 5, 2), { showNewChoice: false, queued: 7 });
+  assert.deepEqual(queueLordLevelUps(false, 0, 1), { showNewChoice: true, queued: 0 });
+  assert.deepEqual(queueLordLevelUps(true, 3, 0), { showNewChoice: false, queued: 3 });
 });

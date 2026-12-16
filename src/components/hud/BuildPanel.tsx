@@ -2,7 +2,7 @@ import {
   Lock,
   X,
 } from 'lucide-react';
-import { BUILDINGS, BUILDING_ORDER, CASTLE_LEVELS } from '../../game/config';
+import { BUILDINGS, BUILD_MENU_ORDER, CASTLE_LEVELS } from '../../game/config';
 import { getBuildingActionCost, getCastleUpgradeCost, isBuildingUnlocked } from '../../game/rules';
 import type { BuildingCategory } from '../../game/types';
 import type { GameHUDProps } from './hudProps';
@@ -52,7 +52,7 @@ export function BuildPanel({
                 ? `Castillo Central (Nivel ${selected.level}/3)`
                 : selected.buildingType
                   ? `${BUILDINGS[selected.buildingType].name} (Nivel ${selected.level}/3)`
-                  : 'Cimiento de Construcción (18 Edificios)'}
+                  : `Cimiento de Construcción (${BUILD_MENU_ORDER.length} Edificios)`}
             </h3>
             <p className="text-[11px] text-[#b8ae9c] truncate">
               {selected.isCastle
@@ -123,7 +123,7 @@ export function BuildPanel({
         {!selected.isCastle && !selected.buildingType && (
           <div className="mt-3 space-y-3">
             {BUILDING_GROUPS.map((grp) => {
-              const groupItems = BUILDING_ORDER.filter((b) => BUILDINGS[b].category === grp.key);
+              const groupItems = BUILD_MENU_ORDER.filter((b) => BUILDINGS[b].category === grp.key);
               return (
                 <div key={grp.key}>
                   <div className={`text-[11px] font-bold uppercase tracking-wider mb-1.5 ${grp.colorClass}`}>
@@ -175,6 +175,25 @@ export function BuildPanel({
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {selected.troops && (
+          <div data-testid="building-troops" className="mt-3 text-xs flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span>
+              Tropas:{' '}
+              <span className="font-mono-num font-bold text-white">
+                {selected.troops.alive}/{selected.troops.roster}
+              </span>
+            </span>
+            {selected.troops.alive < selected.troops.roster &&
+              (hud.suppliesUsed >= hud.suppliesMax ? (
+                <span className="text-[#fbbf24]">
+                  Sin refuerzos: faltan suministros ({hud.suppliesUsed}/{hud.suppliesMax}). Construye granjas o sube el castillo.
+                </span>
+              ) : (
+                <span className="text-[#b8ae9c]">Las tropas caídas vuelven al amanecer.</span>
+              ))}
           </div>
         )}
 

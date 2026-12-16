@@ -20,6 +20,18 @@ export function addLordXp(level: number, xp: number, amount: number): LordXpResu
   return { level: nextLevel, xp: nextXp, leveledUp };
 }
 
+// Cola de mejoras del Señor: cada nivel subido da una elección. Si no hay una elección a la vista se muestra
+// una ya y el resto queda en cola; si ya hay una, todos los niveles nuevos van a la cola.
+export function queueLordLevelUps(
+  hasChoiceShown: boolean,
+  queued: number,
+  levelsGained: number,
+): { showNewChoice: boolean; queued: number } {
+  if (levelsGained <= 0) return { showNewChoice: false, queued };
+  if (!hasChoiceShown) return { showNewChoice: true, queued: queued + levelsGained - 1 };
+  return { showNewChoice: false, queued: queued + levelsGained };
+}
+
 export interface DawnOptionBonuses {
   bonuses: Phase4EventAccumulatedBonuses;
   nextWaveHpReduction: number;

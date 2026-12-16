@@ -33,6 +33,7 @@ const REPEAT_BLOCKED_KEYS = new Set([
   'KeyM',
   'KeyZ',
   'KeyV',
+  'KeyU',
 ]);
 
 export function isRepeatBlocked(code: string, scheme: ControlScheme): boolean {
@@ -50,8 +51,8 @@ export function resolveWeaponKey(code: string): WeaponId | null {
 }
 
 // Acción de juego de cada tecla según el esquema. WASD: Espacio/Shift dash, Q especial, R comandante,
-// E interactuar o confirmar, B cimiento, N noche, J atacar, Z/X/C/V órdenes. Flechas: A atacar,
-// S/Espacio especial, D dash, F comandante, Q cimiento, W confirmar, C interactuar, K noche, E/X/H/J órdenes.
+// E interactuar o confirmar, B cimiento, N noche, J atacar, Z/X/C/V/U órdenes. Flechas: A atacar,
+// S/Espacio especial, D dash, F comandante, Q cimiento, W confirmar, C interactuar, K noche, E/X/H/J/U órdenes.
 export function resolveGameplayKey(code: string, scheme: ControlScheme): GameplayKeyAction | null {
   if (scheme === 'wasd') {
     switch (code) {
@@ -79,6 +80,8 @@ export function resolveGameplayKey(code: string, scheme: ControlScheme): Gamepla
         return { kind: 'squadOrder', order: 'hold' };
       case 'KeyV':
         return { kind: 'squadOrder', order: 'retreat' };
+      case 'KeyU':
+        return { kind: 'squadOrder', order: 'wall' };
       default:
         return null;
     }
@@ -110,6 +113,8 @@ export function resolveGameplayKey(code: string, scheme: ControlScheme): Gamepla
       return { kind: 'squadOrder', order: 'hold' };
     case 'KeyJ':
       return { kind: 'squadOrder', order: 'retreat' };
+    case 'KeyU':
+      return { kind: 'squadOrder', order: 'wall' };
     default:
       return null;
   }
@@ -120,6 +125,8 @@ export interface InputHost {
   isModalPaused(): boolean;
   getControlScheme(): ControlScheme;
   isPlacingFoundation(): boolean;
+  isWallMode(): boolean;
+  wallPointer(phase: 'hover' | 'down' | 'move' | 'up', x: number, z: number): void;
   isSailing(): boolean;
   getLocationKind(): WorldZoneLocation['kind'];
   getClickProxies(): THREE.Object3D[];
@@ -133,6 +140,7 @@ export interface InputHost {
   commitPlacement(): void;
   cancelPlacement(): void;
   toggleFoundationSelection(foundationId: string): void;
+  wallClicked(object: THREE.Object3D, instanceId: number | null): void;
   clearSelection(): void;
   clearSelectionAndBoatMenu(): void;
 }
@@ -151,6 +159,7 @@ export class InputController {
   touchOrbitPointerId: number | null = null;
   pinchStartDist: number | null = null;
   readonly aimWorldPos = new THREE.Vector3();
+  private wallDrawPointerId: number | null = null;
 
   private rightDownX = 0;
   private rightDownY = 0;
@@ -212,6 +221,10 @@ export class InputController {
     const hits = this.raycaster.intersectObjects(this.host.getClickProxies(), false);
     if (hits.length > 0) {
       const fid = hits[0].object.userData.foundationId as string | undefined;
+      if (fid === 'wall') {
+        this.host.wallClicked(hits[0].object, hits[0].instanceId ?? null);
+        return true;
+      }
       if (fid) {
         this.host.toggleFoundationSelection(fid);
         return true;
@@ -292,6 +305,15 @@ export class InputController {
     if (this.host.getScreen() !== 'playing' || this.host.isSailing()) return;
     this.updatePointerRay(e.clientX, e.clientY);
 
+    // En modo muralla el clic izquierdo o el dedo dibujan; el clic derecho sigue girando la cámara.
+    if (this.host.isWallMode() && (e.pointerType === 'touch' || e.button === 0)) {
+      if (this.wallDrawPointerId === null) {
+        this.wallDrawPointerId = e.pointerId;
+        this.host.wallPointer('down', this.aimWorldPos.x, this.aimWorldPos.z);
+      }
+      return;
+    }
+
     // En táctil, arrastrar gira la cámara y un toque corto selecciona (se resuelve al soltar).
     if (e.pointerType === 'touch') {
       if (this.host.isPlacingFoundation()) {
@@ -329,6 +351,13 @@ export class InputController {
   private onPointerMove = (e: PointerEvent): void => {
     if (this.host.getScreen() !== 'playing') return;
 
+    if (this.host.isWallMode()) {
+      this.updatePointerRay(e.clientX, e.clientY);
+      const drawing = this.wallDrawPointerId === e.pointerId;
+      this.host.wallPointer(drawing ? 'move' : 'hover', this.aimWorldPos.x, this.aimWorldPos.z);
+      if (drawing || e.pointerType === 'touch') return;
+    }
+
     if (e.pointerType === 'touch') {
       if (this.host.isPlacingFoundation()) {
         this.updatePointerRay(e.clientX, e.clientY);
@@ -357,6 +386,11 @@ export class InputController {
   };
 
   private onPointerUp = (e: PointerEvent): void => {
+    if (this.wallDrawPointerId === e.pointerId) {
+      this.wallDrawPointerId = null;
+      this.host.wallPointer('up', this.aimWorldPos.x, this.aimWorldPos.z);
+      return;
+    }
     if (e.pointerType === 'touch') {
       if (this.touchOrbitPointerId === e.pointerId) {
         const moved = Math.hypot(e.clientX - this.touchOrbitStartX, e.clientY - this.touchOrbitStartY);
