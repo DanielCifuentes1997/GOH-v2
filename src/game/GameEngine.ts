@@ -14,6 +14,7 @@ import { CombatAndFX } from './CombatAndFX';
 import { castCommanderSkill } from './CommanderSkills';
 import { BIOMES, BUILDINGS, DIFFICULTIES, FACTIONS, MISSIONS, WEAPONS } from './config';
 import { EnemyManager, type ActiveEnemy } from './EnemyManager';
+import { HERO_MODEL_URLS, loadHeroModel } from './HeroGltfBody';
 import { HeroController } from './HeroController';
 import { InputController, type GameplayKeyAction, type InputHost } from './InputController';
 import {
@@ -264,12 +265,22 @@ export class GameEngine {
   private viewportW = 1280;
   private viewportH = 720;
 
+  // Carga en segundo plano los modelos 3D de comandantes; si el héroe ya existe, se le pone al terminar.
+  private preloadHeroModels(): void {
+    for (const id of Object.keys(HERO_MODEL_URLS) as CommanderId[]) {
+      void loadHeroModel(id).then((asset) => {
+        if (asset && this.hero && this.hero.commanderId === id) this.hero.attachGltfBody(asset);
+      });
+    }
+  }
+
   constructor(container: HTMLElement, callbacks: EngineCallbacks) {
     this.container = container;
     this.callbacks = callbacks;
     const initialSave = this.saveManager.getData();
     this.difficulty = initialSave.settings.difficulty;
     this.audio = new AudioManager(initialSave.settings.muted);
+    this.preloadHeroModels();
 
     this.isSoftwareGl = (() => {
       try {

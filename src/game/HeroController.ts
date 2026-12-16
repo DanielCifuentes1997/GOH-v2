@@ -9,6 +9,7 @@ import type { AudioManager } from './AudioManager';
 import type { CombatAndFX } from './CombatAndFX';
 import { WEAPONS } from './config';
 import type { ActiveEnemy, EnemyManager } from './EnemyManager';
+import { getLoadedHeroModel, HeroAnimatedBody, type GltfHeroAsset } from './HeroGltfBody';
 import { createHeroModel, type HeroModelRig } from './ProceduralModels';
 import {
   clampPointToRange,
@@ -20,7 +21,7 @@ import {
   getWeaponDamage,
   groundHeightAt,
 } from './rules';
-import type { BiomeId, Phase4RuntimeModifiers, SaveData, Vec2, WeaponId } from './types';
+import type { BiomeId, CommanderId, Phase4RuntimeModifiers, SaveData, Vec2, WeaponId } from './types';
 import type { WorldResourceNode } from './WorldGenerator';
 
 export interface HeroInputState {
@@ -39,6 +40,9 @@ const _kbDir = new THREE.Vector3();
 
 export class HeroController {
   public rig: HeroModelRig;
+  public readonly commanderId: CommanderId;
+  // Modelo 3D con animaciones (si el comandante tiene uno y ya cargó); si no, se usa el procedural.
+  public body: HeroAnimatedBody | null = null;
   public pos = new THREE.Vector3(0, 1.6, 8.2);
   public yaw = 0;
 
@@ -80,7 +84,8 @@ export class HeroController {
 
   constructor(biomeId: BiomeId, save: SaveData) {
     this.biomeId = biomeId;
-    this.rig = createHeroModel(save.settings.commanderId);
+    this.commanderId = save.settings.commanderId ?? 'aldric';
+    this.rig = createHeroModel(this.commanderId);
     this.maxHp = getHeroMaxHp(save);
     this.hp = this.maxHp;
 
@@ -88,6 +93,26 @@ export class HeroController {
     this.pos.y = startY;
     this.rig.root.position.copy(this.pos);
     this.equipWeapon('sword', save);
+    const asset = getLoadedHeroModel(this.commanderId);
+    if (asset) this.attachGltfBody(asset);
+  }
+
+  public attachGltfBody(asset: GltfHeroAsset): void {
+    if (this.body) return;
+    const procedural = [...this.rig.bodyPivot.children];
+    const body = new HeroAnimatedBody(asset, { bow: this.rig.weaponSlots.bow, staff: this.rig.weaponSlots.staff });
+    for (const child of procedural) child.visible = false;
+    this.rig.bodyPivot.add(body.model);
+    this.rig.weaponSlots = body.weaponSlots;
+    this.body = body;
+    this.showWeapon(this.equippedWeapon);
+    if (!this.isAlive()) body.playDeath();
+  }
+
+  private showWeapon(weaponId: WeaponId): void {
+    this.rig.weaponSlots.sword.visible = weaponId === 'sword';
+    this.rig.weaponSlots.bow.visible = weaponId === 'bow';
+    this.rig.weaponSlots.staff.visible = weaponId === 'staff';
   }
 
   public isAlive(): boolean {
@@ -105,9 +130,7 @@ export class HeroController {
   public equipWeapon(weaponId: WeaponId, save: SaveData): boolean {
     if (!save.weaponsUnlocked[weaponId]) return false;
     this.equippedWeapon = weaponId;
-    this.rig.weaponSlots.sword.visible = weaponId === 'sword';
-    this.rig.weaponSlots.bow.visible = weaponId === 'bow';
-    this.rig.weaponSlots.staff.visible = weaponId === 'staff';
+    this.showWeapon(weaponId);
     return true;
   }
 
@@ -163,9 +186,13 @@ export class HeroController {
 
     if (this.hp <= 0) {
       this.respawnTimer = 5.5;
-      this.rig.bodyPivot.visible = false;
+      // Con modelo animado se ve caer; el procedural desaparece como antes.
+      if (this.body) this.body.playDeath();
+      else this.rig.bodyPivot.visible = false;
       combat.spawnBurst(this.pos.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xef4444, 22, 8, 1.1, 0.65);
       onDowned?.();
+    } else {
+      this.body?.triggerHit();
     }
   }
 
@@ -198,6 +225,7 @@ export class HeroController {
     const missing = this.maxHp - this.hp;
     this.respawnTimer = 0;
     this.rig.bodyPivot.visible = true;
+    this.body?.reset();
     this.hp = this.maxHp;
     if (missing > 5) {
       combat.emitFloatingText(
@@ -238,6 +266,7 @@ export class HeroController {
     this.invulnTimer = Math.max(0, this.invulnTimer - dt);
     this.swingAnimTimer = Math.max(0, this.swingAnimTimer - dt);
     this.spinAnimTimer = Math.max(0, this.spinAnimTimer - dt);
+    this.body?.update(dt);
 
     this.updateArrowRain(dt, currentLocationKey, enemyManager, combat, audio, camera, vw, vh, onEnemyKilled);
 
@@ -249,6 +278,7 @@ export class HeroController {
         this.hp = this.maxHp;
         this.invulnTimer = 1.8;
         this.rig.bodyPivot.visible = true;
+        this.body?.reset();
         this.rig.root.position.copy(this.pos);
         combat.spawnBurst(this.pos.clone().add(new THREE.Vector3(0, 1.4, 0)), 0x4ade80, 20, 6.5, 1.0, 0.6, 4);
       }
@@ -321,7 +351,9 @@ export class HeroController {
     this.walkDistance += movedDist;
     const isMoving = movedDist > 0.005;
     const stride = isMoving ? Math.sin(this.walkDistance * 2.2) : 0;
-    const bob = isMoving ? Math.abs(Math.sin(this.walkDistance * 2.2)) * 0.14 : Math.sin(elapsed * 2.6) * 0.03;
+    // El modelo animado ya trae su propio rebote al correr y al respirar.
+    const bob = this.body ? 0 : isMoving ? Math.abs(Math.sin(this.walkDistance * 2.2)) * 0.14 : Math.sin(elapsed * 2.6) * 0.03;
+    this.body?.setMoving(isMoving);
 
     this.rig.root.position.set(this.pos.x, this.pos.y + bob, this.pos.z);
     if (this.spinAnimTimer > 0) {
@@ -332,11 +364,11 @@ export class HeroController {
 
     this.rig.bodyPivot.rotation.x = THREE.MathUtils.damp(
       this.rig.bodyPivot.rotation.x,
-      this.dashActiveTimer > 0 ? 0.28 : isMoving ? 0.1 : 0,
+      this.dashActiveTimer > 0 ? 0.28 : isMoving && !this.body ? 0.1 : 0,
       12,
       dt,
     );
-    this.rig.bodyPivot.rotation.z = isMoving ? stride * 0.06 : 0;
+    this.rig.bodyPivot.rotation.z = isMoving && !this.body ? stride * 0.06 : 0;
     this.rig.leftLeg.rotation.x = stride * 0.55;
     this.rig.rightLeg.rotation.x = -stride * 0.55;
     this.rig.leftArm.rotation.x = -stride * 0.35;
@@ -383,6 +415,7 @@ export class HeroController {
         this.hitResourceNode(nearestResource, combat, audio, onGoldHarvested);
         this.attackCooldown = weaponCfg.attackCooldown;
         this.swingAnimTimer = 0.22;
+        if (this.equippedWeapon === 'sword') this.body?.triggerAttack();
       } else if (input.attackPressed || input.attackHeld) {
         this.performPrimaryAttack(
           null,
@@ -440,6 +473,7 @@ export class HeroController {
     const cfg = WEAPONS[this.equippedWeapon];
     this.attackCooldown = cfg.attackCooldown;
     this.swingAnimTimer = 0.22;
+    if (this.equippedWeapon === 'sword') this.body?.triggerAttack();
 
     const weaponAffinityMult =
       this.equippedWeapon === 'staff'

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Visor de modelos GOH</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #1b2430; color: #e2e8f0; font-family: system-ui, sans-serif; overflow: hidden; }
+      #ui { position: fixed; top: 12px; left: 12px; display: flex; flex-wrap: wrap; gap: 6px; max-width: 90vw; }
+      #ui button { background: #334155; color: #e2e8f0; border: 1px solid #475569; border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 14px; }
+      #ui button.on { background: #1d4ed8; border-color: #60a5fa; }
+      #info { position: fixed; bottom: 12px; left: 12px; font-size: 13px; color: #94a3b8; }
+    </style>
+  </head>
+  <body>
+    <div id="ui"></div>
+    <div id="info">Cargando...</div>
+    <script type="module">
+      import * as THREE from 'three';
+      import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+      import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+
+      const file = new URLSearchParams(location.search).get('modelo') || 'aldric';
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+      renderer.setSize(innerWidth, innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      document.body.appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x1b2430);
+      const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.05, 100);
+      camera.position.set(2.2, 2.0, 4.2);
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.target.set(0, 1, 0);
+      controls.enableDamping = true;
+
+      // Misma idea de luz del juego: cielo, sol con sombra y suelo de pasto.
+      scene.add(new THREE.HemisphereLight(0xdbeafe, 0x3f5a2a, 1.4));
+      const sun = new THREE.DirectionalLight(0xfff4e0, 2.4);
+      sun.position.set(4, 7, 5);
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(1024, 1024);
+      scene.add(sun);
+      const ground = new THREE.Mesh(new THREE.CircleGeometry(4, 48), new THREE.MeshStandardMaterial({ color: 0x4d7c3a, roughness: 1 }));
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      const ui = document.getElementById('ui');
+      const info = document.getElementById('info');
+      let mixer = null;
+      let current = null;
+      let autoRotate = true;
+
+      new GLTFLoader().load(`/models/${file}.glb`, (gltf) => {
+        const model = gltf.scene;
+        // El modelo viene de 1 unidad de alto; en el juego el héroe mide unas 2.
+        const box = new THREE.Box3().setFromObject(model);
+        const height = box.max.y - box.min.y;
+        model.scale.setScalar(2 / height);
+        model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        scene.add(model);
+
+        // Las animaciones de Tripo traen la cadera escalada a 0,01 y los huesos en centímetros:
+        // solo se conservan las rotaciones y el movimiento de la cadera.
+        for (const clip of gltf.animations) {
+          clip.tracks = clip.tracks.filter((t) => {
+            const [bone, prop] = [t.name.slice(0, t.name.lastIndexOf('.')), t.name.slice(t.name.lastIndexOf('.') + 1)];
+            if (prop === 'scale') return false;
+            if (prop === 'position') return bone.endsWith('Hips');
+            return true;
+          });
+          // En el sitio: la cadera no avanza en el suelo, solo sube y baja.
+          const hips = clip.tracks.find((t) => t.name.endsWith('Hips.position'));
+          const hipsBone = model.getObjectByName('mixamorigHips') || model.getObjectByName('mixamorig:Hips');
+          if (hips && hipsBone) {
+            const v = hips.values;
+            for (let i = 0; i < v.length; i += 3) { v[i] = hipsBone.position.x; v[i + 2] = hipsBone.position.z; }
+          }
+        }
+
+        // Espada provisional en la mano derecha para juzgar el golpe.
+        const hand = model.getObjectByName('mixamorigRightHand') || model.getObjectByName('mixamorig:RightHand');
+        if (hand) {
+          const sword = new THREE.Group();
+          const steel = new THREE.MeshStandardMaterial({ color: 0xc8d0d8, metalness: 0.8, roughness: 0.35 });
+          const wood = new THREE.MeshStandardMaterial({ color: 0x5a3e2b, roughness: 0.9 });
+          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.75, 0.012), steel);
+          blade.position.y = 0.5;
+          const guard = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.03, 0.04), steel);
+          guard.position.y = 0.12;
+          const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.16, 6), wood);
+          grip.position.y = 0.03;
+          sword.add(blade, guard, grip);
+          sword.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+          // La mano está en la escala del esqueleto; la espada se ajusta para medir ~1 m en el mundo.
+          const handWorldScale = new THREE.Vector3();
+          model.updateMatrixWorld(true);
+          hand.getWorldScale(handWorldScale);
+          sword.scale.setScalar(1 / handWorldScale.x);
+          sword.position.set(0, 0.08 / handWorldScale.x, 0.03 / handWorldScale.x);
+          sword.rotation.set(Math.PI / 2, 0, 0);
+          hand.add(sword);
+          window.__espada = sword;
+        }
+        mixer = new THREE.AnimationMixer(model);
+        const play = (clip, btn) => {
+          const action = mixer.clipAction(clip);
+          if (current && current !== action) current.fadeOut(0.25);
+          action.reset().fadeIn(0.25).play();
+          current = action;
+          ui.querySelectorAll('button[data-clip]').forEach((b) => b.classList.toggle('on', b === btn));
+        };
+        gltf.animations.forEach((clip, i) => {
+          const btn = document.createElement('button');
+          btn.dataset.clip = clip.name;
+          btn.textContent = clip.name;
+          btn.onclick = () => play(clip, btn);
+          ui.appendChild(btn);
+          if (i === 0) play(clip, btn);
+        });
+        const rot = document.createElement('button');
+        rot.textContent = 'Girar: sí';
+        rot.onclick = () => { autoRotate = !autoRotate; rot.textContent = `Girar: ${autoRotate ? 'sí' : 'no'}`; };
+        ui.appendChild(rot);
+
+        let tris = 0;
+        model.traverse((o) => { if (o.isMesh) tris += o.geometry.index ? o.geometry.index.count / 3 : o.geometry.attributes.position.count / 3; });
+        info.textContent = `${file}.glb · ${Math.round(tris).toLocaleString('es-CO')} triángulos · ${gltf.animations.length} animaciones · arrastra para girar, rueda para acercar`;
+        window.__mixer = mixer;
+        window.__scene = scene;
+        window.__clips = gltf.animations;
+        window.__visorListo = true;
+      }, undefined, (err) => { info.textContent = 'No se pudo cargar el modelo: ' + err.message; });
+
+      const clock = new THREE.Clock();
+      renderer.setAnimationLoop(() => {
+        const dt = clock.getDelta();
+        mixer?.update(dt);
+        if (autoRotate) scene.rotation.y += dt * 0.4;
+        controls.update();
+        renderer.render(scene, camera);
+      });
+      addEventListener('resize', () => {
+        camera.aspect = innerWidth / innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(innerWidth, innerHeight);
+      });
+    </script>
+  </body>
+</html>
