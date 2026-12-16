@@ -38,6 +38,7 @@ import type {
   WaveDefinition,
 } from './types';
 import { WALL_HALF_THICKNESS, closestPointOnSegment, findBlockingSegment, nearestWallGap } from './WallPlan';
+import { canEnemyReach } from './WallGarrison';
 import type { WallSegmentState } from './WallSystem';
 import type { WorldPortal } from './WorldGenerator';
 
@@ -1440,6 +1441,7 @@ export class EnemyManager {
   ): NightTarget {
     const cfg = ENEMIES[e.type];
     const priority = cfg.targetPriority;
+    const shoots = Boolean(cfg.projectileKind);
 
     // Berserkers aggressively dive Hero & Allied Archers/Soldiers!
     if (e.type === 'berserker') {
@@ -1452,7 +1454,7 @@ export class EnemyManager {
       let bestSol: AlliedSoldier | null = null;
       let bestScore = 13.5;
       for (const s of soldiers) {
-        if (!s.alive) continue;
+        if (!s.alive || !canEnemyReach(s.onWall, e.isFlying, shoots)) continue;
         const ds = Math.hypot(s.pos.x - e.pos.x, s.pos.z - e.pos.z);
         const weight = s.isRanged ? 0.65 : 1.0;
         if (ds * weight < bestScore) {
@@ -1475,7 +1477,7 @@ export class EnemyManager {
       let nearSol: AlliedSoldier | null = null;
       let nearSolD = priority === 'ranged' ? 12.5 : 6.5;
       for (const s of soldiers) {
-        if (!s.alive) continue;
+        if (!s.alive || !canEnemyReach(s.onWall, e.isFlying, shoots)) continue;
         const ds = Math.hypot(s.pos.x - e.pos.x, s.pos.z - e.pos.z);
         if (ds < nearSolD) {
           nearSolD = ds;

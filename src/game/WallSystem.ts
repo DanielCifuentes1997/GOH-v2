@@ -46,7 +46,7 @@ const _up = new THREE.Vector3(0, 1, 0);
 const _validColor = new THREE.Color(0x34d399);
 const _invalidColor = new THREE.Color(0xef4444);
 
-function wallHeight(level: number): number {
+export function wallHeight(level: number): number {
   return 2.0 + level * 0.6;
 }
 

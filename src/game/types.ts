@@ -137,7 +137,7 @@ export interface DangerZoneInfo {
   accentColor: string;
 }
 
-export type SquadOrder = 'follow' | 'charge' | 'hold' | 'retreat';
+export type SquadOrder = 'follow' | 'charge' | 'hold' | 'retreat' | 'wall';
 
 export interface Vec2 {
   x: number;
@@ -479,12 +479,7 @@ export interface ControlKeyLabels {
   night: string;
   mute: string;
   camera: string;
-  orders: {
-    follow: string;
-    charge: string;
-    hold: string;
-    retreat: string;
-  };
+  orders: Record<SquadOrder, string>;
   summaryLine: string;
 }
 

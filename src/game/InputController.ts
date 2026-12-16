@@ -33,6 +33,7 @@ const REPEAT_BLOCKED_KEYS = new Set([
   'KeyM',
   'KeyZ',
   'KeyV',
+  'KeyU',
 ]);
 
 export function isRepeatBlocked(code: string, scheme: ControlScheme): boolean {
@@ -50,8 +51,8 @@ export function resolveWeaponKey(code: string): WeaponId | null {
 }
 
 // Acción de juego de cada tecla según el esquema. WASD: Espacio/Shift dash, Q especial, R comandante,
-// E interactuar o confirmar, B cimiento, N noche, J atacar, Z/X/C/V órdenes. Flechas: A atacar,
-// S/Espacio especial, D dash, F comandante, Q cimiento, W confirmar, C interactuar, K noche, E/X/H/J órdenes.
+// E interactuar o confirmar, B cimiento, N noche, J atacar, Z/X/C/V/U órdenes. Flechas: A atacar,
+// S/Espacio especial, D dash, F comandante, Q cimiento, W confirmar, C interactuar, K noche, E/X/H/J/U órdenes.
 export function resolveGameplayKey(code: string, scheme: ControlScheme): GameplayKeyAction | null {
   if (scheme === 'wasd') {
     switch (code) {
@@ -79,6 +80,8 @@ export function resolveGameplayKey(code: string, scheme: ControlScheme): Gamepla
         return { kind: 'squadOrder', order: 'hold' };
       case 'KeyV':
         return { kind: 'squadOrder', order: 'retreat' };
+      case 'KeyU':
+        return { kind: 'squadOrder', order: 'wall' };
       default:
         return null;
     }
@@ -110,6 +113,8 @@ export function resolveGameplayKey(code: string, scheme: ControlScheme): Gamepla
       return { kind: 'squadOrder', order: 'hold' };
     case 'KeyJ':
       return { kind: 'squadOrder', order: 'retreat' };
+    case 'KeyU':
+      return { kind: 'squadOrder', order: 'wall' };
     default:
       return null;
   }

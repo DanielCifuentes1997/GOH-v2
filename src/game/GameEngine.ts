@@ -465,6 +465,7 @@ export class GameEngine {
     this.scene.add(this.world.root);
 
     this.buildings = new BuildingSystem(biomeId);
+    this.buildings.wallThreatPortals = this.world.portals.map((p) => ({ x: p.pos.x, z: p.pos.z }));
     this.buildings.wall.onSegmentDestroyed = (segment) => {
       this.showBanner(segment.isGate ? '¡Derribaron la puerta de la muralla!' : '¡Un tramo de la muralla cayó!', 2.6);
     };
@@ -1226,7 +1227,19 @@ export class GameEngine {
   public setSquadOrder(order: SquadOrder): void {
     if (this.screen !== 'playing' || this.sailing) return;
     const kl = getControlKeyLabels(this.getControlScheme());
-    if (this.buildings.squadCount === 0) {
+    if (order === 'wall') {
+      // Defender muralla mueve a todas las tropas, no solo a la escolta.
+      const problem = !this.buildings.wall.hasWall()
+        ? 'Primero levanta una muralla para que tus tropas la defiendan'
+        : this.buildings.getAllAliveSoldiers().length === 0
+          ? 'No tienes tropas — Construye un Cuartel para reclutar'
+          : null;
+      if (problem) {
+        this.showBanner(problem, 2.8);
+        this.emitHud();
+        return;
+      }
+    } else if (this.buildings.squadCount === 0 && this.buildings.squadOrder !== 'wall') {
       this.showBanner(
         `Sin tropas en escolta — Construye un Cuartel y llama tropas o abre [${kl.army}]`,
         2.8,
@@ -1241,6 +1254,7 @@ export class GameEngine {
       charge: `Escolta: CARGAR [${kl.orders.charge}] — Tu ejército avanza agresivamente al combate`,
       hold: `Escolta: MANTENER POSICIÓN [${kl.orders.hold}] — Estandarte plantado en este punto`,
       retreat: `Escolta: RETIRADA [${kl.orders.retreat}] — ¡Tropas replegándose al instante!`,
+      wall: `Todas las tropas: DEFENDER MURALLA [${kl.orders.wall}] — Arqueros y ballesteros al adarve, el resto tras la puerta`,
     };
     if (order === 'hold') {
       this.audio.playBuild();

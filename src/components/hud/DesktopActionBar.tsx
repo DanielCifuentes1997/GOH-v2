@@ -1,5 +1,6 @@
 import {
   Bell,
+  BrickWall,
   Castle,
   Check,
   Crown,
@@ -183,7 +184,10 @@ export function DesktopActionBar({
         )}
 
       {/* Real-Time 1-Click Tactical Escort Orders Strip shown whenever escort troops exist */}
-      {hud.squadCount > 0 && !hud.selectedFoundation && !hud.boatMenuOpen && !missionsOpen && (
+      {(hud.squadCount > 0 || (hud.wall.exists && hud.totalSoldiersAvailable > 0)) &&
+        !hud.selectedFoundation &&
+        !hud.boatMenuOpen &&
+        !missionsOpen && (
         <div
           data-testid="squad-orders-bar"
           className="goh-panel-soft pointer-events-auto rounded-lg px-2 py-1 flex items-center gap-1"
@@ -216,6 +220,7 @@ export function DesktopActionBar({
                 {opt.id === 'charge' && <Swords className="w-3 h-3" aria-hidden="true" />}
                 {opt.id === 'hold' && <Flag className="w-3 h-3" aria-hidden="true" />}
                 {opt.id === 'retreat' && <RotateCcw className="w-3 h-3" aria-hidden="true" />}
+                {opt.id === 'wall' && <BrickWall className="w-3 h-3" aria-hidden="true" />}
                 <span>
                   [{orderKey}] {opt.label}
                 </span>

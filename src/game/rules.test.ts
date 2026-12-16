@@ -716,7 +716,7 @@ test('PC Control Profiles: WASD Modern default, Classic Arrows option, and save 
   assert.equal(wasd.commander, 'R');
   assert.equal(wasd.foundation, 'B');
   assert.equal(wasd.army, 'Tab');
-  assert.deepEqual(wasd.orders, { follow: 'Z', charge: 'X', hold: 'C', retreat: 'V' });
+  assert.deepEqual(wasd.orders, { follow: 'Z', charge: 'X', hold: 'C', retreat: 'V', wall: 'U' });
 
   const classic = getControlKeyLabels('classic');
   assert.equal(classic.dash, 'D');
@@ -725,7 +725,7 @@ test('PC Control Profiles: WASD Modern default, Classic Arrows option, and save 
   assert.equal(classic.commander, 'F');
   assert.equal(classic.foundation, 'Q');
   assert.equal(classic.army, 'Z');
-  assert.deepEqual(classic.orders, { follow: 'E', charge: 'X', hold: 'H', retreat: 'J' });
+  assert.deepEqual(classic.orders, { follow: 'E', charge: 'X', hold: 'H', retreat: 'J', wall: 'U' });
 
   // Sanitization defaults unknown/missing schemes to 'wasd' and preserves 'classic'
   assert.equal(sanitizeSaveData({}).settings.controlScheme, 'wasd');
