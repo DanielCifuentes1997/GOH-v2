@@ -49,8 +49,8 @@ test('Esmeralda: campamentos, cuevas y recursos quedan en tierra caminable', () 
 });
 
 test('Esmeralda: los 7 campamentos de siempre conservan su peligro y su oro', () => {
-  const legacy = buildSharedIslandLayout('fjord').outerZones;
-  const legacyGold = getBiomeMapLayout('fjord').outerZones;
+  const legacy = buildSharedIslandLayout('crater').outerZones;
+  const legacyGold = getBiomeMapLayout('crater').outerZones;
   const oldEmerald = buildSharedIslandLayout('emerald').outerZones;
   for (let i = 0; i < 7; i++) {
     const now = layout.outerZones[i];
@@ -59,7 +59,7 @@ test('Esmeralda: los 7 campamentos de siempre conservan su peligro y su oro', ()
       const before = oldEmerald[i].guardians[j];
       assert.equal(
         getDistanceDangerMultiplier(g.pos.x, g.pos.z, 'main', 'emerald'),
-        getDistanceDangerMultiplier(before.pos.x, before.pos.z, 'main', 'fjord'),
+        getDistanceDangerMultiplier(before.pos.x, before.pos.z, 'main', 'crater'),
         `${now.name}: cambió el multiplicador de peligro del guardián ${j}`,
       );
     });
@@ -159,5 +159,5 @@ test('Esmeralda: misiones con el orden del mapa nuevo y cuevas que se abren la m
   const fosa = layout.caves.find((c) => c.id === 'cave_east');
   assert.equal(fosa?.name, 'Fosa Profunda');
   assert.equal(fosa?.unlockNight, 1);
-  assert.deepEqual(getMissions('fjord'), MISSIONS);
+  assert.deepEqual(getMissions('crater'), MISSIONS);
 });

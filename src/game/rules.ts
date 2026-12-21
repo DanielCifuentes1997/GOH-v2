@@ -111,13 +111,16 @@ export function getTerrainRegionAt(
   const shape = getWorldShape(biomeId);
   if (shape) {
     const reg = shapeRegionAt(shape, x, z);
-    if (reg) return { ...SHAPE_REGION_STYLE[reg.id], id: reg.id, name: reg.name };
+    if (reg) {
+      const style = SHAPE_REGION_STYLE[reg.id];
+      return { ...style, id: reg.id, name: reg.name, description: reg.description ?? style.description };
+    }
     return {
       id: 'ruins',
-      name: 'Campiña del Reino',
+      name: shape.openLand?.name ?? 'Campiña del Reino',
       accentColor: '#fbbf24',
       moveSpeedMult: 1,
-      description: 'Praderas y colinas entre el castillo, los bosques y la meseta enemiga.',
+      description: shape.openLand?.description ?? 'Praderas y colinas entre el castillo, los bosques y la meseta enemiga.',
     };
   }
 
@@ -183,6 +186,11 @@ const SHAPE_REGION_STYLE: Record<string, Omit<TerrainRegionInfo, 'id' | 'name'>>
     accentColor: '#4ade80',
     moveSpeedMult: 1,
     description: 'Árboles enormes de raíces profundas sobre suelo fértil.',
+  },
+  glacier: {
+    accentColor: '#7dd3fc',
+    moveSpeedMult: 1,
+    description: 'Hielo azul que baja de los montes.',
   },
 };
 

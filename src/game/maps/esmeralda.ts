@@ -7,6 +7,7 @@ import type {
   Vec2,
 } from '../types';
 import { buildCamaraDelSoberano, buildFosaProfunda, buildGrutaDelEco } from './esmeraldaCaves';
+import { fortressRoute, recastCave, relocateZone } from './shapedLayout';
 import { buildSharedIslandLayout } from './sharedIslandLayout';
 import type { WorldShape } from './worldShape';
 
@@ -56,19 +57,7 @@ export const ESMERALDA_FORTRESS: FortressLayout = {
   depth: 36,
 };
 
-// Puerta de la fortaleza que mira hacia el primer punto de la ruta.
-function gateToward(first: Vec2): Vec2 {
-  const f = ESMERALDA_FORTRESS.pos;
-  const dx = first.x - f.x;
-  const dz = first.z - f.z;
-  const len = Math.hypot(dx, dz) || 1;
-  return { x: Math.round(f.x + (dx / len) * 27), z: Math.round(f.z + (dz / len) * 27) };
-}
-
-function route(id: string, index: number, path: Vec2[]): PortalLayout {
-  const gate = gateToward(path[0]);
-  return { id, index, pos: gate, waypoints: [gate, ...path, { x: 0, z: 0 }] };
-}
+const route = fortressRoute(ESMERALDA_FORTRESS);
 
 const ROUTES: PortalLayout[] = [
   route('r_center', 0, [
@@ -90,46 +79,6 @@ const ROUTES: PortalLayout[] = [
     { x: 34, z: -24 },
   ]),
 ];
-
-// Mueve un campamento entero (cofre, recursos y guardianes) a su nuevo centro.
-function relocateZone(zone: OuterZoneLayout, center: Vec2, overrides: Partial<OuterZoneLayout> = {}): OuterZoneLayout {
-  const dx = center.x - zone.center.x;
-  const dz = center.z - zone.center.z;
-  const move = (p: Vec2): Vec2 => ({ x: p.x + dx, z: p.z + dz });
-  return {
-    ...zone,
-    center,
-    chestPos: move(zone.chestPos),
-    resourceNodes: zone.resourceNodes.map((n) => ({ ...n, pos: move(n.pos) })),
-    guardians: zone.guardians.map((g) => ({ ...g, pos: move(g.pos) })),
-    ...overrides,
-  };
-}
-
-// Una cueva toma la fuerza de otra (según la noche en que se abre) con su propio nombre e ids.
-function recastCave(
-  source: CaveEntranceLayout,
-  id: string,
-  name: string,
-  unlockNight: number,
-  entrancePos: Vec2,
-  bossName: string,
-  chestLabels: string[],
-): CaveEntranceLayout {
-  return {
-    ...source,
-    id,
-    name,
-    unlockNight,
-    entrancePos,
-    chests: source.chests.map((c, i) => ({
-      ...c,
-      id: c.id.replace(source.id, id),
-      label: chestLabels[i] ?? c.label,
-    })),
-    monsters: source.monsters.map((m) => (m.customName ? { ...m, customName: bossName } : m)),
-  };
-}
 
 export function buildEsmeraldaLayout(): BiomeMapLayout {
   const base = buildSharedIslandLayout('emerald');

@@ -1465,7 +1465,48 @@ const ESMERALDA_MISSION_ORDER = [
   'm_island_relic',
 ];
 
+// Misiones del Fiordo con el mapa propio: mismas noches que antes, con los lugares del fiordo.
+const FIORDO_MISSION_CHANGES: Record<string, Partial<MissionDefinition>> = {
+  m_outer_camp: {
+    title: 'Patrulla del Puerto Viejo',
+    description: 'Limpia el campamento del Puerto Viejo, al sureste del castillo, y abre su cofre.',
+    locationLabel: 'Frontera · Puerto Viejo',
+  },
+  m_cave_north: {
+    title: 'Incursión a la Cueva del Acantilado',
+    description: 'Reúne un pequeño ejército, entra a la cueva marina al este del castillo y vence al Señor de la Marea.',
+    locationLabel: 'Cueva · Acantilado del Este',
+  },
+  m_main_boss_chest: {
+    title: 'Asalto a la Legión del Glaciar',
+    description: 'Sube con escolta a los Montes Nevados, al este de la Fortaleza de la Legión, vence al Coloso y abre su Cofre de Jefe.',
+    locationLabel: 'Dominios Oscuros · Montes Nevados',
+  },
+  m_island_smuggler: {
+    description: 'Zarpa en el rompehielos desde el puerto del fiordo (Noche 2+) hacia la isla corsaria y conquista todos sus cofres.',
+  },
+  m_cave_deep: {
+    title: 'Purga de la Grieta Azul',
+    description: 'Desde la Noche 3, baja a la grieta junto al Glaciar del Este y derrota al Guardián de la Grieta.',
+    locationLabel: 'Cueva · Glaciar del Este',
+  },
+  m_dark_citadel: {
+    title: 'Conquista de la Ciudadela de Hierro',
+    description: 'Lleva tu ejército completo al noroeste, entre el Glaciar del Oeste y la costa, y derrota al Señor de Guerra.',
+    locationLabel: 'Dominios Oscuros · Noroeste',
+  },
+  m_cave_abyss: {
+    title: 'Corazón de la Cueva del Glaciar',
+    description: 'Desde la Noche 4, entra bajo el Glaciar del Oeste y destruye el Corazón de Hielo.',
+    locationLabel: 'Cueva · Glaciar del Oeste',
+  },
+  m_island_relic: {
+    description: 'Navega en el rompehielos desde la Noche 4 hacia la gran isla ancestral, vence a su Emperador y domina sus campamentos.',
+  },
+};
+
 export function getMissions(biomeId: BiomeId): MissionDefinition[] {
+  if (biomeId === 'fjord') return MISSIONS.map((m) => ({ ...m, ...FIORDO_MISSION_CHANGES[m.id] }));
   if (biomeId !== 'emerald') return MISSIONS;
   return ESMERALDA_MISSION_ORDER.map((id) => {
     const m = MISSIONS.find((x) => x.id === id);

@@ -8,7 +8,17 @@ import * as THREE from 'three';
 import { BIOMES, getBiomeMapLayout, getDangerRings } from './config';
 import { getWorldShape } from './maps';
 import { createCaveSystemModel } from './CaveModels';
-import { coastDistance, coastRadiusAt, ellipseNorm, shapeBounds, type WorldShape } from './maps/worldShape';
+import {
+  BRIDGE_RAMP,
+  bridgeDeckY,
+  coastDistance,
+  coastRadiusAt,
+  ellipseNorm,
+  shapeBounds,
+  shapeTerrainHeight,
+  type ShapeBridge,
+  type WorldShape,
+} from './maps/worldShape';
 import {
   createBoatModel,
   createCaveEntranceModel,
@@ -158,6 +168,7 @@ export class WorldGenerator {
     this.buildOuterZones();
     if (this.layout.fortress) this.buildFortress(this.layout.fortress);
     this.buildPortalsAndPaths();
+    this.buildBridges();
     this.buildDangerZoneCairns();
     this.buildMountainPeaks();
     this.buildSwampPoolsAndProps();
@@ -193,11 +204,14 @@ export class WorldGenerator {
     const cWildsTint = new THREE.Color(this.biomeId === 'fjord' ? 0x627796 : 0x4b422d);
     const cDarkTint = new THREE.Color(this.biomeId === 'crater' ? 0x3a181e : 0x2d2433);
     const cBattlefield = new THREE.Color(0x8f9a58);
+    const cGlacier = new THREE.Color(0xe4f1fb);
+    const cLakeIce = new THREE.Color(0xa9d6ee);
 
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
       const z = pos.getZ(i);
-      const y = groundHeightAt(x, z, this.biomeId);
+      // La malla es el terreno; los puentes son modelos aparte.
+      const y = shape ? shapeTerrainHeight(shape, x, z) : groundHeightAt(x, z, this.biomeId);
       pos.setY(i, y);
 
       const r = Math.hypot(x, z);
@@ -233,7 +247,16 @@ export class WorldGenerator {
         } else if (region.id === 'forest') {
           _color.lerp(cForestDeep, 0.36 + Math.min(0.24, Math.max(0, (y - 1.6) * 0.14)));
         } else if (region.id === 'battlefield') {
-          _color.lerp(cBattlefield, 0.32);
+          _color.lerp(cBattlefield, this.biomeId === 'fjord' ? 0.12 : 0.32);
+        } else if (region.id === 'glacier') {
+          // Hielo: plano y azul en el lago, blanco con grietas azules en los glaciares.
+          const ice = shape?.iceFields?.find((f) => ellipseNorm(f, x, z) <= 1);
+          if (ice?.flat) {
+            _color.lerp(cLakeIce, 0.86 - Math.min(0.4, ellipseNorm(ice, x, z) * 0.3));
+          } else {
+            const crack = Math.abs(Math.sin(x * 0.21 + z * 0.07)) < 0.08 ? 0.35 : 0;
+            _color.lerp(cGlacier, 0.82).lerp(cLakeIce, crack);
+          }
         } else if (r <= rings.frontierEnd) {
           const fBlend = (r - rings.safeEnd) / (rings.frontierEnd - rings.safeEnd);
           _color.lerp(cFrontierTint, 0.2 * fBlend);
@@ -358,9 +381,9 @@ export class WorldGenerator {
 
     const dock = createDockModel();
     // El barco sale hacia el mar: lejos del centro de la isla.
-    const outwardYaw = this.shape
-      ? Math.atan2(dp.x - this.shape.coast.x, dp.z - this.shape.coast.z)
-      : Math.atan2(dp.x, dp.z);
+    const outwardYaw =
+      this.layout.dockYaw ??
+      (this.shape ? Math.atan2(dp.x - this.shape.coast.x, dp.z - this.shape.coast.z) : Math.atan2(dp.x, dp.z));
     dock.position.set(dp.x, dockY - 0.55, dp.z);
     dock.rotation.y = outwardYaw;
     this.surfaceGroup.add(dock);
@@ -765,6 +788,120 @@ export class WorldGenerator {
    * transitions (Frontier 42m, Wilds 76m, Darklands 106m) so the player visually
    * feels leaving safety and stepping into hostile territory in 3D.
    */
+  // Puentes de madera sobre los fiordos: tabla con rampa en cada orilla, barandas y pilotes en el agua.
+  private buildBridges(): void {
+    const shape = this.shape;
+    if (!shape?.bridges?.length) return;
+    const deckMat = new THREE.MeshStandardMaterial({ color: 0x7a5534, roughness: 0.9, flatShading: true });
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x5b3d24, roughness: 0.92, flatShading: true });
+    for (const br of shape.bridges) {
+      this.surfaceGroup.add(this.createBridgeModel(shape, br, deckMat, railMat));
+    }
+  }
+
+  private createBridgeModel(
+    shape: WorldShape,
+    br: ShapeBridge,
+    deckMat: THREE.Material,
+    railMat: THREE.Material,
+  ): THREE.Group {
+    const group = new THREE.Group();
+    const dx = br.b.x - br.a.x;
+    const dz = br.b.z - br.a.z;
+    const len = Math.hypot(dx, dz);
+    const yaw = Math.atan2(dx, dz);
+    const nx = dz / len;
+    const nz = -dx / len;
+    const segs = Math.max(8, Math.ceil(len / 2));
+    const half = br.width / 2;
+    for (let i = 0; i < segs; i++) {
+      const t0 = i / segs;
+      const t1 = (i + 1) / segs;
+      const y0 = bridgeDeckY(shape, br, t0);
+      const y1 = bridgeDeckY(shape, br, t1);
+      const segLen = len / segs;
+      const pitch = Math.atan2(y1 - y0, segLen);
+      const mx = br.a.x + dx * ((t0 + t1) / 2);
+      const mz = br.a.z + dz * ((t0 + t1) / 2);
+      const my = (y0 + y1) / 2;
+      // Tablones atravesados, con una rendija entre uno y otro.
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(br.width, 0.28, segLen / Math.cos(pitch) - 0.12), deckMat);
+      plank.position.set(mx, my - 0.1, mz);
+      plank.rotation.set(0, yaw, 0, 'YXZ');
+      plank.rotateX(-pitch);
+      plank.castShadow = true;
+      plank.receiveShadow = true;
+      group.add(plank);
+      // Barandas a los dos lados.
+      for (const side of [-1, 1]) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, segLen / Math.cos(pitch) + 0.05), railMat);
+        rail.position.set(mx + nx * side * (half - 0.15), my + 1.0, mz + nz * side * (half - 0.15));
+        rail.rotation.set(0, yaw, 0, 'YXZ');
+        rail.rotateX(-pitch);
+        group.add(rail);
+      }
+    }
+    // Postes de las barandas y pilotes que bajan al fondo del fiordo.
+    const postGeo = new THREE.BoxGeometry(0.3, 1, 0.3);
+    const step = 4;
+    for (let m = 0; m <= len + 0.01; m += step) {
+      const t = m / len;
+      const deck = bridgeDeckY(shape, br, t);
+      const px = br.a.x + dx * t;
+      const pz = br.a.z + dz * t;
+      const ground = shapeTerrainHeight(shape, px, pz);
+      for (const side of [-1, 1]) {
+        const sx = px + nx * side * (half - 0.15);
+        const sz = pz + nz * side * (half - 0.15);
+        const post = new THREE.Mesh(postGeo, railMat);
+        post.scale.set(1, 1.15, 1);
+        post.position.set(sx, deck + 0.5, sz);
+        group.add(post);
+        const pileTop = deck - 0.2;
+        const pileBottom = Math.min(ground, -2.4);
+        if (m > BRIDGE_RAMP * 0.6 && m < len - BRIDGE_RAMP * 0.6 && pileTop - pileBottom > 0.4) {
+          const pile = new THREE.Mesh(postGeo, railMat);
+          pile.scale.set(1.5, pileTop - pileBottom, 1.5);
+          pile.position.set(sx, (pileTop + pileBottom) / 2, sz);
+          pile.castShadow = true;
+          group.add(pile);
+        }
+      }
+    }
+    return group;
+  }
+
+  // Borde de hielo roto alrededor del hueco del lago congelado.
+  private buildIceHoleRim(lake: { x: number; z: number; outerRadius: number; waterY: number }): void {
+    const shardGeo = new THREE.CylinderGeometry(1, 1, 1, 5);
+    const shardMat = new THREE.MeshStandardMaterial({
+      color: 0xdff1fb,
+      roughness: 0.25,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.92,
+      flatShading: true,
+    });
+    const count = 34;
+    const shards = new THREE.InstancedMesh(shardGeo, shardMat, count);
+    for (let i = 0; i < count; i++) {
+      const k = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1;
+      const a = (i / count) * Math.PI * 2 + k * 0.3;
+      const r = lake.outerRadius - 1.5 + k * 4.5;
+      const x = lake.x + Math.cos(a) * r;
+      const z = lake.z + Math.sin(a) * r;
+      const y = Math.max(lake.waterY + 0.05, groundHeightAt(x, z, this.biomeId));
+      _dummy.position.set(x, y + 0.08, z);
+      _dummy.rotation.set((k - 0.5) * 0.5, a, (k - 0.5) * 0.35);
+      _dummy.scale.set(1.2 + k * 1.8, 0.22 + k * 0.18, 0.9 + k * 1.2);
+      _dummy.updateMatrix();
+      shards.setMatrixAt(i, _dummy.matrix);
+    }
+    shards.computeBoundingSphere();
+    shards.receiveShadow = true;
+    this.surfaceGroup.add(shards);
+  }
+
   private buildDangerZoneCairns(): void {
     const radii = getDangerRings(this.biomeId);
     // En un mapa propio los anillos son grandes: un mojón cada ~28 m (solo los que caen en tierra).
@@ -955,6 +1092,12 @@ export class WorldGenerator {
       rMesh.position.set(lake.x, lake.waterY + 0.04 + i * 0.01, lake.z);
       this.surfaceGroup.add(rMesh);
       this.lakeRippleRings.push(rMesh);
+    }
+
+    // Lago congelado (mapa propio sin pantano): solo el hueco en el hielo con su borde roto.
+    if (this.shape && !this.shape.swamp) {
+      this.buildIceHoleRim(lake);
+      return;
     }
 
     // Secondary shallow marsh pools around the Swamp Basin
@@ -1247,6 +1390,7 @@ export class WorldGenerator {
 
       const region = getTerrainRegionAt(x, z, 'main', this.biomeId);
       if (region.id === 'battlefield' && rand() < 0.85) continue;
+      if (region.id === 'glacier') continue;
       const minSpacing = region.id === 'forest' ? 3.5 : region.id === 'mountains' ? 6.2 : 4.7;
       if (this.treeBases.some((t) => Math.hypot(t.x - x, t.z - z) < minSpacing)) continue;
 
@@ -1353,6 +1497,9 @@ export class WorldGenerator {
       if (this.treeBases.some((t) => Math.hypot(t.x - x, t.z - z) < 3.4)) continue;
       const y = groundHeightAt(x, z, this.biomeId);
       if (y < 0.1) continue;
+      // Pocas rocas sobre el hielo (morrenas sueltas), ninguna en el lago congelado.
+      const rockRegion = getTerrainRegionAt(x, z, 'main', this.biomeId);
+      if (rockRegion.id === 'glacier' && (shape?.iceFields?.some((f) => f.flat && ellipseNorm(f, x, z) <= 1) || rand() < 0.7)) continue;
       const sx = 0.8 + rand() * 1.25;
       const sz = 0.8 + rand() * 1.25;
       rocks.push({

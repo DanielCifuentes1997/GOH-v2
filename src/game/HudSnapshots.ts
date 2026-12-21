@@ -32,6 +32,8 @@ const caveMapCache = new Map<string, NonNullable<MinimapSnapshot['caveMap']>>();
 interface ShapedMinimapStatic {
   coast: Vec2[];
   fortress?: { x: number; z: number; width: number; depth: number };
+  waterways?: MinimapSnapshot['waterways'];
+  bridges?: MinimapSnapshot['bridges'];
 }
 const shapedMinimapCache = new Map<BiomeId, ShapedMinimapStatic | null>();
 
@@ -45,6 +47,8 @@ function getShapedMinimapStatic(biomeId: BiomeId): ShapedMinimapStatic | null {
       shapedMinimapCache.set(biomeId, {
         coast: coastOutline(shape, 96),
         fortress: f ? { x: f.pos.x, z: f.pos.z, width: f.width, depth: f.depth } : undefined,
+        waterways: shape.channels,
+        bridges: shape.bridges?.map((b) => ({ a: b.a, b: b.b, width: b.width })),
       });
     }
   }
@@ -410,6 +414,8 @@ export function buildMinimapSnapshot(ctx: MinimapContext): MinimapSnapshot {
     holdFlag: buildings.getHoldFlagPosition(locationKey),
     coast: shaped?.coast,
     fortress: shaped?.fortress,
+    waterways: location.kind === 'main' ? shaped?.waterways : undefined,
+    bridges: location.kind === 'main' ? shaped?.bridges : undefined,
     caveMap,
   };
 }

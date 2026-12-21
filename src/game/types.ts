@@ -353,6 +353,7 @@ export type TerrainRegionId =
   | 'swamp'
   | 'forest'
   | 'battlefield'
+  | 'glacier'
   | 'ruins'
   | 'cave'
   | 'remote_island';
@@ -574,7 +575,7 @@ export interface CaveTunnel {
 }
 
 export interface CaveSystemLayout {
-  theme: 'cenote' | 'crypt' | 'limestone';
+  theme: 'cenote' | 'crypt' | 'limestone' | 'seacave' | 'crevasse' | 'glacier' | 'mine';
   chambers: CaveChamber[];
   tunnels: CaveTunnel[];
   // Donde aparece el héroe al entrar; ahí mismo está la salida de regreso.
@@ -621,6 +622,8 @@ export interface FortressLayout {
 
 export interface BiomeMapLayout {
   dockPos: Vec2;
+  // Hacia dónde mira el muelle (0 = sur). Sin valor, mira lejos del centro de la isla.
+  dockYaw?: number;
   outerZones: OuterZoneLayout[];
   caves: CaveEntranceLayout[];
   boatIslands: BoatIslandLayout[];
@@ -822,6 +825,9 @@ export interface MinimapSnapshot {
   // Solo en un mapa con forma propia: costa real y fortaleza enemiga (coordenadas del mundo).
   coast?: Vec2[];
   fortress?: { x: number; z: number; width: number; depth: number };
+  // Fiordos (agua que entra en la isla) y puentes que los cruzan.
+  waterways?: Array<{ pts: Vec2[]; width: number }>;
+  bridges?: Array<{ a: Vec2; b: Vec2; width: number }>;
   // Solo en una cueva de varias salas: contorno de cada sala y pasillos.
   caveMap?: { chambers: Vec2[][]; tunnels: CaveTunnel[] };
 }

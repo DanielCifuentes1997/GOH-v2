@@ -108,6 +108,29 @@ export function MinimapCanvas({ data, compact = false }: MinimapCanvasProps) {
       ctx.fillStyle = biome.palette.minimapLand;
       ctx.fill();
 
+      // Fiordos que entran en la isla y los puentes que los cruzan
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (const w of data.waterways ?? []) {
+        ctx.beginPath();
+        w.pts.forEach((pt, idx) => {
+          if (idx === 0) ctx.moveTo(toPx(pt.x), toPy(pt.z));
+          else ctx.lineTo(toPx(pt.x), toPy(pt.z));
+        });
+        ctx.strokeStyle = biome.palette.minimapWater;
+        ctx.lineWidth = w.width * scale;
+        ctx.stroke();
+      }
+      for (const b of data.bridges ?? []) {
+        ctx.beginPath();
+        ctx.moveTo(toPx(b.a.x), toPy(b.a.z));
+        ctx.lineTo(toPx(b.b.x), toPy(b.b.z));
+        ctx.strokeStyle = '#a16207';
+        ctx.lineWidth = Math.max(2, b.width * scale);
+        ctx.stroke();
+      }
+      ctx.lineCap = 'butt';
+
       if (data.locationKind === 'main') {
         // Los anillos y la plaza se miden desde el castillo (0,0)
         const castleX = toPx(0);

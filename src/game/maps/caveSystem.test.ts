@@ -4,7 +4,11 @@ import { getBiomeMapLayout } from '../config';
 import type { CaveEntranceLayout, CaveSystemLayout, Vec2 } from '../types';
 import { caveBounds, caveDepth, caveWallSpots, chamberRadiusAt, clampToCaveSystem, isInsideCave } from './caveSystem';
 
-const caves = getBiomeMapLayout('emerald').caves;
+const emeraldCaves = getBiomeMapLayout('emerald').caves;
+const fiordoCaves = getBiomeMapLayout('fjord').caves;
+const caves = [...emeraldCaves, ...fiordoCaves];
+// Cofres sin guardia: premio por explorar un rincón apartado.
+const UNGUARDED_CHESTS = ['Cofre tras la Cascada', 'Cofre del Depósito de Hierro'];
 const systemOf = (c: CaveEntranceLayout): CaveSystemLayout => {
   assert.ok(c.system, `${c.name} debería tener salas`);
   return c.system;
@@ -47,7 +51,7 @@ function walkDistances(sys: CaveSystemLayout, from: Vec2) {
 }
 
 test('Esmeralda: tres cuevas de varias salas (3, 4 y 5 según la noche)', () => {
-  const byNight = [...caves].sort((a, b) => a.unlockNight - b.unlockNight);
+  const byNight = [...emeraldCaves].sort((a, b) => a.unlockNight - b.unlockNight);
   assert.deepEqual(
     byNight.map((c) => [c.name, c.unlockNight, systemOf(c).chambers.length]),
     [
@@ -57,9 +61,24 @@ test('Esmeralda: tres cuevas de varias salas (3, 4 y 5 según la noche)', () => 
     ],
   );
   for (const c of byNight) assert.equal(systemOf(c).chambers.filter((ch) => ch.kind === 'boss').length, 1);
-  // Las cuevas de los otros biomas y de las islas siguen siendo la sala clásica.
-  assert.ok(getBiomeMapLayout('fjord').caves.every((c) => !c.system));
+  // Las cuevas del Cráter y de las islas siguen siendo la sala clásica.
+  assert.ok(getBiomeMapLayout('crater').caves.every((c) => !c.system));
   assert.ok(getBiomeMapLayout('emerald').boatIslands.every((i) => i.caves.every((c) => !c.system)));
+});
+
+test('Fiordo: cuatro cuevas de varias salas (3, 4, 4 y 5 según la noche)', () => {
+  const byNight = [...fiordoCaves].sort((a, b) => a.unlockNight - b.unlockNight);
+  assert.deepEqual(
+    byNight.map((c) => [c.name, c.unlockNight, systemOf(c).theme, systemOf(c).chambers.length]),
+    [
+      ['Cueva del Acantilado', 1, 'seacave', 3],
+      ['Grieta Azul', 3, 'crevasse', 4],
+      ['Cueva del Glaciar', 4, 'glacier', 4],
+      ['Mina de la Legión', 5, 'mine', 5],
+    ],
+  );
+  for (const c of byNight) assert.equal(systemOf(c).chambers.filter((ch) => ch.kind === 'boss').length, 1);
+  assert.ok(getBiomeMapLayout('fjord').boatIslands.every((i) => i.caves.every((c) => !c.system)));
 });
 
 test('las salas son grandes, alargadas e irregulares: ni redondas ni cuadradas', () => {
@@ -97,7 +116,15 @@ test('todo queda dentro de la cueva y lejos de las paredes y columnas', () => {
 });
 
 test('se llega caminando de la entrada a cada sala, cofre y salida; el recorrido es largo', () => {
-  const minRoute: Record<string, number> = { 'Fosa Profunda': 200, 'Cámara del Soberano': 230, 'Gruta del Eco': 300 };
+  const minRoute: Record<string, number> = {
+    'Fosa Profunda': 200,
+    'Cámara del Soberano': 230,
+    'Gruta del Eco': 300,
+    'Cueva del Acantilado': 200,
+    'Grieta Azul': 230,
+    'Cueva del Glaciar': 230,
+    'Mina de la Legión': 300,
+  };
   for (const c of caves) {
     const sys = systemOf(c);
     const reach = walkDistances(sys, sys.spawn);
@@ -114,14 +141,14 @@ test('se llega caminando de la entrada a cada sala, cofre y salida; el recorrido
   }
 });
 
-test('cada cofre tiene su guardia, salvo el de la cascada (premio por explorar)', () => {
+test('cada cofre tiene su guardia, salvo los rincones apartados (premio por explorar)', () => {
   for (const c of caves) {
     for (const chest of c.chests) {
       const radius = chest.tier === 'boss' ? 16 : 14;
       const guards = c.monsters.filter(
         (m) => Math.hypot(m.localPos.x - chest.localPos.x, m.localPos.z - chest.localPos.z) <= radius,
       ).length;
-      if (chest.label === 'Cofre tras la Cascada') assert.equal(guards, 0);
+      if (UNGUARDED_CHESTS.includes(chest.label ?? '')) assert.equal(guards, 0, `${chest.label} debería estar sin guardia`);
       else assert.ok(guards >= 3, `${c.name} · ${chest.label}: ${guards} guardias`);
     }
     // El jefe está en la sala del jefe.

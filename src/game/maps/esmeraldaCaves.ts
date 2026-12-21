@@ -1,49 +1,6 @@
-import type { CaveChamber, CaveEntranceLayout, CaveSystemLayout, GuardianSpawnDef, Vec2 } from '../types';
+import type { CaveChamber, CaveEntranceLayout, CaveSystemLayout } from '../types';
+import { add, BOSS_CHEST_OFFSET, placeMonsters, withSystem } from './caveRoster';
 import { chamberPoint } from './caveSystem';
-
-const GROUP_OFFSETS: Vec2[] = [
-  { x: -3, z: 2 },
-  { x: 3, z: 2 },
-  { x: 0, z: -3 },
-];
-const BOSS_GROUP_OFFSETS: Vec2[] = [
-  { x: 0, z: 0 },
-  { x: -5, z: 3 },
-  { x: 5, z: 3 },
-  { x: 0, z: 6 },
-];
-// El cofre del jefe queda delante de su grupo, dentro del radio de guardia (16 m).
-const BOSS_CHEST_OFFSET: Vec2 = { x: 0, z: -9 };
-const GROUP_LEASH = 22;
-const BOSS_LEASH = 26;
-
-const add = (p: Vec2, o: Vec2): Vec2 => ({ x: p.x + o.x, z: p.z + o.z });
-
-// Reparte los guardianes de siempre (grupo A, grupo B y el grupo del jefe) en sus salas.
-// Mismos tipos y fuerza: el oro de la cueva no cambia.
-function placeMonsters(source: GuardianSpawnDef[], groupA: Vec2, groupB: Vec2, boss: Vec2): GuardianSpawnDef[] {
-  return source.map((m, i) => {
-    if (i < 3) return { ...m, localPos: add(groupA, GROUP_OFFSETS[i]), leashRadius: GROUP_LEASH };
-    if (i < 6) return { ...m, localPos: add(groupB, GROUP_OFFSETS[i - 3]), leashRadius: GROUP_LEASH };
-    return { ...m, localPos: add(boss, BOSS_GROUP_OFFSETS[(i - 6) % BOSS_GROUP_OFFSETS.length]), leashRadius: BOSS_LEASH };
-  });
-}
-
-function withSystem(
-  cave: CaveEntranceLayout,
-  system: CaveSystemLayout,
-  monsters: GuardianSpawnDef[],
-  chestPos: Vec2[],
-  nodePos: Vec2[],
-): CaveEntranceLayout {
-  return {
-    ...cave,
-    system,
-    monsters,
-    chests: cave.chests.map((c, i) => ({ ...c, localPos: chestPos[i] ?? c.localPos })),
-    resourceNodes: cave.resourceNodes.map((n, i) => ({ ...n, localPos: nodePos[i] ?? n.localPos })),
-  };
-}
 
 // Noche 1 · tres salas · cenote: pozo con luz, túnel inundado, galería de estalactitas y lago del jefe.
 export function buildFosaProfunda(cave: CaveEntranceLayout): CaveEntranceLayout {

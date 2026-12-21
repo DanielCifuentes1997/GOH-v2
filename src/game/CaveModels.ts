@@ -7,7 +7,13 @@ const THEMES = {
   cenote: { floor: 0x5b5850, wall: 0x57534e, wallDark: 0x3a3733, chamberLight: 0xfff1c4 },
   crypt: { floor: 0x4a4334, wall: 0x3f3a2e, wallDark: 0x2a261e, chamberLight: 0xffb35c },
   limestone: { floor: 0x6b675f, wall: 0x6b665c, wallDark: 0x47433c, chamberLight: 0xbfe3ff },
+  seacave: { floor: 0x5d6670, wall: 0x4f5964, wallDark: 0x323a44, chamberLight: 0xcfeaff },
+  crevasse: { floor: 0x9fb8cc, wall: 0x7fa6c4, wallDark: 0x4d7394, chamberLight: 0x9fdcff },
+  glacier: { floor: 0xa9c4d8, wall: 0x8cb6d6, wallDark: 0x5584ab, chamberLight: 0xb8e6ff },
+  mine: { floor: 0x4a4440, wall: 0x4d4741, wallDark: 0x2e2a27, chamberLight: 0xffa94d },
 } as const;
+
+const ICE_THEMES: ReadonlyArray<CaveSystemLayout['theme']> = ['seacave', 'crevasse', 'glacier'];
 
 function mat(color: number, roughness = 0.9, metalness = 0.05, emissive = 0x000000, emissiveIntensity = 0) {
   return new THREE.MeshStandardMaterial({ color, roughness, metalness, flatShading: true, emissive, emissiveIntensity });
@@ -125,6 +131,25 @@ function buildPillar(theme: CaveSystemLayout['theme'], p: { x: number; z: number
     const head = new THREE.Mesh(new THREE.DodecahedronGeometry(p.r * 0.38, 0), stone);
     head.position.y = 5.05;
     g.add(base, body, head);
+  } else if (ICE_THEMES.includes(theme)) {
+    // Columna de hielo.
+    const h = 7 + hash(p.x, p.z) * 4;
+    const ice = new THREE.Mesh(
+      new THREE.CylinderGeometry(p.r * 0.8, p.r * 1.05, h, 6),
+      mat(0xc7e9ff, 0.18, 0.12, 0x5fb3ff, 0.25),
+    );
+    ice.position.y = h / 2;
+    ice.rotation.y = hash(p.z, p.x) * Math.PI;
+    g.add(ice);
+  } else if (theme === 'mine') {
+    // Puntal de madera con su viga.
+    const wood = mat(0x6b4528, 0.9, 0.04);
+    const post = new THREE.Mesh(new THREE.BoxGeometry(p.r * 0.7, 6.5, p.r * 0.7), wood);
+    post.position.y = 3.25;
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(p.r * 3.2, 0.6, 0.7), wood);
+    beam.position.y = 6.3;
+    beam.rotation.y = hash(p.x, p.z) * Math.PI;
+    g.add(post, beam);
   } else {
     // Estalagmita.
     const h = 6 + hash(p.x, p.z) * 4;
