@@ -1,0 +1,184 @@
+import type { TerrainRegionId, Vec2 } from '../types';
+import type { DangerRingRadii } from './guardedLoot';
+
+// Forma de un mapa con el castillo en el origen y la isla corrida hacia un lado.
+// Funciones puras: las usan las reglas, el generador del mundo y el minimapa.
+
+export interface Ellipse {
+  x: number;
+  z: number;
+  rx: number;
+  rz: number;
+}
+
+export interface ShapeRegion extends Ellipse {
+  id: TerrainRegionId;
+  name: string;
+}
+
+export interface AmbushLake {
+  x: number;
+  z: number;
+  outerRadius: number;
+  triggerRadius: number;
+  waterY: number;
+}
+
+export interface PropSpot {
+  x: number;
+  z: number;
+  yaw: number;
+}
+
+export interface WorldShape {
+  coast: { x: number; z: number; radius: number; wobble: number; seed: number };
+  // Distancia desde la costa hasta donde se puede caminar.
+  playableInset: number;
+  rings: DangerRingRadii;
+  villageRadius: number;
+  plateau: Ellipse & { height: number; topScale: number };
+  swamp: Ellipse;
+  forest: Ellipse;
+  battlefield: Ellipse;
+  ambushLake: AmbushLake;
+  // Nombres de las regiones; la primera que contiene el punto gana.
+  regions: ShapeRegion[];
+  // Objetos de ambiente puestos a mano (hoy formas simples, mañana modelos 3D).
+  ruinSpots: Array<PropSpot & { arch: boolean }>;
+  logSpots: PropSpot[];
+}
+
+export const VILLAGE_GROUND_Y = 1.6;
+const SEA_FLOOR_Y = -1.95;
+
+function smooth(val: number, edge0: number, edge1: number): number {
+  const t = Math.max(0, Math.min(1, (val - edge0) / (edge1 - edge0 || 1)));
+  return t * t * (3 - 2 * t);
+}
+
+// Distancia normalizada al centro de la elipse: 1 en el borde.
+export function ellipseNorm(e: Ellipse, x: number, z: number): number {
+  return Math.hypot((x - e.x) / e.rx, (z - e.z) / e.rz);
+}
+
+// Radio de la costa medido desde el centro de la isla; es la misma fórmula del boceto.
+export function coastRadiusAt(shape: WorldShape, angle: number): number {
+  const { radius, wobble, seed } = shape.coast;
+  return (
+    radius *
+    (1 +
+      wobble * Math.sin(angle * 3 + seed) +
+      wobble * 0.6 * Math.cos(angle * 5 - seed * 1.7) +
+      wobble * 0.3 * Math.sin(angle * 9 + seed))
+  );
+}
+
+// Metros desde el punto hasta la costa: positivo en tierra, negativo en el mar.
+export function coastDistance(shape: WorldShape, x: number, z: number): number {
+  const dx = x - shape.coast.x;
+  const dz = z - shape.coast.z;
+  return coastRadiusAt(shape, Math.atan2(dz, dx)) - Math.hypot(dx, dz);
+}
+
+export function isOnLand(shape: WorldShape, x: number, z: number, margin = 0): boolean {
+  return coastDistance(shape, x, z) >= margin;
+}
+
+function weightInside(e: Ellipse, x: number, z: number, inner: number): number {
+  return 1 - smooth(ellipseNorm(e, x, z), inner, 1);
+}
+
+export function shapeGroundHeight(shape: WorldShape, x: number, z: number): number {
+  const r = Math.hypot(x, z);
+  const d = coastDistance(shape, x, z);
+  if (d < -6) return SEA_FLOOR_Y;
+  if (r <= 36 && d > 30) return VILLAGE_GROUND_Y;
+
+  const regionBlend = smooth(r, 36, 52);
+  const coastTaper = smooth(d, 9, 22);
+
+  const baseHills = Math.sin(x * 0.048 + z * 0.036) * 0.46 + Math.cos(x * 0.038 - z * 0.058) * 0.33;
+
+  // Meseta de caliza: rampa suave en el borde, un escalón más alto en el centro y acantilado hacia el mar.
+  const p = shape.plateau;
+  const plateauW = weightInside(p, x, z, 0.76) * smooth(d, 1, 8) * regionBlend;
+  const topW = weightInside({ ...p, rx: p.rx * p.topScale, rz: p.rz * p.topScale }, x, z, 0.8);
+  const plateauY = p.height + topW * 1.4 + Math.sin(x * 0.055) * 0.4 + Math.cos(z * 0.062 + 0.6) * 0.36;
+
+  const swampW = weightInside(shape.swamp, x, z, 0.55) * regionBlend * coastTaper;
+  const swampDip = -0.82 + Math.sin(x * 0.09) * Math.cos(z * 0.09) * 0.14;
+
+  const forestW = weightInside(shape.forest, x, z, 0.55) * regionBlend * coastTaper;
+  const forestHills = 0.78 + Math.sin(x * 0.062 - z * 0.05) * 0.58 + Math.cos(z * 0.07) * 0.34;
+
+  let y =
+    VILLAGE_GROUND_Y -
+    regionBlend * 0.12 +
+    regionBlend * baseHills * (1 - plateauW) +
+    plateauW * plateauY +
+    swampW * swampDip +
+    forestW * forestHills;
+
+  // Campo de batalla: pradera casi plana.
+  const fieldW = weightInside(shape.battlefield, x, z, 0.7) * (1 - plateauW);
+  y = y * (1 - fieldW) + (VILLAGE_GROUND_Y + 0.1 + baseHills * 0.2) * fieldW;
+
+  const lake = shape.ambushLake;
+  const lakeBowl = 1 - smooth(Math.hypot(x - lake.x, z - lake.z), 7, lake.outerRadius + 4);
+  if (lakeBowl > 0.001) y = y * (1 - lakeBowl) + 0.42 * lakeBowl;
+
+  if (d >= 8) return Math.max(0.38, y);
+  const t = Math.min(1, Math.max(0, (8 - d) / 14));
+  const s = t * t * (3 - 2 * t);
+  return Math.max(0.9, y) * (1 - s) + SEA_FLOOR_Y * s;
+}
+
+// Mantiene al actor en tierra caminable y fuera del núcleo del castillo.
+export function clampToShape(shape: WorldShape, x: number, z: number, actorRadius: number): Vec2 {
+  let cx = x;
+  let cz = z;
+  const fromCastle = Math.hypot(cx, cz);
+  const minCastleDist = 5.0 + actorRadius;
+  if (fromCastle < minCastleDist) {
+    if (fromCastle < 0.001) {
+      cz = minCastleDist;
+    } else {
+      cx *= minCastleDist / fromCastle;
+      cz *= minCastleDist / fromCastle;
+    }
+  }
+  const dx = cx - shape.coast.x;
+  const dz = cz - shape.coast.z;
+  const dist = Math.hypot(dx, dz);
+  const maxR = coastRadiusAt(shape, Math.atan2(dz, dx)) - shape.playableInset - actorRadius;
+  if (dist > maxR && dist > 0.001) {
+    cx = shape.coast.x + (dx * maxR) / dist;
+    cz = shape.coast.z + (dz * maxR) / dist;
+  }
+  return { x: cx, z: cz };
+}
+
+export function shapeRegionAt(shape: WorldShape, x: number, z: number): ShapeRegion | null {
+  if (Math.hypot(x, z) <= shape.villageRadius) return null;
+  for (const reg of shape.regions) {
+    if (ellipseNorm(reg, x, z) <= 1) return reg;
+  }
+  return null;
+}
+
+// Contorno de la costa (en coordenadas del mundo) para dibujarlo en el minimapa.
+export function coastOutline(shape: WorldShape, steps = 72): Vec2[] {
+  const pts: Vec2[] = [];
+  for (let i = 0; i < steps; i++) {
+    const a = (i / steps) * Math.PI * 2;
+    const r = coastRadiusAt(shape, a);
+    pts.push({ x: shape.coast.x + Math.cos(a) * r, z: shape.coast.z + Math.sin(a) * r });
+  }
+  return pts;
+}
+
+// Caja que contiene toda la isla, para dimensionar la malla del terreno.
+export function shapeBounds(shape: WorldShape, margin: number): { cx: number; cz: number; size: number } {
+  const maxR = shape.coast.radius * (1 + shape.coast.wobble * 1.9);
+  return { cx: shape.coast.x, cz: shape.coast.z, size: (maxR + margin) * 2 };
+}

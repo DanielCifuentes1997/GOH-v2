@@ -1,13 +1,24 @@
 import type { BiomeId, BiomeMapLayout } from '../types';
+import { buildEsmeraldaLayout, ESMERALDA_SHAPE } from './esmeralda';
 import { buildSharedIslandLayout } from './sharedIslandLayout';
+import type { WorldShape } from './worldShape';
 
-// Constructor del mapa de cada bioma. Por ahora los tres usan el mismo trazado escalado.
+// Constructor del mapa de cada bioma. Esmeralda ya tiene su mapa propio; Fiordo y Cráter usan todavía el trazado compartido.
 const BIOME_MAP_BUILDERS: Record<BiomeId, (biomeId: BiomeId) => BiomeMapLayout> = {
-  emerald: buildSharedIslandLayout,
+  emerald: buildEsmeraldaLayout,
   fjord: buildSharedIslandLayout,
   crater: buildSharedIslandLayout,
 };
 
+// Forma propia de la isla principal; sin forma, el bioma usa la isla redonda de siempre.
+const BIOME_SHAPES: Partial<Record<BiomeId, WorldShape>> = {
+  emerald: ESMERALDA_SHAPE,
+};
+
 export function buildBiomeMapLayout(biomeId: BiomeId): BiomeMapLayout {
   return BIOME_MAP_BUILDERS[biomeId](biomeId);
+}
+
+export function getWorldShape(biomeId: BiomeId): WorldShape | null {
+  return BIOME_SHAPES[biomeId] ?? null;
 }

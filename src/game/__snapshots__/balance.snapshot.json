@@ -2083,8 +2083,8 @@
   "mapLayouts": {
     "emerald": {
       "dockPos": {
-        "x": 24,
-        "z": 118
+        "x": 16,
+        "z": 79
       },
       "outerZones": [
         {
@@ -2092,12 +2092,12 @@
           "name": "Claro de la Frontera",
           "tier": "low",
           "center": {
-            "x": -54,
-            "z": -24
+            "x": -100,
+            "z": 80
           },
           "chestPos": {
-            "x": -60,
-            "z": -28
+            "x": -106,
+            "z": 76
           },
           "chestGold": 17,
           "chestCrowns": 3,
@@ -2105,8 +2105,8 @@
           "resourceNodes": [
             {
               "pos": {
-                "x": -48,
-                "z": -18
+                "x": -94,
+                "z": 86
               },
               "kind": "gold",
               "hits": 3,
@@ -2114,8 +2114,8 @@
             },
             {
               "pos": {
-                "x": -56,
-                "z": -16
+                "x": -102,
+                "z": 88
               },
               "kind": "gold",
               "hits": 3,
@@ -2126,24 +2126,24 @@
             {
               "type": "goblin",
               "pos": {
-                "x": -56,
-                "z": -25
+                "x": -102,
+                "z": 79
               },
               "scaleMult": 1.02
             },
             {
               "type": "skirmisher",
               "pos": {
-                "x": -61,
-                "z": -22
+                "x": -107,
+                "z": 82
               },
               "scaleMult": 1.02
             },
             {
               "type": "orc",
               "pos": {
-                "x": -58,
-                "z": -30
+                "x": -104,
+                "z": 74
               },
               "scaleMult": 1.05
             }
@@ -2154,12 +2154,12 @@
           "name": "Cantera Fronteriza",
           "tier": "mid",
           "center": {
-            "x": 58,
-            "z": -18
+            "x": 95,
+            "z": -95
           },
           "chestPos": {
-            "x": 64,
-            "z": -22
+            "x": 101,
+            "z": -99
           },
           "chestGold": 30,
           "chestCrowns": 5,
@@ -2167,8 +2167,8 @@
           "resourceNodes": [
             {
               "pos": {
-                "x": 50,
-                "z": -14
+                "x": 87,
+                "z": -91
               },
               "kind": "crystal",
               "hits": 3,
@@ -2176,8 +2176,8 @@
             },
             {
               "pos": {
-                "x": 60,
-                "z": -10
+                "x": 97,
+                "z": -87
               },
               "kind": "gold",
               "hits": 3,
@@ -2188,32 +2188,32 @@
             {
               "type": "orc",
               "pos": {
-                "x": 60,
-                "z": -20
+                "x": 97,
+                "z": -97
               },
               "scaleMult": 1.15
             },
             {
               "type": "skirmisher",
               "pos": {
-                "x": 65,
-                "z": -17
+                "x": 102,
+                "z": -94
               },
               "scaleMult": 1.15
             },
             {
               "type": "shaman",
               "pos": {
-                "x": 67,
-                "z": -24
+                "x": 104,
+                "z": -101
               },
               "scaleMult": 1.12
             },
             {
               "type": "berserker",
               "pos": {
-                "x": 59,
-                "z": -25
+                "x": 96,
+                "z": -102
               },
               "scaleMult": 1.12
             }
@@ -2224,12 +2224,12 @@
           "name": "Campamento del Barranco",
           "tier": "high",
           "center": {
-            "x": 34,
-            "z": -84
+            "x": 10,
+            "z": -290
           },
           "chestPos": {
-            "x": 38,
-            "z": -90
+            "x": 14,
+            "z": -296
           },
           "chestGold": 49,
           "chestCrowns": 8,
@@ -2237,8 +2237,8 @@
           "resourceNodes": [
             {
               "pos": {
-                "x": 28,
-                "z": -78
+                "x": 4,
+                "z": -284
               },
               "kind": "gold",
               "hits": 4,
@@ -2246,8 +2246,8 @@
             },
             {
               "pos": {
-                "x": 44,
-                "z": -80
+                "x": 20,
+                "z": -286
               },
               "kind": "crystal",
               "hits": 4,
@@ -2258,32 +2258,32 @@
             {
               "type": "shieldbearer",
               "pos": {
-                "x": 36,
-                "z": -86
+                "x": 12,
+                "z": -292
               },
               "scaleMult": 1.24
             },
             {
               "type": "berserker",
               "pos": {
-                "x": 42,
-                "z": -88
+                "x": 18,
+                "z": -294
               },
               "scaleMult": 1.25
             },
             {
               "type": "skirmisher",
               "pos": {
-                "x": 33,
-                "z": -92
+                "x": 9,
+                "z": -298
               },
               "scaleMult": 1.25
             },
             {
               "type": "shaman",
               "pos": {
-                "x": 40,
-                "z": -94
+                "x": 16,
+                "z": -300
               },
               "scaleMult": 1.25
             }
@@ -2294,12 +2294,12 @@
           "name": "Ruinas Malditas",
           "tier": "high",
           "center": {
-            "x": -46,
-            "z": 76
+            "x": -310,
+            "z": -90
           },
           "chestPos": {
-            "x": -50,
-            "z": 82
+            "x": -314,
+            "z": -84
           },
           "chestGold": 71,
           "chestCrowns": 10,
@@ -2307,8 +2307,8 @@
           "resourceNodes": [
             {
               "pos": {
-                "x": -38,
-                "z": 72
+                "x": -302,
+                "z": -94
               },
               "kind": "crystal",
               "hits": 4,
@@ -2316,8 +2316,8 @@
             },
             {
               "pos": {
-                "x": -54,
-                "z": 74
+                "x": -318,
+                "z": -92
               },
               "kind": "gold",
               "hits": 4,
@@ -2328,40 +2328,40 @@
             {
               "type": "brute",
               "pos": {
-                "x": -48,
-                "z": 78
+                "x": -312,
+                "z": -88
               },
               "scaleMult": 1.28
             },
             {
               "type": "berserker",
               "pos": {
-                "x": -53,
-                "z": 79
+                "x": -317,
+                "z": -87
               },
               "scaleMult": 1.3
             },
             {
               "type": "pyromancer",
               "pos": {
-                "x": -50,
-                "z": 86
+                "x": -314,
+                "z": -80
               },
               "scaleMult": 1.32
             },
             {
               "type": "wraith",
               "pos": {
-                "x": -44,
-                "z": 83
+                "x": -308,
+                "z": -83
               },
               "scaleMult": 1.26
             },
             {
               "type": "shaman",
               "pos": {
-                "x": -54,
-                "z": 84
+                "x": -318,
+                "z": -82
               },
               "scaleMult": 1.25
             }
@@ -2372,12 +2372,12 @@
           "name": "Bosque de Sombras",
           "tier": "high",
           "center": {
-            "x": -88,
-            "z": -18
+            "x": -300,
+            "z": -165
           },
           "chestPos": {
-            "x": -94,
-            "z": -20
+            "x": -306,
+            "z": -167
           },
           "chestGold": 51,
           "chestCrowns": 12,
@@ -2385,8 +2385,8 @@
           "resourceNodes": [
             {
               "pos": {
-                "x": -82,
-                "z": -12
+                "x": -294,
+                "z": -159
               },
               "kind": "crystal",
               "hits": 4,
@@ -2394,8 +2394,8 @@
             },
             {
               "pos": {
-                "x": -86,
-                "z": -28
+                "x": -298,
+                "z": -175
               },
               "kind": "gold",
               "hits": 4,
@@ -2406,32 +2406,32 @@
             {
               "type": "shieldbearer",
               "pos": {
-                "x": -90,
-                "z": -18
+                "x": -302,
+                "z": -165
               },
               "scaleMult": 1.34
             },
             {
               "type": "crossbowman",
               "pos": {
-                "x": -95,
-                "z": -24
+                "x": -307,
+                "z": -171
               },
               "scaleMult": 1.32
             },
             {
               "type": "mage",
               "pos": {
-                "x": -96,
-                "z": -16
+                "x": -308,
+                "z": -163
               },
               "scaleMult": 1.35
             },
             {
               "type": "shaman",
               "pos": {
-                "x": -88,
-                "z": -24
+                "x": -300,
+                "z": -171
               },
               "scaleMult": 1.32
             }
@@ -2442,12 +2442,12 @@
           "name": "Bastión del Coloso",
           "tier": "boss",
           "center": {
-            "x": 82,
-            "z": 76
+            "x": -95,
+            "z": -362
           },
           "chestPos": {
-            "x": 88,
-            "z": 82
+            "x": -89,
+            "z": -356
           },
           "chestGold": 180,
           "chestCrowns": 24,
@@ -2455,8 +2455,8 @@
           "resourceNodes": [
             {
               "pos": {
-                "x": 74,
-                "z": 70
+                "x": -103,
+                "z": -368
               },
               "kind": "crystal",
               "hits": 4,
@@ -2464,8 +2464,8 @@
             },
             {
               "pos": {
-                "x": 92,
-                "z": 72
+                "x": -85,
+                "z": -366
               },
               "kind": "gold",
               "hits": 4,
@@ -2476,8 +2476,8 @@
             {
               "type": "boss_golem",
               "pos": {
-                "x": 84,
-                "z": 79
+                "x": -93,
+                "z": -359
               },
               "scaleMult": 0.72,
               "customName": "Coloso Guardián"
@@ -2485,24 +2485,24 @@
             {
               "type": "shieldbearer",
               "pos": {
-                "x": 90,
-                "z": 76
+                "x": -87,
+                "z": -362
               },
               "scaleMult": 1.36
             },
             {
               "type": "pyromancer",
               "pos": {
-                "x": 86,
-                "z": 86
+                "x": -91,
+                "z": -352
               },
               "scaleMult": 1.38
             },
             {
               "type": "shaman",
               "pos": {
-                "x": 80,
-                "z": 84
+                "x": -97,
+                "z": -354
               },
               "scaleMult": 1.32
             }
@@ -2513,12 +2513,12 @@
           "name": "Ciudadela del Abismo",
           "tier": "boss",
           "center": {
-            "x": -86,
-            "z": -78
+            "x": -300,
+            "z": -240
           },
           "chestPos": {
-            "x": -92,
-            "z": -84
+            "x": -306,
+            "z": -246
           },
           "chestGold": 269,
           "chestCrowns": 32,
@@ -2526,8 +2526,8 @@
           "resourceNodes": [
             {
               "pos": {
-                "x": -78,
-                "z": -72
+                "x": -292,
+                "z": -234
               },
               "kind": "crystal",
               "hits": 5,
@@ -2535,8 +2535,8 @@
             },
             {
               "pos": {
-                "x": -96,
-                "z": -72
+                "x": -310,
+                "z": -234
               },
               "kind": "crystal",
               "hits": 5,
@@ -2547,8 +2547,8 @@
             {
               "type": "boss_titan",
               "pos": {
-                "x": -88,
-                "z": -80
+                "x": -302,
+                "z": -242
               },
               "scaleMult": 0.85,
               "customName": "Señor de Guerra del Abismo"
@@ -2556,34 +2556,244 @@
             {
               "type": "shieldbearer",
               "pos": {
-                "x": -94,
-                "z": -77
+                "x": -308,
+                "z": -239
               },
               "scaleMult": 1.45
             },
             {
               "type": "crossbowman",
               "pos": {
-                "x": -84,
-                "z": -86
+                "x": -298,
+                "z": -248
               },
               "scaleMult": 1.45
             },
             {
               "type": "pyromancer",
               "pos": {
-                "x": -95,
-                "z": -88
+                "x": -309,
+                "z": -250
               },
               "scaleMult": 1.48
             },
             {
               "type": "shaman",
               "pos": {
-                "x": -88,
-                "z": -74
+                "x": -302,
+                "z": -236
               },
               "scaleMult": 1.42
+            }
+          ]
+        },
+        {
+          "id": "zone_ford",
+          "name": "Vado del Sur",
+          "tier": "mid",
+          "center": {
+            "x": -175,
+            "z": 60
+          },
+          "chestPos": {
+            "x": -169,
+            "z": 56
+          },
+          "chestGold": 36,
+          "chestCrowns": 5,
+          "chestTier": "hard",
+          "resourceNodes": [
+            {
+              "pos": {
+                "x": -183,
+                "z": 64
+              },
+              "kind": "crystal",
+              "hits": 3,
+              "goldPerHit": 4
+            },
+            {
+              "pos": {
+                "x": -173,
+                "z": 68
+              },
+              "kind": "gold",
+              "hits": 3,
+              "goldPerHit": 4
+            }
+          ],
+          "guardians": [
+            {
+              "type": "orc",
+              "pos": {
+                "x": -173,
+                "z": 58
+              },
+              "scaleMult": 1.15
+            },
+            {
+              "type": "skirmisher",
+              "pos": {
+                "x": -168,
+                "z": 61
+              },
+              "scaleMult": 1.15
+            },
+            {
+              "type": "shaman",
+              "pos": {
+                "x": -166,
+                "z": 54
+              },
+              "scaleMult": 1.12
+            },
+            {
+              "type": "berserker",
+              "pos": {
+                "x": -174,
+                "z": 53
+              },
+              "scaleMult": 1.12
+            }
+          ]
+        },
+        {
+          "id": "zone_east_hills",
+          "name": "Colinas del Este",
+          "tier": "mid",
+          "center": {
+            "x": 30,
+            "z": -165
+          },
+          "chestPos": {
+            "x": 36,
+            "z": -169
+          },
+          "chestGold": 36,
+          "chestCrowns": 5,
+          "chestTier": "hard",
+          "resourceNodes": [
+            {
+              "pos": {
+                "x": 22,
+                "z": -161
+              },
+              "kind": "crystal",
+              "hits": 3,
+              "goldPerHit": 4
+            },
+            {
+              "pos": {
+                "x": 32,
+                "z": -157
+              },
+              "kind": "gold",
+              "hits": 3,
+              "goldPerHit": 4
+            }
+          ],
+          "guardians": [
+            {
+              "type": "orc",
+              "pos": {
+                "x": 32,
+                "z": -167
+              },
+              "scaleMult": 1.15
+            },
+            {
+              "type": "skirmisher",
+              "pos": {
+                "x": 37,
+                "z": -164
+              },
+              "scaleMult": 1.15
+            },
+            {
+              "type": "shaman",
+              "pos": {
+                "x": 39,
+                "z": -171
+              },
+              "scaleMult": 1.12
+            },
+            {
+              "type": "berserker",
+              "pos": {
+                "x": 31,
+                "z": -172
+              },
+              "scaleMult": 1.12
+            }
+          ]
+        },
+        {
+          "id": "zone_plateau_pass",
+          "name": "Paso de la Meseta",
+          "tier": "high",
+          "center": {
+            "x": -90,
+            "z": -280
+          },
+          "chestPos": {
+            "x": -86,
+            "z": -286
+          },
+          "chestGold": 49,
+          "chestCrowns": 8,
+          "chestTier": "epic",
+          "resourceNodes": [
+            {
+              "pos": {
+                "x": -96,
+                "z": -274
+              },
+              "kind": "gold",
+              "hits": 4,
+              "goldPerHit": 5
+            },
+            {
+              "pos": {
+                "x": -80,
+                "z": -276
+              },
+              "kind": "crystal",
+              "hits": 4,
+              "goldPerHit": 5
+            }
+          ],
+          "guardians": [
+            {
+              "type": "shieldbearer",
+              "pos": {
+                "x": -88,
+                "z": -282
+              },
+              "scaleMult": 1.24
+            },
+            {
+              "type": "berserker",
+              "pos": {
+                "x": -82,
+                "z": -284
+              },
+              "scaleMult": 1.25
+            },
+            {
+              "type": "skirmisher",
+              "pos": {
+                "x": -91,
+                "z": -288
+              },
+              "scaleMult": 1.25
+            },
+            {
+              "type": "shaman",
+              "pos": {
+                "x": -84,
+                "z": -290
+              },
+              "scaleMult": 1.25
             }
           ]
         }
@@ -2591,55 +2801,463 @@
       "caves": [
         {
           "id": "cave_north",
-          "name": "Gran Gruta del Eco",
+          "name": "Gruta del Eco",
           "parentLocation": "main",
-          "unlockNight": 1,
+          "unlockNight": 4,
           "entrancePos": {
-            "x": -46,
-            "z": -76
+            "x": -215,
+            "z": -235
           },
-          "difficultyLabel": "Caverna Peligrosa (Ejército 3+)",
-          "roomRadius": 38,
+          "difficultyLabel": "Caverna Suprema (Ejército 8+)",
+          "roomRadius": 46,
           "chests": [
             {
               "id": "cave_north_c1",
               "localPos": {
-                "x": -18,
-                "z": 5
+                "x": 73.61539582536061,
+                "z": -172.77401644078856
               },
-              "gold": 26,
-              "crowns": 6,
-              "tier": "hard",
-              "label": "Cofre de la Galería Oeste"
+              "gold": 66,
+              "crowns": 14,
+              "tier": "epic",
+              "label": "Cofre de la Galería del Eco"
             },
             {
               "id": "cave_north_c2",
               "localPos": {
-                "x": 18,
-                "z": -5
+                "x": -88.88916538167892,
+                "z": -196.92466257663835
               },
-              "gold": 37,
-              "crowns": 9,
+              "gold": 66,
+              "crowns": 14,
               "tier": "epic",
-              "label": "Cofre de Cristal"
+              "label": "Cofre tras la Cascada"
             },
             {
               "id": "cave_north_boss",
               "localPos": {
-                "x": 0,
-                "z": -26
+                "x": 36.08551518300035,
+                "z": -303.7306067752091
               },
-              "gold": 81,
-              "crowns": 19,
+              "gold": 187,
+              "crowns": 40,
               "tier": "boss",
-              "label": "Cofre del Señor de la Gruta"
+              "label": "Tesoro del Corazón de la Gruta"
             }
           ],
           "resourceNodes": [
             {
               "localPos": {
-                "x": -22,
-                "z": 16
+                "x": -50.08386297282979,
+                "z": -103.71998121552974
+              },
+              "kind": "crystal",
+              "hits": 5,
+              "goldPerHit": 8
+            },
+            {
+              "localPos": {
+                "x": 91.89507207616438,
+                "z": -182.87620050873744
+              },
+              "kind": "gold",
+              "hits": 5,
+              "goldPerHit": 8
+            },
+            {
+              "localPos": {
+                "x": -90.1407821656878,
+                "z": -190.75024313623854
+              },
+              "kind": "crystal",
+              "hits": 5,
+              "goldPerHit": 8
+            },
+            {
+              "localPos": {
+                "x": 50.58193536110662,
+                "z": -283.5980508234165
+              },
+              "kind": "crystal",
+              "hits": 5,
+              "goldPerHit": 8
+            }
+          ],
+          "monsters": [
+            {
+              "type": "shieldbearer",
+              "localPos": {
+                "x": -24.220796291694793,
+                "z": -96.03109892105792
+              },
+              "scaleMult": 1.48,
+              "leashRadius": 22
+            },
+            {
+              "type": "pyromancer",
+              "localPos": {
+                "x": -18.220796291694793,
+                "z": -96.03109892105792
+              },
+              "scaleMult": 1.5,
+              "leashRadius": 22
+            },
+            {
+              "type": "shaman",
+              "localPos": {
+                "x": -21.220796291694793,
+                "z": -101.03109892105792
+              },
+              "scaleMult": 1.45,
+              "leashRadius": 22
+            },
+            {
+              "type": "brute",
+              "localPos": {
+                "x": 70.61539582536061,
+                "z": -161.77401644078856
+              },
+              "scaleMult": 1.48,
+              "leashRadius": 22
+            },
+            {
+              "type": "crossbowman",
+              "localPos": {
+                "x": 76.61539582536061,
+                "z": -161.77401644078856
+              },
+              "scaleMult": 1.5,
+              "leashRadius": 22
+            },
+            {
+              "type": "wraith",
+              "localPos": {
+                "x": 73.61539582536061,
+                "z": -166.77401644078856
+              },
+              "scaleMult": 1.45,
+              "leashRadius": 22
+            },
+            {
+              "type": "boss_obsidian",
+              "localPos": {
+                "x": 36.08551518300035,
+                "z": -294.7306067752091
+              },
+              "scaleMult": 0.96,
+              "leashRadius": 26,
+              "customName": "Señor del Eco"
+            },
+            {
+              "type": "shieldbearer",
+              "localPos": {
+                "x": 31.085515183000354,
+                "z": -291.7306067752091
+              },
+              "scaleMult": 1.5,
+              "leashRadius": 26
+            },
+            {
+              "type": "pyromancer",
+              "localPos": {
+                "x": 41.08551518300035,
+                "z": -291.7306067752091
+              },
+              "scaleMult": 1.5,
+              "leashRadius": 26
+            },
+            {
+              "type": "shaman",
+              "localPos": {
+                "x": 36.08551518300035,
+                "z": -288.7306067752091
+              },
+              "scaleMult": 1.52,
+              "leashRadius": 26
+            }
+          ],
+          "system": {
+            "theme": "limestone",
+            "chambers": [
+              {
+                "name": "Boca de la gruta",
+                "x": 0,
+                "z": 0,
+                "rx": 22,
+                "rz": 30,
+                "rot": -0.3,
+                "seed": 0.6
+              },
+              {
+                "name": "Río subterráneo",
+                "x": -30,
+                "z": -105,
+                "rx": 36,
+                "rz": 30,
+                "rot": 0.4,
+                "seed": 1.2
+              },
+              {
+                "name": "Galería del Eco",
+                "x": 75,
+                "z": -170,
+                "rx": 42,
+                "rz": 32,
+                "rot": -0.5,
+                "seed": 2.7
+              },
+              {
+                "name": "Sala de la Cascada",
+                "x": -95,
+                "z": -200,
+                "rx": 22,
+                "rz": 18,
+                "rot": 0.2,
+                "seed": 3.3,
+                "kind": "side"
+              },
+              {
+                "name": "Corazón de la gruta",
+                "x": 30,
+                "z": -300,
+                "rx": 48,
+                "rz": 36,
+                "rot": 0.25,
+                "seed": 0.4,
+                "kind": "boss"
+              }
+            ],
+            "tunnels": [
+              {
+                "pts": [
+                  {
+                    "x": 0,
+                    "z": 0
+                  },
+                  {
+                    "x": -6,
+                    "z": -40
+                  },
+                  {
+                    "x": -20,
+                    "z": -66
+                  },
+                  {
+                    "x": -30,
+                    "z": -105
+                  }
+                ],
+                "width": 8
+              },
+              {
+                "pts": [
+                  {
+                    "x": -30,
+                    "z": -105
+                  },
+                  {
+                    "x": 5,
+                    "z": -125
+                  },
+                  {
+                    "x": 40,
+                    "z": -140
+                  },
+                  {
+                    "x": 75,
+                    "z": -170
+                  }
+                ],
+                "width": 8
+              },
+              {
+                "pts": [
+                  {
+                    "x": -30,
+                    "z": -105
+                  },
+                  {
+                    "x": -55,
+                    "z": -135
+                  },
+                  {
+                    "x": -78,
+                    "z": -165
+                  },
+                  {
+                    "x": -95,
+                    "z": -200
+                  }
+                ],
+                "width": 6
+              },
+              {
+                "pts": [
+                  {
+                    "x": 75,
+                    "z": -170
+                  },
+                  {
+                    "x": 66,
+                    "z": -212
+                  },
+                  {
+                    "x": 50,
+                    "z": -250
+                  },
+                  {
+                    "x": 30,
+                    "z": -300
+                  }
+                ],
+                "width": 9
+              }
+            ],
+            "spawn": {
+              "x": 3.723554603932878,
+              "z": 12.037239762982635
+            },
+            "entranceExit": {
+              "x": 5.3193637199041115,
+              "z": 17.19605680426091
+            },
+            "exit": {
+              "x": 51.176327077978385,
+              "z": -315.0280794343948
+            },
+            "pillars": [
+              {
+                "x": 51.96828102970183,
+                "z": -168.35685628345934,
+                "r": 1.7
+              },
+              {
+                "x": 74.53203423602139,
+                "z": -153.33563658450333,
+                "r": 1.7
+              },
+              {
+                "x": 80.99673590388795,
+                "z": -189.68474430870316,
+                "r": 1.7
+              },
+              {
+                "x": 98.34048062673452,
+                "z": -175.4582015456587,
+                "r": 1.7
+              },
+              {
+                "x": 77.91876589817284,
+                "z": -173.41771936116226,
+                "r": 1.7
+              }
+            ],
+            "pools": [
+              {
+                "x": 14.068844263104467,
+                "z": -315.2144101721618,
+                "rx": 12,
+                "rz": 8,
+                "rot": 0.25
+              },
+              {
+                "x": -98.59708335163924,
+                "z": -204.40238473572674,
+                "rx": 6,
+                "rz": 5,
+                "rot": 0.2
+              }
+            ],
+            "river": {
+              "pts": [
+                {
+                  "x": -98.59708335163924,
+                  "z": -204.40238473572674
+                },
+                {
+                  "x": -78,
+                  "z": -165
+                },
+                {
+                  "x": -55,
+                  "z": -135
+                },
+                {
+                  "x": -30,
+                  "z": -105
+                },
+                {
+                  "x": -20,
+                  "z": -66
+                },
+                {
+                  "x": -6,
+                  "z": -40
+                },
+                {
+                  "x": 2,
+                  "z": 0
+                },
+                {
+                  "x": 8.47197413401861,
+                  "z": 16.22084012227849
+                }
+              ],
+              "width": 4
+            }
+          }
+        },
+        {
+          "id": "cave_east",
+          "name": "Fosa Profunda",
+          "parentLocation": "main",
+          "unlockNight": 1,
+          "entrancePos": {
+            "x": -140,
+            "z": -15
+          },
+          "difficultyLabel": "Caverna Peligrosa (Ejército 3+)",
+          "roomRadius": 38,
+          "chests": [
+            {
+              "id": "cave_east_c1",
+              "localPos": {
+                "x": 11.954888934594335,
+                "z": -12.37842786414415
+              },
+              "gold": 26,
+              "crowns": 6,
+              "tier": "hard",
+              "label": "Cofre del Fondo del Cenote"
+            },
+            {
+              "id": "cave_east_c2",
+              "localPos": {
+                "x": -61.80471363849123,
+                "z": -117.58060299264993
+              },
+              "gold": 37,
+              "crowns": 9,
+              "tier": "epic",
+              "label": "Cofre de las Estalactitas"
+            },
+            {
+              "id": "cave_east_boss",
+              "localPos": {
+                "x": 21.84278970348123,
+                "z": -225.17353024042586
+              },
+              "gold": 81,
+              "crowns": 19,
+              "tier": "boss",
+              "label": "Tesoro del Lago Subterráneo"
+            }
+          ],
+          "resourceNodes": [
+            {
+              "localPos": {
+                "x": -16.01811008118681,
+                "z": 2.1024151414460244
               },
               "kind": "crystal",
               "hits": 3,
@@ -2647,8 +3265,8 @@
             },
             {
               "localPos": {
-                "x": 22,
-                "z": 14
+                "x": -43.201619985354654,
+                "z": -123.0338822449572
               },
               "kind": "gold",
               "hits": 3,
@@ -2656,8 +3274,8 @@
             },
             {
               "localPos": {
-                "x": -15,
-                "z": -16
+                "x": -12.316434785443873,
+                "z": -199.45385971989168
               },
               "kind": "crystal",
               "hits": 3,
@@ -2668,138 +3286,291 @@
             {
               "type": "orc",
               "localPos": {
-                "x": -15,
-                "z": 7
+                "x": 8.954888934594335,
+                "z": -2.3784278641441503
               },
               "scaleMult": 1.18,
-              "leashRadius": 16
+              "leashRadius": 22
             },
             {
               "type": "skirmisher",
               "localPos": {
-                "x": -20,
-                "z": 2
+                "x": 14.954888934594335,
+                "z": -2.3784278641441503
               },
               "scaleMult": 1.18,
-              "leashRadius": 16
+              "leashRadius": 22
             },
             {
               "type": "shaman",
               "localPos": {
-                "x": -13,
-                "z": 1
+                "x": 11.954888934594335,
+                "z": -7.37842786414415
               },
               "scaleMult": 1.2,
-              "leashRadius": 16
+              "leashRadius": 22
             },
             {
               "type": "shieldbearer",
               "localPos": {
-                "x": 15,
-                "z": -2
+                "x": -62.80471363849123,
+                "z": -106.58060299264993
               },
               "scaleMult": 1.2,
-              "leashRadius": 17
+              "leashRadius": 22
             },
             {
               "type": "skirmisher",
               "localPos": {
-                "x": 20,
-                "z": -8
+                "x": -56.80471363849123,
+                "z": -106.58060299264993
               },
               "scaleMult": 1.22,
-              "leashRadius": 17
+              "leashRadius": 22
             },
             {
               "type": "berserker",
               "localPos": {
-                "x": 13,
-                "z": -8
+                "x": -59.80471363849123,
+                "z": -111.58060299264993
               },
               "scaleMult": 1.22,
-              "leashRadius": 17
+              "leashRadius": 22
             },
             {
               "type": "boss_golem",
               "localPos": {
-                "x": 0,
-                "z": -22
+                "x": 21.84278970348123,
+                "z": -216.17353024042586
               },
               "scaleMult": 0.66,
-              "leashRadius": 19,
-              "customName": "Guardián de la Gruta"
+              "leashRadius": 26,
+              "customName": "Guardián del Cenote"
             },
             {
               "type": "shaman",
               "localPos": {
-                "x": -5,
-                "z": -24
+                "x": 16.84278970348123,
+                "z": -213.17353024042586
               },
               "scaleMult": 1.25,
-              "leashRadius": 19
+              "leashRadius": 26
             },
             {
               "type": "skirmisher",
               "localPos": {
-                "x": 5,
-                "z": -24
+                "x": 26.84278970348123,
+                "z": -213.17353024042586
               },
               "scaleMult": 1.28,
-              "leashRadius": 19
+              "leashRadius": 26
             }
-          ]
+          ],
+          "system": {
+            "theme": "cenote",
+            "chambers": [
+              {
+                "name": "Fondo del cenote",
+                "x": 0,
+                "z": 0,
+                "rx": 30,
+                "rz": 24,
+                "rot": 0.25,
+                "seed": 0.3
+              },
+              {
+                "name": "Galería de estalactitas",
+                "x": -62,
+                "z": -105,
+                "rx": 22,
+                "rz": 42,
+                "rot": 0.55,
+                "seed": 1.7
+              },
+              {
+                "name": "Lago subterráneo",
+                "x": 8,
+                "z": -215,
+                "rx": 46,
+                "rz": 32,
+                "rot": -0.2,
+                "seed": 2.4,
+                "kind": "boss"
+              }
+            ],
+            "tunnels": [
+              {
+                "pts": [
+                  {
+                    "x": 0,
+                    "z": 0
+                  },
+                  {
+                    "x": -14,
+                    "z": -30
+                  },
+                  {
+                    "x": -32,
+                    "z": -58
+                  },
+                  {
+                    "x": -62,
+                    "z": -105
+                  }
+                ],
+                "width": 8
+              },
+              {
+                "pts": [
+                  {
+                    "x": -62,
+                    "z": -105
+                  },
+                  {
+                    "x": -48,
+                    "z": -140
+                  },
+                  {
+                    "x": -22,
+                    "z": -168
+                  },
+                  {
+                    "x": 8,
+                    "z": -215
+                  }
+                ],
+                "width": 7
+              }
+            ],
+            "spawn": {
+              "x": -2.4938319092855914,
+              "z": 9.7666372108433
+            },
+            "entranceExit": {
+              "x": -3.56261701326513,
+              "z": 13.952338872633282
+            },
+            "exit": {
+              "x": 13.20216136487425,
+              "z": -235.6450361378664
+            },
+            "pillars": [
+              {
+                "x": -59.46356096084526,
+                "z": -128.07761852966314,
+                "r": 1.6
+              },
+              {
+                "x": -48.07179132783897,
+                "z": -108.77690391521128,
+                "r": 1.6
+              },
+              {
+                "x": -71.53763594914349,
+                "z": -108.38430207008857,
+                "r": 1.6
+              },
+              {
+                "x": -61.24350949689159,
+                "z": -87.29328595931175,
+                "r": 1.6
+              },
+              {
+                "x": -81.57629078242189,
+                "z": -89.90633115501521,
+                "r": 1.6
+              }
+            ],
+            "pools": [
+              {
+                "x": -8.423327044290376,
+                "z": -3.3893305393434803,
+                "rx": 7,
+                "rz": 5,
+                "rot": 0.4
+              },
+              {
+                "x": -9.05055562033238,
+                "z": -218.07384987238348,
+                "rx": 15,
+                "rz": 10,
+                "rot": -0.2
+              }
+            ],
+            "river": {
+              "pts": [
+                {
+                  "x": -6,
+                  "z": -14
+                },
+                {
+                  "x": -14,
+                  "z": -30
+                },
+                {
+                  "x": -32,
+                  "z": -58
+                },
+                {
+                  "x": -50,
+                  "z": -86
+                }
+              ],
+              "width": 5.5
+            }
+          }
         },
         {
-          "id": "cave_east",
-          "name": "Fosa Profunda",
+          "id": "cave_abyss",
+          "name": "Cámara del Soberano",
           "parentLocation": "main",
           "unlockNight": 3,
           "entrancePos": {
-            "x": 84,
-            "z": -48
+            "x": -325,
+            "z": -10
           },
           "difficultyLabel": "Caverna Letal (Ejército 6+)",
           "roomRadius": 42,
           "chests": [
             {
-              "id": "cave_east_c1",
+              "id": "cave_abyss_c1",
               "localPos": {
-                "x": -21,
-                "z": 3
+                "x": -92.31734718797412,
+                "z": -62.58272108807708
               },
               "gold": 48,
               "crowns": 10,
               "tier": "epic",
-              "label": "Arca de las Sombras"
+              "label": "Cofre del Osario"
             },
             {
-              "id": "cave_east_c2",
+              "id": "cave_abyss_c2",
               "localPos": {
-                "x": 21,
-                "z": -4
+                "x": 12,
+                "z": -119
               },
               "gold": 59,
               "crowns": 13,
               "tier": "epic",
-              "label": "Tesoro del Abismo"
+              "label": "Cofre del Salón de los Guardianes"
             },
             {
-              "id": "cave_east_boss",
+              "id": "cave_abyss_boss",
               "localPos": {
-                "x": 0,
-                "z": -30
+                "x": 15.254482823099483,
+                "z": -234.42826577765473
               },
               "gold": 134,
               "crowns": 28,
               "tier": "boss",
-              "label": "Reliquia del Titán Subterráneo"
+              "label": "Corona del Soberano Oscuro"
             }
           ],
           "resourceNodes": [
             {
               "localPos": {
-                "x": -24,
-                "z": 18
+                "x": 11.872032486891497,
+                "z": 4.855393354836751
               },
               "kind": "crystal",
               "hits": 4,
@@ -2807,8 +3578,8 @@
             },
             {
               "localPos": {
-                "x": 24,
-                "z": 16
+                "x": -97.82285614684442,
+                "z": -61.997873148726136
               },
               "kind": "gold",
               "hits": 4,
@@ -2816,8 +3587,8 @@
             },
             {
               "localPos": {
-                "x": 15,
-                "z": -19
+                "x": -22.46028174443942,
+                "z": -218.00893065817726
               },
               "kind": "crystal",
               "hits": 4,
@@ -2828,273 +3599,263 @@
             {
               "type": "shieldbearer",
               "localPos": {
-                "x": -18,
-                "z": 5
+                "x": -89.31734718797412,
+                "z": -56.58272108807708
               },
               "scaleMult": 1.32,
-              "leashRadius": 17
+              "leashRadius": 22
             },
             {
               "type": "crossbowman",
               "localPos": {
-                "x": -23,
-                "z": -1
+                "x": -83.31734718797412,
+                "z": -56.58272108807708
               },
               "scaleMult": 1.32,
-              "leashRadius": 17
+              "leashRadius": 22
             },
             {
               "type": "shaman",
               "localPos": {
-                "x": -16,
-                "z": -2
+                "x": -86.31734718797412,
+                "z": -61.58272108807708
               },
               "scaleMult": 1.28,
-              "leashRadius": 17
+              "leashRadius": 22
             },
             {
               "type": "brute",
               "localPos": {
-                "x": 18,
-                "z": -2
+                "x": 9,
+                "z": -108
               },
               "scaleMult": 1.36,
-              "leashRadius": 17
+              "leashRadius": 22
             },
             {
               "type": "pyromancer",
               "localPos": {
-                "x": 23,
-                "z": -8
+                "x": 15,
+                "z": -108
               },
               "scaleMult": 1.32,
-              "leashRadius": 17
+              "leashRadius": 22
             },
             {
               "type": "berserker",
               "localPos": {
-                "x": 16,
-                "z": -9
+                "x": 12,
+                "z": -113
               },
               "scaleMult": 1.36,
-              "leashRadius": 17
+              "leashRadius": 22
             },
             {
               "type": "boss_titan",
               "localPos": {
-                "x": 0,
-                "z": -25
+                "x": 15.254482823099483,
+                "z": -225.42826577765473
               },
               "scaleMult": 0.82,
-              "leashRadius": 20,
-              "customName": "Señor de la Fosa"
-            },
-            {
-              "type": "shieldbearer",
-              "localPos": {
-                "x": -7,
-                "z": -26
-              },
-              "scaleMult": 1.34,
-              "leashRadius": 20
-            },
-            {
-              "type": "shaman",
-              "localPos": {
-                "x": 7,
-                "z": -26
-              },
-              "scaleMult": 1.35,
-              "leashRadius": 20
-            },
-            {
-              "type": "wraith",
-              "localPos": {
-                "x": 0,
-                "z": -20
-              },
-              "scaleMult": 1.32,
-              "leashRadius": 20
-            }
-          ]
-        },
-        {
-          "id": "cave_abyss",
-          "name": "Cámara del Soberano Oscuro",
-          "parentLocation": "main",
-          "unlockNight": 4,
-          "entrancePos": {
-            "x": -82,
-            "z": 76
-          },
-          "difficultyLabel": "Caverna Suprema (Ejército 8+)",
-          "roomRadius": 46,
-          "chests": [
-            {
-              "id": "cave_abyss_c1",
-              "localPos": {
-                "x": -24,
-                "z": 2
-              },
-              "gold": 66,
-              "crowns": 14,
-              "tier": "epic",
-              "label": "Cofre de Guerra Antiguo"
-            },
-            {
-              "id": "cave_abyss_c2",
-              "localPos": {
-                "x": 24,
-                "z": 2
-              },
-              "gold": 66,
-              "crowns": 14,
-              "tier": "epic",
-              "label": "Arca del Centinela"
-            },
-            {
-              "id": "cave_abyss_boss",
-              "localPos": {
-                "x": 0,
-                "z": -33
-              },
-              "gold": 187,
-              "crowns": 40,
-              "tier": "boss",
-              "label": "Corona del Soberano Oscuro"
-            }
-          ],
-          "resourceNodes": [
-            {
-              "localPos": {
-                "x": -24,
-                "z": 20
-              },
-              "kind": "crystal",
-              "hits": 5,
-              "goldPerHit": 8
-            },
-            {
-              "localPos": {
-                "x": 24,
-                "z": 20
-              },
-              "kind": "gold",
-              "hits": 5,
-              "goldPerHit": 8
-            },
-            {
-              "localPos": {
-                "x": -16,
-                "z": -22
-              },
-              "kind": "crystal",
-              "hits": 5,
-              "goldPerHit": 8
-            },
-            {
-              "localPos": {
-                "x": 16,
-                "z": -22
-              },
-              "kind": "crystal",
-              "hits": 5,
-              "goldPerHit": 8
-            }
-          ],
-          "monsters": [
-            {
-              "type": "shieldbearer",
-              "localPos": {
-                "x": -21,
-                "z": 5
-              },
-              "scaleMult": 1.48,
-              "leashRadius": 18
-            },
-            {
-              "type": "pyromancer",
-              "localPos": {
-                "x": -26,
-                "z": -2
-              },
-              "scaleMult": 1.5,
-              "leashRadius": 18
-            },
-            {
-              "type": "shaman",
-              "localPos": {
-                "x": -19,
-                "z": -3
-              },
-              "scaleMult": 1.45,
-              "leashRadius": 18
-            },
-            {
-              "type": "brute",
-              "localPos": {
-                "x": 21,
-                "z": 5
-              },
-              "scaleMult": 1.48,
-              "leashRadius": 18
-            },
-            {
-              "type": "crossbowman",
-              "localPos": {
-                "x": 26,
-                "z": -2
-              },
-              "scaleMult": 1.5,
-              "leashRadius": 18
-            },
-            {
-              "type": "wraith",
-              "localPos": {
-                "x": 19,
-                "z": -3
-              },
-              "scaleMult": 1.45,
-              "leashRadius": 18
-            },
-            {
-              "type": "boss_obsidian",
-              "localPos": {
-                "x": 0,
-                "z": -28
-              },
-              "scaleMult": 0.96,
-              "leashRadius": 22,
+              "leashRadius": 26,
               "customName": "Soberano Oscuro"
             },
             {
               "type": "shieldbearer",
               "localPos": {
-                "x": -8,
-                "z": -29
+                "x": 10.254482823099483,
+                "z": -222.42826577765473
               },
-              "scaleMult": 1.5,
-              "leashRadius": 22
-            },
-            {
-              "type": "pyromancer",
-              "localPos": {
-                "x": 8,
-                "z": -29
-              },
-              "scaleMult": 1.5,
-              "leashRadius": 22
+              "scaleMult": 1.34,
+              "leashRadius": 26
             },
             {
               "type": "shaman",
               "localPos": {
-                "x": 0,
-                "z": -22
+                "x": 20.254482823099483,
+                "z": -222.42826577765473
               },
-              "scaleMult": 1.52,
-              "leashRadius": 22
+              "scaleMult": 1.35,
+              "leashRadius": 26
+            },
+            {
+              "type": "wraith",
+              "localPos": {
+                "x": 15.254482823099483,
+                "z": -219.42826577765473
+              },
+              "scaleMult": 1.32,
+              "leashRadius": 26
             }
-          ]
+          ],
+          "system": {
+            "theme": "crypt",
+            "chambers": [
+              {
+                "name": "Raíces del árbol",
+                "x": 0,
+                "z": 0,
+                "rx": 28,
+                "rz": 24,
+                "rot": 0.2,
+                "seed": 0.9
+              },
+              {
+                "name": "Osario",
+                "x": -88,
+                "z": -60,
+                "rx": 22,
+                "rz": 16,
+                "rot": 0.7,
+                "seed": 2.1,
+                "kind": "side"
+              },
+              {
+                "name": "Salón de los Guardianes",
+                "x": 12,
+                "z": -110,
+                "rx": 26,
+                "rz": 48,
+                "rot": 0.08,
+                "seed": 1.4
+              },
+              {
+                "name": "Cámara del Soberano",
+                "x": 0,
+                "z": -230,
+                "rx": 48,
+                "rz": 34,
+                "rot": -0.15,
+                "seed": 0.2,
+                "kind": "boss"
+              }
+            ],
+            "tunnels": [
+              {
+                "pts": [
+                  {
+                    "x": 0,
+                    "z": 0
+                  },
+                  {
+                    "x": -30,
+                    "z": -20
+                  },
+                  {
+                    "x": -60,
+                    "z": -44
+                  },
+                  {
+                    "x": -88,
+                    "z": -60
+                  }
+                ],
+                "width": 6
+              },
+              {
+                "pts": [
+                  {
+                    "x": 0,
+                    "z": 0
+                  },
+                  {
+                    "x": 6,
+                    "z": -36
+                  },
+                  {
+                    "x": 2,
+                    "z": -64
+                  },
+                  {
+                    "x": 12,
+                    "z": -110
+                  }
+                ],
+                "width": 7
+              },
+              {
+                "pts": [
+                  {
+                    "x": 12,
+                    "z": -110
+                  },
+                  {
+                    "x": 6,
+                    "z": -165
+                  },
+                  {
+                    "x": -4,
+                    "z": -190
+                  },
+                  {
+                    "x": 0,
+                    "z": -230
+                  }
+                ],
+                "width": 9
+              }
+            ],
+            "spawn": {
+              "x": -2.002586854414217,
+              "z": 9.879071104639715
+            },
+            "entranceExit": {
+              "x": -2.8608383634488814,
+              "z": 14.112958720913879
+            },
+            "exit": {
+              "x": 13.816861032069202,
+              "z": -251.00057978296047
+            },
+            "pillars": [
+              {
+                "x": 1.151325738852107,
+                "z": -137.3544560679884,
+                "r": 1.8
+              },
+              {
+                "x": -0.19124111982999437,
+                "z": -120.60818740210439,
+                "r": 1.8
+              },
+              {
+                "x": -1.5338079785120957,
+                "z": -103.86191873622039,
+                "r": 1.8
+              },
+              {
+                "x": -2.876374837194197,
+                "z": -87.11565007033637,
+                "r": 1.8
+              },
+              {
+                "x": 27.068170102720213,
+                "z": -135.2766740247899,
+                "r": 1.8
+              },
+              {
+                "x": 25.725603244038112,
+                "z": -118.53040535890591,
+                "r": 1.8
+              },
+              {
+                "x": 24.38303638535601,
+                "z": -101.7841366930219,
+                "r": 1.8
+              },
+              {
+                "x": 23.04046952667391,
+                "z": -85.03786802713789,
+                "r": 1.8
+              },
+              {
+                "x": -2.6270954122516206,
+                "z": -231.32225931455463,
+                "r": 3.4
+              }
+            ],
+            "pools": []
+          }
         }
       ],
       "boatIslands": [
@@ -3105,8 +3866,8 @@
           "difficultyLabel": "Gran Isla · Riesgo Alto (Ejército 5+)",
           "description": "Inmensa isla corsaria con 5 campamentos de botín, Jefe Coloso y 2 cavernas subterráneas.",
           "center": {
-            "x": 320,
-            "z": 210
+            "x": 275,
+            "z": 24
           },
           "radius": 104,
           "dockPos": {
@@ -3564,6 +4325,16 @@
                 }
               ]
             }
+          ],
+          "seaRoute": [
+            {
+              "x": 40,
+              "z": 130
+            },
+            {
+              "x": 160,
+              "z": 95
+            }
           ]
         },
         {
@@ -3573,8 +4344,8 @@
           "difficultyLabel": "Gran Isla · Riesgo Extremo (Ejército 8+)",
           "description": "Colosal fortaleza ancestral sin castillo. Repleta de jefes guardianes, 5 cofres épicos/legendarios y 2 cavernas abisales.",
           "center": {
-            "x": -325,
-            "z": 220
+            "x": -492,
+            "z": 95
           },
           "radius": 110,
           "dockPos": {
@@ -4070,105 +4841,115 @@
                 }
               ]
             }
+          ],
+          "seaRoute": [
+            {
+              "x": 0,
+              "z": 170
+            },
+            {
+              "x": -270,
+              "z": 165
+            }
           ]
         }
       ],
       "portals": [
         {
-          "id": "p_north",
+          "id": "r_center",
           "index": 0,
           "pos": {
-            "x": 4,
-            "z": -98
+            "x": -215,
+            "z": -298
           },
           "waypoints": [
             {
-              "x": 4,
-              "z": -98
+              "x": -215,
+              "z": -298
             },
             {
-              "x": 2,
-              "z": -72
+              "x": -160,
+              "z": -220
             },
             {
-              "x": 1,
-              "z": -48
+              "x": -120,
+              "z": -140
             },
             {
-              "x": 0,
-              "z": -24
-            },
-            {
-              "x": 0,
-              "z": -10
-            },
-            {
-              "x": 0,
-              "z": 0
-            }
-          ]
-        },
-        {
-          "id": "p_east",
-          "index": 1,
-          "pos": {
-            "x": 98,
-            "z": 18
-          },
-          "waypoints": [
-            {
-              "x": 98,
-              "z": 18
-            },
-            {
-              "x": 72,
-              "z": 13
-            },
-            {
-              "x": 46,
-              "z": 8
-            },
-            {
-              "x": 24,
-              "z": 4
-            },
-            {
-              "x": 11,
-              "z": 1
-            },
-            {
-              "x": 0,
-              "z": 0
-            }
-          ]
-        },
-        {
-          "id": "p_west",
-          "index": 2,
-          "pos": {
-            "x": -98,
-            "z": 22
-          },
-          "waypoints": [
-            {
-              "x": -98,
-              "z": 22
-            },
-            {
-              "x": -72,
-              "z": 15
-            },
-            {
-              "x": -46,
-              "z": 9
+              "x": -60,
+              "z": -60
             },
             {
               "x": -24,
-              "z": 4
+              "z": -22
             },
             {
-              "x": -11,
-              "z": 1
+              "x": 0,
+              "z": 0
+            }
+          ]
+        },
+        {
+          "id": "r_west",
+          "index": 1,
+          "pos": {
+            "x": -245,
+            "z": -297
+          },
+          "waypoints": [
+            {
+              "x": -245,
+              "z": -297
+            },
+            {
+              "x": -320,
+              "z": -180
+            },
+            {
+              "x": -290,
+              "z": -60
+            },
+            {
+              "x": -180,
+              "z": 50
+            },
+            {
+              "x": -40,
+              "z": 24
+            },
+            {
+              "x": 0,
+              "z": 0
+            }
+          ]
+        },
+        {
+          "id": "r_east",
+          "index": 2,
+          "pos": {
+            "x": -203,
+            "z": -324
+          },
+          "waypoints": [
+            {
+              "x": -203,
+              "z": -324
+            },
+            {
+              "x": -120,
+              "z": -335
+            },
+            {
+              "x": 30,
+              "z": -270
+            },
+            {
+              "x": 90,
+              "z": -120
+            },
+            {
+              "x": 34,
+              "z": -24
             },
             {
               "x": 0,
@@ -4176,7 +4957,16 @@
             }
           ]
         }
-      ]
+      ],
+      "fortress": {
+        "name": "Fortaleza del Colmillo",
+        "pos": {
+          "x": -230,
+          "z": -320
+        },
+        "width": 48,
+        "depth": 36
+      }
     },
     "fjord": {
       "dockPos": {

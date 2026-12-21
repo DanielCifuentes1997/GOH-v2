@@ -12,7 +12,7 @@ import { BuildingSystem } from './BuildingSystem';
 import { CameraRig, getResponsiveFov } from './CameraRig';
 import { CombatAndFX } from './CombatAndFX';
 import { castCommanderSkill } from './CommanderSkills';
-import { BIOMES, BUILDINGS, DIFFICULTIES, FACTIONS, MISSIONS, WEAPONS } from './config';
+import { BIOMES, BUILDINGS, DIFFICULTIES, FACTIONS, getMissions, WEAPONS } from './config';
 import { EnemyManager, type ActiveEnemy } from './EnemyManager';
 import { HERO_MODEL_URLS, loadHeroModel } from './HeroGltfBody';
 import { HeroController } from './HeroController';
@@ -61,7 +61,7 @@ import {
   shouldShowSoloDangerWarning,
   summarizeSavedActiveRun,
   summarizeWave,
-  SWAMP_AMBUSH_LAKE,
+  getAmbushLake,
   validateFoundationPlacement,
   type Phase4EventAccumulatedBonuses,
 } from './rules';
@@ -103,7 +103,7 @@ import type {
 } from './types';
 import { WeatherFX } from './WeatherFX';
 import { TOWER_WEAPONS, isTowerWeapon } from './towers';
-import { getCaveExitSpawn, getSailingPose, planVoyage } from './Voyage';
+import { getCaveExitSpawn, getSailingPoseOnPath, getVoyageDuration, planVoyage } from './Voyage';
 import {
   WALL_HALF_THICKNESS,
   WALL_TURRET_COST,
@@ -132,6 +132,7 @@ interface SailingState {
   targetId: 'main' | string;
   startPos: THREE.Vector3;
   endPos: THREE.Vector3;
+  path: Vec2[];
   disembarkPos: THREE.Vector3;
   progress: number;
   duration: number;
@@ -1934,8 +1935,8 @@ export class GameEngine {
     this.buildings.root.visible = false;
     this.enemies.setActiveLocation(caveId);
 
-    const spawnZ = cave.layout.roomRadius - 6.8;
-    this.hero.teleportTo(0, 0, spawnZ, Math.PI);
+    const spawn = cave.layout.system?.spawn ?? { x: 0, z: cave.layout.roomRadius - 6.8 };
+    this.hero.teleportTo(spawn.x, 0, spawn.z, Math.PI);
     this.buildings.clearHoldIfLocationMismatch(caveId);
     this.buildings.relocateExpeditionSquad(this.hero.pos, caveId, this.getGroundYForLocation);
     this.cameraRig.look.copy(this.hero.pos);
@@ -2009,16 +2010,24 @@ export class GameEngine {
     this.placingFoundation = false;
     this.placementGhost.group.visible = false;
 
-    const plan = planVoyage(destId, this.world, this.biomeId);
+    const fromIslandId = this.location.kind === 'island' ? this.location.islandId : null;
+    const plan = planVoyage(destId, this.world, this.biomeId, fromIslandId);
     if (!plan) return;
     this.enemies.resetGuardiansAtHome(this.getCurrentLocationKey());
+    const startPos = this.world.boatGroup.position.clone();
+    const path: Vec2[] = [
+      { x: startPos.x, z: startPos.z },
+      ...plan.via,
+      { x: plan.endPos.x, z: plan.endPos.z },
+    ];
     this.sailing = {
       targetId: destId,
-      startPos: this.world.boatGroup.position.clone(),
+      startPos,
       endPos: plan.endPos,
+      path,
       disembarkPos: plan.disembarkPos,
       progress: 0,
-      duration: 2.35,
+      duration: getVoyageDuration(path),
       wakeTimer: 0,
     };
 
@@ -2030,7 +2039,7 @@ export class GameEngine {
   private updateSailing(dt: number): void {
     if (!this.sailing) return;
     this.sailing.progress = Math.min(1, this.sailing.progress + dt / this.sailing.duration);
-    const pose = getSailingPose(this.sailing.startPos, this.sailing.endPos, this.sailing.progress, this.elapsed);
+    const pose = getSailingPoseOnPath(this.sailing.path, this.sailing.progress, this.elapsed);
     const { boatX: bx, boatY: by, boatZ: bz, yaw } = pose;
 
     this.world.boatGroup.position.set(bx, by, bz);
@@ -2218,7 +2227,7 @@ export class GameEngine {
 
   private isMissionCompletedCheck(missionId: string): boolean {
     if (this.completedMissionIds.has(missionId)) return true;
-    const m = MISSIONS.find((x) => x.id === missionId);
+    const m = getMissions(this.biomeId).find((x) => x.id === missionId);
     if (!m) return false;
 
     if (m.targetKind === 'chest' || m.targetKind === 'camp_clear') {
@@ -2233,7 +2242,7 @@ export class GameEngine {
   }
 
   private evaluateMissions(): void {
-    for (const m of MISSIONS) {
+    for (const m of getMissions(this.biomeId)) {
       if (this.completedMissionIds.has(m.id)) continue;
       if (this.isMissionCompletedCheck(m.id)) {
         this.completedMissionIds.add(m.id);
@@ -2250,7 +2259,7 @@ export class GameEngine {
   }
 
   private buildMissionSnapshot(): MissionProgressItem[] {
-    return buildMissionSnapshot(this.completedMissionIds, this.night, this.world, this.enemies);
+    return buildMissionSnapshot(this.biomeId, this.completedMissionIds, this.night, this.world, this.enemies);
   }
 
   private buildBoatOptions(): BoatTravelOption[] {
@@ -2447,6 +2456,18 @@ export class GameEngine {
       inCave: this.location.kind === 'cave',
       shakeTrauma: this.combat.shakeTrauma,
     });
+    this.followSunShadow();
+  }
+
+  // La caja de sombras del sol (±56 m) acompaña al héroe; se mueve en pasos de texel para no titilar.
+  private followSunShadow(): void {
+    const cam = this.dirLight.shadow.camera;
+    const step = ((cam.right - cam.left) / this.dirLight.shadow.mapSize.x) * 8;
+    const tx = Math.round(this.hero.pos.x / step) * step;
+    const tz = Math.round(this.hero.pos.z / step) * step;
+    this.dirLight.position.set(tx + 34, 52, tz + 28);
+    this.dirLight.target.position.set(tx, 0, tz);
+    this.dirLight.target.updateMatrixWorld();
   }
 
   // --------------------------------------------------------------------------
@@ -2729,11 +2750,12 @@ export class GameEngine {
     if (this.location.kind === 'main' && this.hero.isAlive()) {
       const hx = this.hero.pos.x;
       const hz = this.hero.pos.z;
-      const distLake = Math.hypot(hx - SWAMP_AMBUSH_LAKE.x, hz - SWAMP_AMBUSH_LAKE.z);
-      if (distLake <= SWAMP_AMBUSH_LAKE.outerRadius && (Math.abs(moveX) > 0.05 || Math.abs(moveZ) > 0.05)) {
+      const lake = getAmbushLake(this.biomeId);
+      const distLake = Math.hypot(hx - lake.x, hz - lake.z);
+      if (distLake <= lake.outerRadius && (Math.abs(moveX) > 0.05 || Math.abs(moveZ) > 0.05)) {
         if (Math.random() < simDt * 8) {
           this.combat.spawnBurst(
-            new THREE.Vector3(hx, SWAMP_AMBUSH_LAKE.waterY + 0.06, hz),
+            new THREE.Vector3(hx, lake.waterY + 0.06, hz),
             0x5eead4,
             3,
             3.2,
@@ -2744,16 +2766,16 @@ export class GameEngine {
         }
       }
       if (
-        isInsideSwampLakeAmbush(hx, hz, this.location.kind) &&
+        isInsideSwampLakeAmbush(hx, hz, this.location.kind, this.biomeId) &&
         this.lakeAmbushTriggeredCycle < this.chestRespawnCycle
       ) {
         this.lakeAmbushTriggeredCycle = this.chestRespawnCycle;
         this.lakeAmbushActive = true;
         const cycleScale = getChestCycleScaling(this.chestRespawnCycle).guardianScaleMult;
         this.enemies.spawnLakeAmbush(
-          SWAMP_AMBUSH_LAKE.x,
-          SWAMP_AMBUSH_LAKE.z,
-          SWAMP_AMBUSH_LAKE.waterY,
+          lake.x,
+          lake.z,
+          lake.waterY,
           hx,
           hz,
           this.night,
@@ -2834,7 +2856,7 @@ export class GameEngine {
     } else if (this.location.kind === 'island') {
       unlockNight = this.world.getBoatIslandById(this.location.islandId)?.layout.unlockNight ?? 2;
     }
-    return getDangerZoneAt(this.hero.pos.x, this.hero.pos.z, this.location.kind, unlockNight);
+    return getDangerZoneAt(this.hero.pos.x, this.hero.pos.z, this.location.kind, unlockNight, this.biomeId);
   }
 
   private emitHud(): void {

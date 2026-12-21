@@ -352,6 +352,7 @@ export type TerrainRegionId =
   | 'mountains'
   | 'swamp'
   | 'forest'
+  | 'battlefield'
   | 'ruins'
   | 'cave'
   | 'remote_island';
@@ -551,6 +552,39 @@ export interface CaveEntranceLayout {
   chests: ChestLayoutDef[];
   resourceNodes: Array<{ localPos: Vec2; kind: 'gold' | 'crystal'; hits: number; goldPerHit: number }>;
   monsters: GuardianSpawnDef[];
+  // Cueva de varias salas unidas por pasillos; sin esto es la sala redonda clásica de radio roomRadius.
+  system?: CaveSystemLayout;
+}
+
+// Sala de forma irregular: elipse girada con el borde deformado (nunca redonda ni cuadrada).
+export interface CaveChamber {
+  name: string;
+  x: number;
+  z: number;
+  rx: number;
+  rz: number;
+  rot: number;
+  seed: number;
+  kind?: 'side' | 'boss';
+}
+
+export interface CaveTunnel {
+  pts: Vec2[];
+  width: number;
+}
+
+export interface CaveSystemLayout {
+  theme: 'cenote' | 'crypt' | 'limestone';
+  chambers: CaveChamber[];
+  tunnels: CaveTunnel[];
+  // Donde aparece el héroe al entrar; ahí mismo está la salida de regreso.
+  spawn: Vec2;
+  entranceExit: Vec2;
+  // Salida al fondo, en la sala del jefe.
+  exit: Vec2;
+  pillars: Array<{ x: number; z: number; r: number }>;
+  pools: Array<{ x: number; z: number; rx: number; rz: number; rot: number }>;
+  river?: CaveTunnel;
 }
 
 export interface BoatIslandLayout {
@@ -562,6 +596,8 @@ export interface BoatIslandLayout {
   center: Vec2; // World coordinates out in the sea
   radius: number;
   dockPos: Vec2; // Local offset from center
+  // Puntos por el mar entre el muelle principal y esta isla, para no cruzar tierra.
+  seaRoute?: Vec2[];
   chests: ChestLayoutDef[];
   resourceNodes: Array<{ localPos: Vec2; kind: 'gold' | 'crystal'; hits: number; goldPerHit: number }>;
   guardians: GuardianSpawnDef[];
@@ -575,12 +611,22 @@ export interface PortalLayout {
   waypoints: Vec2[];
 }
 
+export interface FortressLayout {
+  name: string;
+  pos: Vec2;
+  // Medidas del recinto amurallado (ancho en x, fondo en z).
+  width: number;
+  depth: number;
+}
+
 export interface BiomeMapLayout {
   dockPos: Vec2;
   outerZones: OuterZoneLayout[];
   caves: CaveEntranceLayout[];
   boatIslands: BoatIslandLayout[];
+  // Rutas de ataque de la noche. Sin fortaleza son portales; con fortaleza son sus puertas.
   portals: PortalLayout[];
+  fortress?: FortressLayout;
 }
 
 export interface MissionDefinition {
@@ -773,6 +819,11 @@ export interface MinimapSnapshot {
   activePaths: Vec2[][];
   dangerRings?: number[];
   holdFlag?: Vec2 | null;
+  // Solo en un mapa con forma propia: costa real y fortaleza enemiga (coordenadas del mundo).
+  coast?: Vec2[];
+  fortress?: { x: number; z: number; width: number; depth: number };
+  // Solo en una cueva de varias salas: contorno de cada sala y pasillos.
+  caveMap?: { chambers: Vec2[][]; tunnels: CaveTunnel[] };
 }
 
 export interface BoatTravelOption {

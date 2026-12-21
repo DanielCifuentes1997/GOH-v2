@@ -26,7 +26,7 @@ test('cada cofre protegido paga lo mismo por la vida de sus guardianes en todos 
     for (const z of layout.outerZones) {
       const effective = z.guardians.map((g) => ({
         type: g.type,
-        scaleMult: g.scaleMult * getDistanceDangerMultiplier(g.pos.x, g.pos.z, 'main'),
+        scaleMult: g.scaleMult * getDistanceDangerMultiplier(g.pos.x, g.pos.z, 'main', biome),
       }));
       rates.push([z.name, receivedGoldPer1000Hp(z.chestGold, effective)]);
     }

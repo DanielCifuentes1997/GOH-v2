@@ -5,7 +5,10 @@
 // ============================================================================
 
 import * as THREE from 'three';
-import { BIOMES, DANGER_RING_RADII, getBiomeMapLayout } from './config';
+import { BIOMES, getBiomeMapLayout, getDangerRings } from './config';
+import { getWorldShape } from './maps';
+import { createCaveSystemModel } from './CaveModels';
+import { coastDistance, coastRadiusAt, ellipseNorm, shapeBounds, type WorldShape } from './maps/worldShape';
 import {
   createBoatModel,
   createCaveEntranceModel,
@@ -17,6 +20,7 @@ import {
   getSurfaceBumpTexture,
 } from './ProceduralModels';
 import {
+  getAmbushLake,
   getChestCycleScaling,
   getTerrainRegionAt,
   groundHeightAt,
@@ -30,6 +34,7 @@ import type {
   BoatIslandLayout,
   CaveEntranceLayout,
   ChestTier,
+  FortressLayout,
   ObstacleCircle,
   Vec2,
 } from './types';
@@ -70,9 +75,11 @@ export interface WorldPortal {
   pos: THREE.Vector3;
   waypoints: Vec2[];
   group: THREE.Group;
-  vortex: THREE.Mesh;
+  // Remolino del portal; las puertas de una fortaleza no tienen.
+  vortex: THREE.Mesh | null;
   pathGroup: THREE.Group;
-  pathDots: THREE.Mesh[];
+  pathDots: THREE.InstancedMesh | null;
+  pathSpots: Array<{ x: number; y: number; z: number; yaw: number }>;
 }
 
 export interface WorldCave {
@@ -84,6 +91,8 @@ export interface WorldCave {
   roomGroup: THREE.Group;
   exitPortalPos: THREE.Vector3;
   exitVortex: THREE.Mesh;
+  // Cuevas de varias salas: también se sale por donde se entró.
+  extraExits?: Array<{ pos: THREE.Vector3; vortex: THREE.Mesh }>;
 }
 
 export interface WorldBoatIsland {
@@ -103,6 +112,8 @@ export class WorldGenerator {
 
   public biomeId: BiomeId;
   public layout: BiomeMapLayout;
+  // Forma propia de la isla principal; null en los biomas con la isla redonda de siempre.
+  public shape: WorldShape | null;
   public chests: WorldChest[] = [];
   public resourceNodes: WorldResourceNode[] = [];
   public portals: WorldPortal[] = [];
@@ -118,6 +129,7 @@ export class WorldGenerator {
   private waterMesh!: THREE.Mesh;
   private waterBaseY!: Float32Array;
   private campfireFlames: THREE.Mesh[] = [];
+  private fortressFlames: THREE.Mesh[] = [];
   private lakeRippleRings: THREE.Mesh[] = [];
   private foliageTrunkMesh: THREE.InstancedMesh | null = null;
   private foliageCrownMesh: THREE.InstancedMesh | null = null;
@@ -134,6 +146,7 @@ export class WorldGenerator {
   constructor(biomeId: BiomeId) {
     this.biomeId = biomeId;
     this.layout = getBiomeMapLayout(biomeId);
+    this.shape = getWorldShape(biomeId);
 
     this.root.add(this.surfaceGroup);
     this.root.add(this.cavesRoot);
@@ -143,6 +156,7 @@ export class WorldGenerator {
     this.buildHarborDockAndBoat();
     this.buildCaves();
     this.buildOuterZones();
+    if (this.layout.fortress) this.buildFortress(this.layout.fortress);
     this.buildPortalsAndPaths();
     this.buildDangerZoneCairns();
     this.buildMountainPeaks();
@@ -154,10 +168,14 @@ export class WorldGenerator {
 
   private buildTerrain(): void {
     const biome = BIOMES[this.biomeId];
-    const size = 360;
-    const segs = 104;
+    const shape = this.shape;
+    const bounds = shape ? shapeBounds(shape, 60) : { cx: 0, cz: 0, size: 360 };
+    const size = bounds.size;
+    const segs = shape ? Math.round(size / 3.5) : 104;
+    const rings = getDangerRings(this.biomeId);
     const geo = new THREE.PlaneGeometry(size, size, segs, segs);
     geo.rotateX(-Math.PI / 2);
+    geo.translate(bounds.cx, 0, bounds.cz);
 
     const pos = geo.attributes.position as THREE.BufferAttribute;
     const colors = new Float32Array(pos.count * 3);
@@ -174,6 +192,7 @@ export class WorldGenerator {
     const cFrontierTint = new THREE.Color(this.biomeId === 'fjord' ? 0x9ab3cc : 0x5c6b3a);
     const cWildsTint = new THREE.Color(this.biomeId === 'fjord' ? 0x627796 : 0x4b422d);
     const cDarkTint = new THREE.Color(this.biomeId === 'crater' ? 0x3a181e : 0x2d2433);
+    const cBattlefield = new THREE.Color(0x8f9a58);
 
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
@@ -182,7 +201,11 @@ export class WorldGenerator {
       pos.setY(i, y);
 
       const r = Math.hypot(x, z);
-      const nearRoad = this.distanceToNearestPortalPath(x, z) < 3.6 && r > 6 && r < biome.playableRadius - 3;
+      const insideLand = shape ? coastDistance(shape, x, z) > 3 : r < biome.playableRadius - 3;
+      const roadDist = insideLand && r > 6 ? this.distanceToNearestPortalPath(x, z) : 999;
+      // En un mapa propio el camino se difumina en el borde para que la grilla no lo escalone.
+      const nearRoad = !shape && roadDist < 3.6;
+      const roadBlend = shape ? THREE.MathUtils.clamp((5.8 - roadDist) / 3.4, 0, 1) : 0;
 
       if (y < 0.15) {
         _color.copy(cCliff);
@@ -209,16 +232,19 @@ export class WorldGenerator {
           }
         } else if (region.id === 'forest') {
           _color.lerp(cForestDeep, 0.36 + Math.min(0.24, Math.max(0, (y - 1.6) * 0.14)));
-        } else if (r <= DANGER_RING_RADII.frontierEnd) {
-          const fBlend = (r - DANGER_RING_RADII.safeEnd) / (DANGER_RING_RADII.frontierEnd - DANGER_RING_RADII.safeEnd);
+        } else if (region.id === 'battlefield') {
+          _color.lerp(cBattlefield, 0.32);
+        } else if (r <= rings.frontierEnd) {
+          const fBlend = (r - rings.safeEnd) / (rings.frontierEnd - rings.safeEnd);
           _color.lerp(cFrontierTint, 0.2 * fBlend);
-        } else if (r <= DANGER_RING_RADII.wildsEnd) {
-          const wBlend = (r - DANGER_RING_RADII.frontierEnd) / (DANGER_RING_RADII.wildsEnd - DANGER_RING_RADII.frontierEnd);
+        } else if (r <= rings.wildsEnd) {
+          const wBlend = (r - rings.frontierEnd) / (rings.wildsEnd - rings.frontierEnd);
           _color.lerp(cWildsTint, 0.2 + 0.24 * wBlend);
         } else {
-          const dBlend = Math.min(1, (r - DANGER_RING_RADII.wildsEnd) / 22);
+          const dBlend = Math.min(1, (r - rings.wildsEnd) / 22);
           _color.lerp(cDarkTint, 0.34 + 0.28 * dBlend);
         }
+        if (roadBlend > 0) _color.lerp(cRoad, roadBlend * 0.92);
       }
 
       colors[i * 3] = _color.r;
@@ -261,7 +287,8 @@ export class WorldGenerator {
   private distanceToNearestPortalPath(x: number, z: number): number {
     let minD = 999;
     for (const portal of this.layout.portals) {
-      const pts = portal.waypoints;
+      // En un mapa propio la ruta empieza en la puerta de la fortaleza.
+      const pts = this.shape ? [portal.pos, ...portal.waypoints] : portal.waypoints;
       for (let i = 0; i < pts.length - 1; i++) {
         const ax = pts[i].x;
         const az = pts[i].z;
@@ -305,7 +332,21 @@ export class WorldGenerator {
     });
 
     this.waterMesh = new THREE.Mesh(geo, mat);
-    this.waterMesh.position.set(0, -0.35, 95);
+    // En un mapa propio el agua se centra en la isla y lleva un fondo marino parejo debajo,
+    // para que no se note dónde termina la malla del terreno. El clásico queda donde estaba.
+    if (this.shape) {
+      this.waterMesh.position.set(this.shape.coast.x, -0.35, this.shape.coast.z);
+      const floorGeo = new THREE.PlaneGeometry(1400, 1400, 1, 1);
+      floorGeo.rotateX(-Math.PI / 2);
+      const floor = new THREE.Mesh(
+        floorGeo,
+        new THREE.MeshStandardMaterial({ color: biome.palette.groundCliff, roughness: 0.95, flatShading: true }),
+      );
+      floor.position.set(this.shape.coast.x, -2.3, this.shape.coast.z);
+      this.surfaceGroup.add(floor);
+    } else {
+      this.waterMesh.position.set(0, -0.35, 95);
+    }
     this.waterMesh.receiveShadow = true;
     this.surfaceGroup.add(this.waterMesh);
   }
@@ -316,7 +357,10 @@ export class WorldGenerator {
     this.mainDockPos.set(dp.x, dockY, dp.z);
 
     const dock = createDockModel();
-    const outwardYaw = Math.atan2(dp.x, dp.z);
+    // El barco sale hacia el mar: lejos del centro de la isla.
+    const outwardYaw = this.shape
+      ? Math.atan2(dp.x - this.shape.coast.x, dp.z - this.shape.coast.z)
+      : Math.atan2(dp.x, dp.z);
     dock.position.set(dp.x, dockY - 0.55, dp.z);
     dock.rotation.y = outwardYaw;
     this.surfaceGroup.add(dock);
@@ -364,9 +408,16 @@ export class WorldGenerator {
       });
     }
 
-    const room = createCaveRoomModel(caveLayout.roomRadius, biome.palette.accentGlow);
+    const room: ReturnType<typeof createCaveRoomModel> & {
+      extraExits?: Array<{ pos: THREE.Vector3; vortex: THREE.Mesh }>;
+    } = caveLayout.system
+      ? createCaveSystemModel(caveLayout.system, biome.palette.accentGlow)
+      : createCaveRoomModel(caveLayout.roomRadius, biome.palette.accentGlow);
     room.group.visible = false;
     this.cavesRoot.add(room.group);
+    for (const p of caveLayout.system?.pillars ?? []) {
+      this.addSolidObstacle(caveLayout.id, p.x, p.z, p.r + 0.2);
+    }
 
     caveLayout.chests.forEach((cDef) => {
       const chestModel = createChestModel(cDef.tier);
@@ -420,6 +471,7 @@ export class WorldGenerator {
       roomGroup: room.group,
       exitPortalPos: room.exitPortalPos,
       exitVortex: room.exitVortex,
+      extraExits: room.extraExits,
     });
   }
 
@@ -493,6 +545,7 @@ export class WorldGenerator {
 
   private buildPortalsAndPaths(): void {
     const biome = BIOMES[this.biomeId];
+    const hasFortress = !!this.layout.fortress;
     this.portals = [];
 
     const dotGeo = new THREE.BoxGeometry(0.75, 0.16, 1.85);
@@ -508,34 +561,51 @@ export class WorldGenerator {
 
     this.layout.portals.forEach((p) => {
       const py = groundHeightAt(p.pos.x, p.pos.z, this.biomeId);
-      const portalObj = createEnemyPortalModel(biome.palette.accentGlow);
-      portalObj.group.position.set(p.pos.x, py, p.pos.z);
-      portalObj.group.rotation.y = Math.atan2(-p.pos.x, -p.pos.z);
-      this.surfaceGroup.add(portalObj.group);
+      let group: THREE.Group;
+      let vortex: THREE.Mesh | null = null;
+      if (hasFortress) {
+        // Puerta de la fortaleza: el obstáculo y el modelo ya los pone buildFortress.
+        group = new THREE.Group();
+        group.position.set(p.pos.x, py, p.pos.z);
+      } else {
+        const portalObj = createEnemyPortalModel(biome.palette.accentGlow);
+        portalObj.group.position.set(p.pos.x, py, p.pos.z);
+        portalObj.group.rotation.y = Math.atan2(-p.pos.x, -p.pos.z);
+        group = portalObj.group;
+        vortex = portalObj.vortex;
+        this.obstacles.push({ x: p.pos.x, z: p.pos.z, radius: 4.8, kind: 'portal' });
+      }
+      this.surfaceGroup.add(group);
 
-      this.obstacles.push({ x: p.pos.x, z: p.pos.z, radius: 4.8, kind: 'portal' });
-
-      const pathGroup = new THREE.Group();
-      const pathDots: THREE.Mesh[] = [];
+      // Marcas rojas del camino de ataque: una sola malla instanciada por ruta.
+      const pathSpots: WorldPortal['pathSpots'] = [];
       for (let i = 0; i < p.waypoints.length - 1; i++) {
         const a = p.waypoints[i];
         const b = p.waypoints[i + 1];
         const segLen = Math.hypot(b.x - a.x, b.z - a.z);
         const steps = Math.max(2, Math.floor(segLen / 3.4));
         const yaw = Math.atan2(b.x - a.x, b.z - a.z);
-
-        for (let s = 0; s < steps; s++) {
-          const t = (s + 0.5) / steps;
+        for (let k = 0; k < steps; k++) {
+          const t = (k + 0.5) / steps;
           const dx = a.x + (b.x - a.x) * t;
           const dz = a.z + (b.z - a.z) * t;
           if (Math.hypot(dx, dz) < 7.0) continue;
-          const dy = groundHeightAt(dx, dz, this.biomeId);
-          const dot = new THREE.Mesh(dotGeo, dotMat);
-          dot.position.set(dx, dy + 0.14, dz);
-          dot.rotation.y = yaw;
-          pathGroup.add(dot);
-          pathDots.push(dot);
+          pathSpots.push({ x: dx, y: groundHeightAt(dx, dz, this.biomeId) + 0.14, z: dz, yaw });
         }
+      }
+      const pathGroup = new THREE.Group();
+      let pathDots: THREE.InstancedMesh | null = null;
+      if (pathSpots.length > 0) {
+        pathDots = new THREE.InstancedMesh(dotGeo, dotMat, pathSpots.length);
+        pathSpots.forEach((sp, idx) => {
+          _dummy.position.set(sp.x, sp.y, sp.z);
+          _dummy.rotation.set(0, sp.yaw, 0);
+          _dummy.scale.set(1, 1, 1);
+          _dummy.updateMatrix();
+          pathDots!.setMatrixAt(idx, _dummy.matrix);
+        });
+        pathDots.computeBoundingSphere();
+        pathGroup.add(pathDots);
       }
       this.surfaceGroup.add(pathGroup);
 
@@ -544,12 +614,150 @@ export class WorldGenerator {
         index: p.index,
         pos: new THREE.Vector3(p.pos.x, py, p.pos.z),
         waypoints: p.waypoints,
-        group: portalObj.group,
-        vortex: portalObj.vortex,
+        group,
+        vortex,
         pathGroup,
         pathDots,
+        pathSpots,
       });
     });
+  }
+
+  // Punto del borde del recinto en la dirección de la puerta (coordenadas locales de la fortaleza).
+  private fortressGateOnWall(f: FortressLayout, gate: Vec2): Vec2 {
+    const gx = gate.x - f.pos.x;
+    const gz = gate.z - f.pos.z;
+    const t = Math.min(f.width / 2 / Math.max(Math.abs(gx), 0.001), f.depth / 2 / Math.max(Math.abs(gz), 0.001));
+    return { x: gx * t, z: gz * t };
+  }
+
+  // Fortaleza enemiga: recinto amurallado con torres, torreón central y una abertura por cada ruta.
+  private buildFortress(f: FortressLayout): void {
+    const group = new THREE.Group();
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x4a4440, roughness: 0.92, flatShading: true });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x2f2a27, roughness: 0.95, flatShading: true });
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0x5b1a1a, roughness: 0.8, flatShading: true });
+    const bannerMat = new THREE.MeshStandardMaterial({
+      color: 0x7f1d1d,
+      emissive: 0x3b0a0a,
+      emissiveIntensity: 0.4,
+      roughness: 0.7,
+      flatShading: true,
+      side: THREE.DoubleSide,
+    });
+    const flameMat = new THREE.MeshStandardMaterial({
+      color: 0xffb703,
+      emissive: 0xf97316,
+      emissiveIntensity: 1.5,
+      roughness: 0.2,
+      flatShading: true,
+    });
+    const groundAt = (lx: number, lz: number) => groundHeightAt(f.pos.x + lx, f.pos.z + lz, this.biomeId);
+    const gates = this.layout.portals.map((p) => this.fortressGateOnWall(f, p.pos));
+    const hw = f.width / 2;
+    const hd = f.depth / 2;
+
+    // Murallas: bloques cada 2,4 m por el perímetro, sin tapar las puertas.
+    const blocks: Array<{ x: number; z: number; yaw: number }> = [];
+    const sides: Array<[Vec2, Vec2]> = [
+      [{ x: -hw, z: -hd }, { x: hw, z: -hd }],
+      [{ x: hw, z: -hd }, { x: hw, z: hd }],
+      [{ x: hw, z: hd }, { x: -hw, z: hd }],
+      [{ x: -hw, z: hd }, { x: -hw, z: -hd }],
+    ];
+    for (const [a, b] of sides) {
+      const len = Math.hypot(b.x - a.x, b.z - a.z);
+      const n = Math.round(len / 2.4);
+      const yaw = Math.atan2(b.x - a.x, b.z - a.z) + Math.PI / 2;
+      for (let i = 0; i < n; i++) {
+        const t = (i + 0.5) / n;
+        const x = a.x + (b.x - a.x) * t;
+        const z = a.z + (b.z - a.z) * t;
+        if (gates.some((g) => Math.hypot(g.x - x, g.z - z) < 4.6)) continue;
+        blocks.push({ x, z, yaw });
+      }
+    }
+    const blockGeo = new THREE.BoxGeometry(2.55, 5.2, 1.7);
+    blockGeo.translate(0, 2.2, 0);
+    const wallMesh = new THREE.InstancedMesh(blockGeo, stoneMat, blocks.length);
+    wallMesh.castShadow = true;
+    wallMesh.receiveShadow = true;
+    blocks.forEach((bk, idx) => {
+      _dummy.position.set(bk.x, groundAt(bk.x, bk.z), bk.z);
+      _dummy.rotation.set(0, bk.yaw, 0);
+      _dummy.scale.set(1, 1, 1);
+      _dummy.updateMatrix();
+      wallMesh.setMatrixAt(idx, _dummy.matrix);
+      this.addSolidObstacle('main', f.pos.x + bk.x, f.pos.z + bk.z, 1.35);
+    });
+    wallMesh.computeBoundingSphere();
+    group.add(wallMesh);
+
+    const addTower = (lx: number, lz: number, radius: number, height: number) => {
+      const y = groundAt(lx, lz);
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.88, radius, height, 8), stoneMat);
+      body.position.set(lx, y + height / 2 - 0.4, lz);
+      body.castShadow = true;
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(radius * 1.15, height * 0.38, 8), roofMat);
+      roof.position.set(lx, y + height + height * 0.19 - 0.4, lz);
+      roof.castShadow = true;
+      group.add(body, roof);
+      this.addSolidObstacle('main', f.pos.x + lx, f.pos.z + lz, radius + 0.2);
+    };
+    addTower(-hw, -hd, 3.0, 10);
+    addTower(hw, -hd, 3.0, 10);
+    addTower(hw, hd, 3.0, 10);
+    addTower(-hw, hd, 3.0, 10);
+
+    // Torres de cada puerta, con estandarte y braseros.
+    for (const g of gates) {
+      const onSideX = Math.abs(Math.abs(g.x) - hw) < 0.01;
+      const ax = onSideX ? 0 : 5.4;
+      const az = onSideX ? 5.4 : 0;
+      addTower(g.x - ax, g.z - az, 2.1, 7.5);
+      addTower(g.x + ax, g.z + az, 2.1, 7.5);
+      const out = Math.atan2(g.x, g.z);
+      const banner = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 3.6), bannerMat);
+      banner.position.set(g.x, groundAt(g.x, g.z) + 5.6, g.z);
+      banner.rotation.y = out;
+      group.add(banner);
+      for (const sgn of [-1, 1]) {
+        const bx = g.x + Math.sin(out) * 2.6 + sgn * (onSideX ? 0 : 3.2);
+        const bz = g.z + Math.cos(out) * 2.6 + sgn * (onSideX ? 3.2 : 0);
+        const by = groundAt(bx, bz);
+        const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.35, 1.3, 6), darkMat);
+        bowl.position.set(bx, by + 0.65, bz);
+        const flame = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.4, 5), flameMat);
+        flame.position.set(bx, by + 1.9, bz);
+        group.add(bowl, flame);
+        this.fortressFlames.push(flame);
+      }
+    }
+
+    // Torreón central.
+    const keepY = groundAt(0, -3);
+    const keep = new THREE.Mesh(new THREE.BoxGeometry(15, 11, 12), darkMat);
+    keep.position.set(0, keepY + 5.1, -3);
+    keep.castShadow = true;
+    keep.receiveShadow = true;
+    const keepRoof = new THREE.Mesh(new THREE.ConeGeometry(10.5, 6, 4), roofMat);
+    keepRoof.position.set(0, keepY + 13.6, -3);
+    keepRoof.rotation.y = Math.PI / 4;
+    keepRoof.castShadow = true;
+    const spire = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2, 9, 6), stoneMat);
+    spire.position.set(4.5, keepY + 15, -6);
+    group.add(keep, keepRoof, spire);
+    for (const [lx, lz] of [
+      [-5, -3],
+      [0, -3],
+      [5, -3],
+    ]) {
+      this.addSolidObstacle('main', f.pos.x + lx, f.pos.z + lz, 5.6);
+    }
+
+    group.position.set(f.pos.x, 0, f.pos.z);
+    this.surfaceGroup.add(group);
+    this.obstacles.push({ x: f.pos.x, z: f.pos.z, radius: Math.hypot(hw, hd) + 6, kind: 'rock' });
   }
 
   /**
@@ -558,10 +766,14 @@ export class WorldGenerator {
    * feels leaving safety and stepping into hostile territory in 3D.
    */
   private buildDangerZoneCairns(): void {
+    const radii = getDangerRings(this.biomeId);
+    // En un mapa propio los anillos son grandes: un mojón cada ~28 m (solo los que caen en tierra).
+    const countFor = (radius: number, legacy: number) =>
+      this.shape ? Math.max(legacy, Math.round((Math.PI * 2 * radius) / 28)) : legacy;
     const rings: Array<{ radius: number; count: number; crystalHex: number }> = [
-      { radius: DANGER_RING_RADII.safeEnd, count: 8, crystalHex: 0xfacc15 },
-      { radius: DANGER_RING_RADII.frontierEnd, count: 10, crystalHex: 0xf97316 },
-      { radius: DANGER_RING_RADII.wildsEnd, count: 12, crystalHex: 0xef4444 },
+      { radius: radii.safeEnd, count: countFor(radii.safeEnd, 8), crystalHex: 0xfacc15 },
+      { radius: radii.frontierEnd, count: countFor(radii.frontierEnd, 10), crystalHex: 0xf97316 },
+      { radius: radii.wildsEnd, count: countFor(radii.wildsEnd, 12), crystalHex: 0xef4444 },
     ];
 
     const pillarGeo = new THREE.CylinderGeometry(0.32, 0.52, 2.3, 5);
@@ -582,6 +794,7 @@ export class WorldGenerator {
         const x = Math.cos(ang) * ring.radius;
         const z = Math.sin(ang) * ring.radius;
         if (this.distanceToNearestPortalPath(x, z) < 4.5) continue;
+        if (this.shape && coastDistance(this.shape, x, z) < this.shape.playableInset + 2) continue;
         if (this.obstacles.some((o) => Math.hypot(o.x - x, o.z - z) < o.radius + 3.2)) continue;
         const y = groundHeightAt(x, z, this.biomeId);
         if (y < 0.3) continue;
@@ -627,15 +840,37 @@ export class WorldGenerator {
    * climbable Mountain Plateau has dramatic alpine backdrop with ZERO fake cones
    * inside the playable battleground.
    */
+  // Riscos en la costa de la meseta (en un mapa propio) o en el borde norte (isla redonda).
+  private cliffCrags(): Array<{ x: number; z: number; radius: number; height: number; rot: number }> {
+    const shape = this.shape;
+    if (!shape) {
+      return [
+        { x: -116, z: -64, radius: 9.5, height: 15.0, rot: 0.4 },
+        { x: -94, z: -102, radius: 10.5, height: 17.5, rot: 1.3 },
+        { x: -58, z: -124, radius: 11.5, height: 19.0, rot: 2.1 },
+        { x: -18, z: -134, radius: 12.0, height: 20.5, rot: 0.9 },
+        { x: 24, z: -133, radius: 11.0, height: 18.0, rot: 2.6 },
+        { x: 64, z: -119, radius: 9.8, height: 15.5, rot: 1.7 },
+      ];
+    }
+    const crags: Array<{ x: number; z: number; radius: number; height: number; rot: number }> = [];
+    for (let i = 0; i < 90; i++) {
+      const a = (i / 90) * Math.PI * 2;
+      // Justo fuera de la zona caminable, sobre el acantilado.
+      const r = coastRadiusAt(shape, a) - shape.playableInset + 5;
+      const x = shape.coast.x + Math.cos(a) * r;
+      const z = shape.coast.z + Math.sin(a) * r;
+      if (ellipseNorm(shape.plateau, x, z) > 1.25) continue;
+      if (crags.some((c) => Math.hypot(c.x - x, c.z - z) < 20)) continue;
+      const k = (Math.sin(i * 12.9898) * 43758.5453) % 1;
+      const f = Math.abs(k);
+      crags.push({ x, z, radius: 8.5 + f * 3.5, height: 14 + f * 7, rot: f * Math.PI * 2 });
+    }
+    return crags;
+  }
+
   private buildMountainPeaks(): void {
-    const rimCrags: Array<{ x: number; z: number; radius: number; height: number; rot: number }> = [
-      { x: -116, z: -64, radius: 9.5, height: 15.0, rot: 0.4 },
-      { x: -94, z: -102, radius: 10.5, height: 17.5, rot: 1.3 },
-      { x: -58, z: -124, radius: 11.5, height: 19.0, rot: 2.1 },
-      { x: -18, z: -134, radius: 12.0, height: 20.5, rot: 0.9 },
-      { x: 24, z: -133, radius: 11.0, height: 18.0, rot: 2.6 },
-      { x: 64, z: -119, radius: 9.8, height: 15.5, rot: 1.7 },
-    ];
+    const rimCrags = this.cliffCrags();
 
     const rockColor = this.biomeId === 'crater' ? 0x3b2d30 : this.biomeId === 'fjord' ? 0x5c6f82 : 0x5d6772;
     const capColor = this.biomeId === 'crater' ? 0x8a3022 : 0xe8f1fc;
@@ -693,11 +928,14 @@ export class WorldGenerator {
       flatShading: true,
     });
 
-    // 1. Centerpiece Swamp Ambush Lake at SWAMP_AMBUSH_LAKE (-64, 54)
-    const lakeGeo = new THREE.CircleGeometry(SWAMP_AMBUSH_LAKE.outerRadius + 0.6, 24);
+    // 1. Lago de la emboscada del mapa (los adornos se ubican relativos a él)
+    const lake = getAmbushLake(this.biomeId);
+    const lakeDx = lake.x - SWAMP_AMBUSH_LAKE.x;
+    const lakeDz = lake.z - SWAMP_AMBUSH_LAKE.z;
+    const lakeGeo = new THREE.CircleGeometry(lake.outerRadius + 0.6, 24);
     lakeGeo.rotateX(-Math.PI / 2);
     const lakeMesh = new THREE.Mesh(lakeGeo, lakeMat);
-    lakeMesh.position.set(SWAMP_AMBUSH_LAKE.x, SWAMP_AMBUSH_LAKE.waterY, SWAMP_AMBUSH_LAKE.z);
+    lakeMesh.position.set(lake.x, lake.waterY, lake.z);
     lakeMesh.receiveShadow = true;
     this.surfaceGroup.add(lakeMesh);
 
@@ -714,7 +952,7 @@ export class WorldGenerator {
       const rGeo = new THREE.RingGeometry(2.6 + i * 2.8, 3.15 + i * 2.8, 24);
       rGeo.rotateX(-Math.PI / 2);
       const rMesh = new THREE.Mesh(rGeo, rippleMat.clone());
-      rMesh.position.set(SWAMP_AMBUSH_LAKE.x, SWAMP_AMBUSH_LAKE.waterY + 0.04 + i * 0.01, SWAMP_AMBUSH_LAKE.z);
+      rMesh.position.set(lake.x, lake.waterY + 0.04 + i * 0.01, lake.z);
       this.surfaceGroup.add(rMesh);
       this.lakeRippleRings.push(rMesh);
     }
@@ -730,11 +968,18 @@ export class WorldGenerator {
       opacity: 0.78,
       flatShading: true,
     });
-    const secondaryPools: Array<{ x: number; z: number; rx: number; rz: number }> = [
-      { x: -36, z: 74, rx: 11, rz: 9 },
-      { x: -86, z: 32, rx: 10, rz: 8 },
-      { x: -64, z: 90, rx: 13, rz: 10 },
-    ];
+    const sw = this.shape?.swamp;
+    const secondaryPools: Array<{ x: number; z: number; rx: number; rz: number }> = sw
+      ? [
+          { x: sw.x + 30, z: sw.z + 22, rx: 11, rz: 9 },
+          { x: sw.x - 28, z: sw.z - 8, rx: 10, rz: 8 },
+          { x: sw.x + 2, z: sw.z + 40, rx: 13, rz: 10 },
+        ]
+      : [
+          { x: -36, z: 74, rx: 11, rz: 9 },
+          { x: -86, z: 32, rx: 10, rz: 8 },
+          { x: -64, z: 90, rx: 13, rz: 10 },
+        ];
     for (const pl of secondaryPools) {
       const geo = new THREE.CircleGeometry(1, 12);
       geo.rotateX(-Math.PI / 2);
@@ -750,8 +995,8 @@ export class WorldGenerator {
     const plankGeo = new THREE.BoxGeometry(2.6, 0.16, 0.72);
     for (let i = 0; i < 10; i++) {
       const t = i / 9;
-      const px = -36 - t * 14;
-      const pz = 34 + t * 10;
+      const px = -36 - t * 14 + lakeDx;
+      const pz = 34 + t * 10 + lakeDz;
       const py = Math.max(0.98, groundHeightAt(px, pz, this.biomeId) + 0.08);
       const plank = new THREE.Mesh(plankGeo, plankMat);
       plank.position.set(px, py, pz);
@@ -789,8 +1034,10 @@ export class WorldGenerator {
     const stemInst = new THREE.InstancedMesh(stemGeo, stemMat, shrooms.length);
     const capInst = new THREE.InstancedMesh(capGeo, glowCapMat, shrooms.length);
     shrooms.forEach((m, idx) => {
-      const y = groundHeightAt(m.x, m.z, this.biomeId);
-      _dummy.position.set(m.x, Math.max(0.82, y), m.z);
+      const mx = m.x + lakeDx;
+      const mz = m.z + lakeDz;
+      const y = groundHeightAt(mx, mz, this.biomeId);
+      _dummy.position.set(mx, Math.max(0.82, y), mz);
       _dummy.rotation.set(0, idx * 1.1, 0);
       _dummy.scale.set(m.s, m.s, m.s);
       _dummy.updateMatrix();
@@ -858,7 +1105,7 @@ export class WorldGenerator {
     }
 
     // 2. Ancient Stone Ruin Arches & Pillars scattered through Frontier / Wilds / Ruins
-    const ruinSpots: Array<{ x: number; z: number; yaw: number; arch: boolean }> = [
+    const ruinSpots: Array<{ x: number; z: number; yaw: number; arch: boolean }> = this.shape?.ruinSpots ?? [
       { x: 46, z: 36, yaw: 0.6, arch: true },
       { x: 78, z: -26, yaw: 1.4, arch: true },
       { x: -64, z: -12, yaw: 0.2, arch: true },
@@ -908,7 +1155,7 @@ export class WorldGenerator {
     }
 
     // 3. Fallen mossy logs in the Ancient Forest (East/SE)
-    const logSpots: Array<{ x: number; z: number; yaw: number }> = [
+    const logSpots: Array<{ x: number; z: number; yaw: number }> = this.shape?.logSpots ?? [
       { x: 48, z: 12, yaw: 0.4 },
       { x: 66, z: 28, yaw: 1.5 },
       { x: 58, z: -18, yaw: 2.2 },
@@ -938,7 +1185,27 @@ export class WorldGenerator {
       return (seed - 1) / 2147483646;
     };
 
+    const shape = this.shape;
+    const lake = getAmbushLake(this.biomeId);
+    const fortress = this.layout.fortress;
     const isSpotClear = (x: number, z: number): boolean => {
+      if (shape) {
+        if (Math.hypot(x, z) < 32) return false;
+        if (coastDistance(shape, x, z) < shape.playableInset + 4.5) return false;
+        if (Math.hypot(x - lake.x, z - lake.z) < lake.outerRadius + 2.5) return false;
+        if (
+          fortress &&
+          Math.abs(x - fortress.pos.x) < fortress.width / 2 + 10 &&
+          Math.abs(z - fortress.pos.z) < fortress.depth / 2 + 10
+        ) {
+          return false;
+        }
+        if (this.distanceToNearestPortalPath(x, z) < 5.4) return false;
+        for (const obs of this.obstacles) {
+          if (Math.hypot(x - obs.x, z - obs.z) < obs.radius + 3.4) return false;
+        }
+        return true;
+      }
       const r = Math.hypot(x, z);
       // Keep the inner village meadow open (r < 32) for spacious building & maneuvering
       if (r < 32 || r > biome.playableRadius - 4.5) return false;
@@ -956,16 +1223,30 @@ export class WorldGenerator {
       return true;
     };
 
-    // Place ~255 Low-Poly composite trees across the expanded island (denser & taller in Ancient Forest!)
-    this.treeBases = [];
-    for (let attempt = 0; attempt < 1500 && this.treeBases.length < 255; attempt++) {
+    // Punto al azar: en un mapa propio, sobre el rectángulo de la isla; si no, en el disco clásico.
+    const bounds = shape ? shapeBounds(shape, 0) : null;
+    const samplePoint = (minDist: number, span: number): { x: number; z: number } => {
+      if (bounds) {
+        return {
+          x: bounds.cx + (rand() - 0.5) * bounds.size,
+          z: bounds.cz + (rand() - 0.5) * bounds.size,
+        };
+      }
       const angle = rand() * Math.PI * 2;
-      const dist = 33 + rand() * (biome.playableRadius - 38);
-      const x = Math.cos(angle) * dist;
-      const z = Math.sin(angle) * dist;
+      const dist = minDist + rand() * span;
+      return { x: Math.cos(angle) * dist, z: Math.sin(angle) * dist };
+    };
+    const treeTarget = shape ? 820 : 255;
+    const treeAttempts = shape ? 7000 : 1500;
+
+    // Árboles low-poly (más densos en el Bosque Antiguo, escasos en el Campo de Batalla)
+    this.treeBases = [];
+    for (let attempt = 0; attempt < treeAttempts && this.treeBases.length < treeTarget; attempt++) {
+      const { x, z } = samplePoint(33, biome.playableRadius - 38);
       if (!isSpotClear(x, z)) continue;
 
       const region = getTerrainRegionAt(x, z, 'main', this.biomeId);
+      if (region.id === 'battlefield' && rand() < 0.85) continue;
       const minSpacing = region.id === 'forest' ? 3.5 : region.id === 'mountains' ? 6.2 : 4.7;
       if (this.treeBases.some((t) => Math.hypot(t.x - x, t.z - z) < minSpacing)) continue;
 
@@ -1062,13 +1343,12 @@ export class WorldGenerator {
       this.surfaceGroup.add(this.foliageTrunkMesh, this.foliageCrownMesh, this.foliageCrownTopMesh);
     }
 
-    // Place ~120 Low-Poly Rocks across the expanded island
+    // Rocas low-poly
+    const rockTarget = shape ? 320 : 120;
+    const rockAttempts = shape ? 2600 : 620;
     const rocks: Array<{ x: number; y: number; z: number; sx: number; sy: number; sz: number; rot: number }> = [];
-    for (let attempt = 0; attempt < 620 && rocks.length < 120; attempt++) {
-      const angle = rand() * Math.PI * 2;
-      const dist = 31 + rand() * (biome.playableRadius - 36);
-      const x = Math.cos(angle) * dist;
-      const z = Math.sin(angle) * dist;
+    for (let attempt = 0; attempt < rockAttempts && rocks.length < rockTarget; attempt++) {
+      const { x, z } = samplePoint(31, biome.playableRadius - 36);
       if (!isSpotClear(x, z)) continue;
       if (this.treeBases.some((t) => Math.hypot(t.x - x, t.z - z) < 3.4)) continue;
       const y = groundHeightAt(x, z, this.biomeId);
@@ -1497,6 +1777,10 @@ export class WorldGenerator {
       c.entranceCrystal.position.y = 3.85 + Math.sin(elapsed * 2.6) * 0.16;
       c.exitVortex.rotation.z = elapsed * 2.4;
       c.exitVortex.rotation.y = elapsed * 1.3;
+      for (const e of c.extraExits ?? []) {
+        e.vortex.rotation.z = elapsed * 2.4;
+        e.vortex.rotation.y = elapsed * 1.3;
+      }
     }
 
     // Chests bobbing glow & lid opening animation
@@ -1523,16 +1807,31 @@ export class WorldGenerator {
     // Portal vortex spin + animated warning path
     if (this.surfaceGroup.visible) {
       for (const p of this.portals) {
-        p.vortex.rotation.z = elapsed * (1.4 + nightBlend * 2.4);
-        const vScale = 0.85 + nightBlend * 0.45 + Math.sin(elapsed * 4) * 0.08;
-        p.vortex.scale.set(vScale, vScale * 1.35, 0.35);
-
-        if (p.pathGroup.visible) {
-          for (let i = 0; i < p.pathDots.length; i++) {
-            const pulse = 0.75 + Math.sin(elapsed * 5.0 - i * 0.65) * 0.35;
-            p.pathDots[i].scale.set(pulse, 1, pulse);
-          }
+        if (p.vortex) {
+          p.vortex.rotation.z = elapsed * (1.4 + nightBlend * 2.4);
+          const vScale = 0.85 + nightBlend * 0.45 + Math.sin(elapsed * 4) * 0.08;
+          p.vortex.scale.set(vScale, vScale * 1.35, 0.35);
         }
+
+        if (p.pathGroup.visible && p.pathDots) {
+          for (let i = 0; i < p.pathSpots.length; i++) {
+            const sp = p.pathSpots[i];
+            const pulse = 0.75 + Math.sin(elapsed * 5.0 - i * 0.65) * 0.35;
+            _dummy.position.set(sp.x, sp.y, sp.z);
+            _dummy.rotation.set(0, sp.yaw, 0);
+            _dummy.scale.set(pulse, 1, pulse);
+            _dummy.updateMatrix();
+            p.pathDots.setMatrixAt(i, _dummy.matrix);
+          }
+          p.pathDots.instanceMatrix.needsUpdate = true;
+        }
+      }
+
+      for (let i = 0; i < this.fortressFlames.length; i++) {
+        const fl = this.fortressFlames[i];
+        const flicker = 0.86 + Math.sin(elapsed * 10 + i * 1.7) * 0.16;
+        fl.scale.set(1, flicker * 1.1, 1);
+        fl.rotation.y = elapsed * 2.2 + i;
       }
 
       // Flickering 3D campfires at outer camps

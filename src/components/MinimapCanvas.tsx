@@ -35,40 +35,85 @@ export function MinimapCanvas({ data, compact = false }: MinimapCanvasProps) {
       ctx.fillStyle = '#0d111a';
       ctx.fillRect(0, 0, size, size);
 
-      ctx.beginPath();
-      ctx.arc(half, half, (data.islandRadius - 1) * scale, 0, Math.PI * 2);
-      ctx.fillStyle = '#242b38';
-      ctx.fill();
-      ctx.strokeStyle = '#5eead4';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
+      if (data.caveMap) {
+        // Salas y pasillos de la cueva, centrados en el héroe
+        const { chambers, tunnels } = data.caveMap;
+        const drawShapes = (extra: number, color: string) => {
+          ctx.strokeStyle = color;
+          ctx.fillStyle = color;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          for (const t of tunnels) {
+            ctx.lineWidth = t.width * scale + extra * 2;
+            ctx.beginPath();
+            t.pts.forEach((pt, idx) => {
+              if (idx === 0) ctx.moveTo(toPx(pt.x), toPy(pt.z));
+              else ctx.lineTo(toPx(pt.x), toPy(pt.z));
+            });
+            ctx.stroke();
+          }
+          ctx.lineWidth = extra * 2;
+          for (const poly of chambers) {
+            ctx.beginPath();
+            poly.forEach((pt, idx) => {
+              if (idx === 0) ctx.moveTo(toPx(pt.x), toPy(pt.z));
+              else ctx.lineTo(toPx(pt.x), toPy(pt.z));
+            });
+            ctx.closePath();
+            ctx.fill();
+            if (extra > 0) ctx.stroke();
+          }
+        };
+        drawShapes(1.2, '#5eead4');
+        drawShapes(0, '#242b38');
+        ctx.lineCap = 'butt';
+        ctx.lineJoin = 'miter';
+      } else {
+        ctx.beginPath();
+        ctx.arc(half, half, (data.islandRadius - 1) * scale, 0, Math.PI * 2);
+        ctx.fillStyle = '#242b38';
+        ctx.fill();
+        ctx.strokeStyle = '#5eead4';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
     } else {
       // Water / Ice / Lava backdrop
       ctx.fillStyle = biome.palette.minimapWater;
       ctx.fillRect(0, 0, size, size);
 
-      // Sculpted Island polygon
+      // Costa real del mapa (sigue al héroe) o silueta clásica centrada
       ctx.beginPath();
-      const steps = 48;
-      for (let i = 0; i <= steps; i++) {
-        const ang = (i / steps) * Math.PI * 2;
-        const noise =
-          data.locationKind === 'main'
-            ? Math.sin(ang * 3 + 0.5) * 2.4 + Math.cos(ang * 5 - 1.1) * 1.6
-            : Math.sin(ang * 4) * 1.1;
-        const r = (data.islandRadius + noise) * scale;
-        const px = half + Math.cos(ang) * r;
-        const py = half + Math.sin(ang) * r;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
+      if (data.coast && data.coast.length > 2) {
+        data.coast.forEach((pt, idx) => {
+          if (idx === 0) ctx.moveTo(toPx(pt.x), toPy(pt.z));
+          else ctx.lineTo(toPx(pt.x), toPy(pt.z));
+        });
+      } else {
+        const steps = 48;
+        for (let i = 0; i <= steps; i++) {
+          const ang = (i / steps) * Math.PI * 2;
+          const noise =
+            data.locationKind === 'main'
+              ? Math.sin(ang * 3 + 0.5) * 2.4 + Math.cos(ang * 5 - 1.1) * 1.6
+              : Math.sin(ang * 4) * 1.1;
+          const r = (data.islandRadius + noise) * scale;
+          const px = half + Math.cos(ang) * r;
+          const py = half + Math.sin(ang) * r;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
       }
       ctx.closePath();
       ctx.fillStyle = biome.palette.minimapLand;
       ctx.fill();
 
       if (data.locationKind === 'main') {
+        // Los anillos y la plaza se miden desde el castillo (0,0)
+        const castleX = toPx(0);
+        const castleY = toPy(0);
         ctx.beginPath();
-        ctx.arc(half, half, 38 * scale, 0, Math.PI * 2);
+        ctx.arc(castleX, castleY, 38 * scale, 0, Math.PI * 2);
         ctx.fillStyle = 'rgba(255, 245, 220, 0.14)';
         ctx.fill();
 
@@ -83,11 +128,22 @@ export function MinimapCanvas({ data, compact = false }: MinimapCanvasProps) {
           ctx.setLineDash([3, 3]);
           data.dangerRings.forEach((ringR, idx) => {
             ctx.beginPath();
-            ctx.arc(half, half, ringR * scale, 0, Math.PI * 2);
+            ctx.arc(castleX, castleY, ringR * scale, 0, Math.PI * 2);
             ctx.strokeStyle = ringColors[idx] ?? 'rgba(239, 68, 68, 0.5)';
             ctx.stroke();
           });
           ctx.setLineDash([]);
+        }
+
+        if (data.fortress) {
+          const f = data.fortress;
+          const fx = toPx(f.x - f.width / 2);
+          const fy = toPy(f.z - f.depth / 2);
+          ctx.fillStyle = 'rgba(127, 29, 29, 0.9)';
+          ctx.strokeStyle = '#fca5a5';
+          ctx.lineWidth = 1.3;
+          ctx.fillRect(fx, fy, f.width * scale, f.depth * scale);
+          ctx.strokeRect(fx, fy, f.width * scale, f.depth * scale);
         }
       }
     }

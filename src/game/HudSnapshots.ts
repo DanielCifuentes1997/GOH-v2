@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import type { BuildingSystem } from './BuildingSystem';
-import { BIOMES, BUILDINGS, DANGER_RING_RADII, MISSIONS } from './config';
+import { BIOMES, BUILDINGS, getBiomeMapLayout, getDangerRings, getMissions } from './config';
+import { getWorldShape } from './maps';
+import { chamberOutline } from './maps/caveSystem';
+import { coastOutline } from './maps/worldShape';
 import type { EnemyManager } from './EnemyManager';
 import { countRemainingChestGuardians, getControlKeyLabels, getFoundationCost } from './rules';
 import type {
@@ -13,10 +16,40 @@ import type {
   MinimapSnapshot,
   MissionProgressItem,
   SelectedFoundationInfo,
+  Vec2,
   WorldZoneLocation,
 } from './types';
 import type { WorldGenerator } from './WorldGenerator';
 import { findInteractTarget, getLocationKey } from './WorldLocation';
+
+// Radio visible del minimapa en un mapa con forma propia (sigue al héroe).
+export const SHAPED_MINIMAP_VIEW_RADIUS = 150;
+// Radio visible dentro de una cueva de varias salas.
+export const CAVE_MINIMAP_VIEW_RADIUS = 70;
+
+const caveMapCache = new Map<string, NonNullable<MinimapSnapshot['caveMap']>>();
+
+interface ShapedMinimapStatic {
+  coast: Vec2[];
+  fortress?: { x: number; z: number; width: number; depth: number };
+}
+const shapedMinimapCache = new Map<BiomeId, ShapedMinimapStatic | null>();
+
+function getShapedMinimapStatic(biomeId: BiomeId): ShapedMinimapStatic | null {
+  if (!shapedMinimapCache.has(biomeId)) {
+    const shape = getWorldShape(biomeId);
+    if (!shape) {
+      shapedMinimapCache.set(biomeId, null);
+    } else {
+      const f = getBiomeMapLayout(biomeId).fortress;
+      shapedMinimapCache.set(biomeId, {
+        coast: coastOutline(shape, 96),
+        fortress: f ? { x: f.pos.x, z: f.pos.z, width: f.width, depth: f.depth } : undefined,
+      });
+    }
+  }
+  return shapedMinimapCache.get(biomeId) ?? null;
+}
 
 type WorldView = Pick<
   WorldGenerator,
@@ -166,12 +199,13 @@ export function getNearbyInteractHint(ctx: InteractHintContext): string | null {
 
 // Estado de cada misión para el panel de misiones.
 export function buildMissionSnapshot(
+  biomeId: BiomeId,
   completedMissionIds: ReadonlySet<string>,
   night: number,
   world: Pick<WorldView, 'chests'>,
   enemies: Pick<EnemiesView, 'getLivingCountInLocation'>,
 ): MissionProgressItem[] {
-  return MISSIONS.map((m) => {
+  return getMissions(biomeId).map((m) => {
     const completed = completedMissionIds.has(m.id);
     const unlocked = night >= m.unlockNight;
 
@@ -259,12 +293,33 @@ export function buildMinimapSnapshot(ctx: MinimapContext): MinimapSnapshot {
   let centerX = 0;
   let centerZ = 0;
   let radius = biome.islandRadius;
+  let caveMap: MinimapSnapshot['caveMap'];
+  const shaped = location.kind === 'main' ? getShapedMinimapStatic(ctx.biomeId) : null;
+  if (shaped) {
+    centerX = ctx.heroPos.x;
+    centerZ = ctx.heroPos.z;
+    radius = SHAPED_MINIMAP_VIEW_RADIUS;
+  }
 
   if (location.kind === 'cave') {
     const cave = world.getCaveById(location.caveId);
     radius = cave ? cave.layout.roomRadius + 2 : 36;
     if (cave) {
       entities.push({ x: cave.exitPortalPos.x, z: cave.exitPortalPos.z, kind: 'cave' });
+      for (const e of cave.extraExits ?? []) entities.push({ x: e.pos.x, z: e.pos.z, kind: 'cave' });
+    }
+    const sys = cave?.layout.system;
+    if (cave && sys) {
+      centerX = ctx.heroPos.x;
+      centerZ = ctx.heroPos.z;
+      radius = CAVE_MINIMAP_VIEW_RADIUS;
+      if (!caveMapCache.has(cave.layout.id)) {
+        caveMapCache.set(cave.layout.id, {
+          chambers: sys.chambers.map((ch) => chamberOutline(ch, 40)),
+          tunnels: sys.tunnels,
+        });
+      }
+      caveMap = caveMapCache.get(cave.layout.id);
     }
   } else if (location.kind === 'island') {
     const isl = world.getBoatIslandById(location.islandId);
@@ -299,8 +354,11 @@ export function buildMinimapSnapshot(ctx: MinimapContext): MinimapSnapshot {
         entities.push({ x: f.pos.x, z: f.pos.z, kind: isEcon ? 'economy' : 'defense' });
       }
     }
-    for (const p of world.portals) {
-      entities.push({ x: p.pos.x, z: p.pos.z, kind: 'portal' });
+    // Con fortaleza no hay portales: sus puertas se ven como parte de la fortaleza.
+    if (!shaped?.fortress) {
+      for (const p of world.portals) {
+        entities.push({ x: p.pos.x, z: p.pos.z, kind: 'portal' });
+      }
     }
   }
 
@@ -328,7 +386,12 @@ export function buildMinimapSnapshot(ctx: MinimapContext): MinimapSnapshot {
   }
 
   const activePaths =
-    location.kind === 'main' ? world.portals.filter((p) => p.pathGroup.visible).map((p) => p.waypoints) : [];
+    location.kind === 'main'
+      ? world.portals
+          .filter((p) => p.pathGroup.visible)
+          .map((p) => (shaped ? [{ x: p.pos.x, z: p.pos.z }, ...p.waypoints] : p.waypoints))
+      : [];
+  const rings = getDangerRings(ctx.biomeId);
 
   return {
     islandRadius: radius,
@@ -342,8 +405,11 @@ export function buildMinimapSnapshot(ctx: MinimapContext): MinimapSnapshot {
     activePaths,
     dangerRings:
       location.kind === 'main'
-        ? [DANGER_RING_RADII.safeEnd, DANGER_RING_RADII.frontierEnd, DANGER_RING_RADII.wildsEnd]
+        ? [rings.safeEnd, rings.frontierEnd, rings.wildsEnd]
         : undefined,
     holdFlag: buildings.getHoldFlagPosition(locationKey),
+    coast: shaped?.coast,
+    fortress: shaped?.fortress,
+    caveMap,
   };
 }

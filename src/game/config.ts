@@ -26,8 +26,8 @@ import type {
   WeaponConfig,
   WeaponId,
 } from './types';
-import { buildBiomeMapLayout } from './maps';
-import { applyGuardedLootRules } from './maps/guardedLoot';
+import { buildBiomeMapLayout, getWorldShape } from './maps';
+import { applyGuardedLootRules, type DangerRingRadii } from './maps/guardedLoot';
 
 // ----------------------------------------------------------------------------
 // 0. DIFFICULTY PRESETS & ARMY UNIT LABELS
@@ -1423,11 +1423,62 @@ export const MISSIONS: MissionDefinition[] = [
 export const GUARDED_CHEST_GOLD_PER_1000_HP = 28;
 export const ISLAND_GUARDIAN_MULT = 1.4;
 
+// Anillos de peligro medidos desde el castillo; cada mapa propio trae los suyos.
+export function getDangerRings(biomeId: BiomeId): DangerRingRadii {
+  return getWorldShape(biomeId)?.rings ?? DANGER_RING_RADII;
+}
+
+// Misiones de Esmeralda con el mapa propio: la cueva de la noche 1 es la Fosa, cerca del castillo.
+const ESMERALDA_MISSION_CHANGES: Record<string, Partial<MissionDefinition>> = {
+  m_cave_deep: {
+    title: 'Purga de la Fosa Profunda',
+    description: 'Baja al cenote al oeste del castillo con un pequeño ejército y derrota al Guardián del Cenote.',
+    unlockNight: 1,
+    locationLabel: 'Cueva · Fosa Profunda',
+  },
+  m_main_boss_chest: {
+    description: 'Adéntrate con escolta hasta el norte, al pie de la meseta enemiga, vence al Coloso y abre su Cofre de Jefe.',
+    locationLabel: 'Dominios Oscuros · Norte',
+  },
+  m_cave_abyss: {
+    title: 'Cámara del Soberano Oscuro',
+    description: 'Desde la Noche 3, entra a la cripta bajo las raíces del Pantano del Oeste y vence al Soberano Oscuro.',
+    unlockNight: 3,
+    locationLabel: 'Cueva · Pantano del Oeste',
+  },
+  m_cave_north: {
+    title: 'Incursión a la Gruta del Eco',
+    description: 'Desde la Noche 4, sube a la meseta del noroeste con tu ejército completo y limpia la Gruta del Eco, bajo la fortaleza enemiga.',
+    unlockNight: 4,
+    locationLabel: 'Cueva · Meseta del Colmillo',
+  },
+};
+
+const ESMERALDA_MISSION_ORDER = [
+  'm_outer_camp',
+  'm_cave_deep',
+  'm_main_boss_chest',
+  'm_island_smuggler',
+  'm_cave_abyss',
+  'm_dark_citadel',
+  'm_cave_north',
+  'm_island_relic',
+];
+
+export function getMissions(biomeId: BiomeId): MissionDefinition[] {
+  if (biomeId !== 'emerald') return MISSIONS;
+  return ESMERALDA_MISSION_ORDER.map((id) => {
+    const m = MISSIONS.find((x) => x.id === id);
+    if (!m) throw new Error(`Falta la misión ${id}`);
+    return { ...m, ...ESMERALDA_MISSION_CHANGES[id] };
+  });
+}
+
 export function getBiomeMapLayout(biomeId: BiomeId): BiomeMapLayout {
   const normal = DIFFICULTIES.normal;
   return applyGuardedLootRules(buildBiomeMapLayout(biomeId), {
     enemyMaxHp: (type) => ENEMIES[type].maxHp,
-    dangerRings: DANGER_RING_RADII,
+    dangerRings: getDangerRings(biomeId),
     baseGoldPerGuardianHp: (GUARDED_CHEST_GOLD_PER_1000_HP / 1000) * (normal.enemyHpMult / normal.killGoldMult),
     islandGuardianMult: ISLAND_GUARDIAN_MULT,
   });

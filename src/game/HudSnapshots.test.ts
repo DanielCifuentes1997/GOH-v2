@@ -122,7 +122,7 @@ test('las misiones muestran bloqueo por noche, completadas y progreso pendiente'
   const first = MISSIONS[0];
   const locked = MISSIONS.find((m) => m.unlockNight > 1)!;
 
-  const snapshot = buildMissionSnapshot(new Set([first.id]), 1, fakeWorld(), enemies);
+  const snapshot = buildMissionSnapshot('fjord', new Set([first.id]), 1, fakeWorld(), enemies);
 
   const done = snapshot.find((m) => m.id === first.id)!;
   assert.equal(done.completed, true);

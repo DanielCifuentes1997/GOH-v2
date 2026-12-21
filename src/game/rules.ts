@@ -17,7 +17,10 @@ import {
   PERMANENT_UPGRADES,
   WEAPONS,
   getBiomeMapLayout,
+  getDangerRings,
 } from './config';
+import { getWorldShape } from './maps';
+import { clampToShape, shapeGroundHeight, shapeRegionAt, type AmbushLake } from './maps/worldShape';
 import {
   COMMANDER_ORDER,
   DAWN_EVENTS,
@@ -105,6 +108,19 @@ export function getTerrainRegionAt(
     };
   }
 
+  const shape = getWorldShape(biomeId);
+  if (shape) {
+    const reg = shapeRegionAt(shape, x, z);
+    if (reg) return { ...SHAPE_REGION_STYLE[reg.id], id: reg.id, name: reg.name };
+    return {
+      id: 'ruins',
+      name: 'Campiña del Reino',
+      accentColor: '#fbbf24',
+      moveSpeedMult: 1,
+      description: 'Praderas y colinas entre el castillo, los bosques y la meseta enemiga.',
+    };
+  }
+
   // North & Northwest: Highland Mountain Ridges
   if (z < -18 && x < 42) {
     return {
@@ -147,6 +163,29 @@ export function getTerrainRegionAt(
   };
 }
 
+const SHAPE_REGION_STYLE: Record<string, Omit<TerrainRegionInfo, 'id' | 'name'>> = {
+  mountains: {
+    accentColor: '#cbd5e1',
+    moveSpeedMult: 0.96,
+    description: 'Meseta de roca caliza con acantilados al mar; arriba espera la fortaleza enemiga.',
+  },
+  battlefield: {
+    accentColor: '#fca5a5',
+    moveSpeedMult: 1,
+    description: 'Pradera abierta entre el castillo y la meseta: aquí se libran las grandes batallas.',
+  },
+  swamp: {
+    accentColor: '#5eead4',
+    moveSpeedMult: 0.88,
+    description: 'Tierra baja donde se junta el agua de la meseta: aguas turbias, musgo y raíces.',
+  },
+  forest: {
+    accentColor: '#4ade80',
+    moveSpeedMult: 1,
+    description: 'Árboles enormes de raíces profundas sobre suelo fértil.',
+  },
+};
+
 /**
  * Smooth spatial weight helper (0..1) for blending micro-region elevation without harsh cliffs.
  */
@@ -162,6 +201,11 @@ export const SWAMP_AMBUSH_LAKE = {
   triggerRadius: 11.5,
   waterY: 0.96,
 } as const;
+
+// Lago de la emboscada del mapa; los biomas sin mapa propio usan el de siempre.
+export function getAmbushLake(biomeId: BiomeId): AmbushLake {
+  return getWorldShape(biomeId)?.ambushLake ?? SWAMP_AMBUSH_LAKE;
+}
 
 export interface SolidObstacleCircle {
   x: number;
@@ -214,12 +258,11 @@ export function isInsideSwampLakeAmbush(
   x: number,
   z: number,
   locationKind: 'main' | 'cave' | 'island',
+  biomeId: BiomeId,
 ): boolean {
   if (locationKind !== 'main') return false;
-  return (
-    Math.hypot(x - SWAMP_AMBUSH_LAKE.x, z - SWAMP_AMBUSH_LAKE.z) <=
-    SWAMP_AMBUSH_LAKE.triggerRadius
-  );
+  const lake = getAmbushLake(biomeId);
+  return Math.hypot(x - lake.x, z - lake.z) <= lake.triggerRadius;
 }
 
 /**
@@ -231,6 +274,8 @@ export function isInsideSwampLakeAmbush(
  * - East/SE rolls with Ancient Forest hills (~1.5m–3.2m), keeping main road corridors traversable.
  */
 export function groundHeightAt(x: number, z: number, biomeId: BiomeId): number {
+  const shape = getWorldShape(biomeId);
+  if (shape) return shapeGroundHeight(shape, x, z);
   const biome = BIOMES[biomeId];
   const r = Math.hypot(x, z);
   const angle = Math.atan2(z, x);
@@ -355,6 +400,8 @@ export function clampToPlayableIsland(
   biomeId: BiomeId,
   actorRadius = 0.7,
 ): Vec2 {
+  const shape = getWorldShape(biomeId);
+  if (shape) return clampToShape(shape, x, z, actorRadius);
   const biome = BIOMES[biomeId];
   let cx = x;
   let cz = z;
@@ -468,7 +515,8 @@ export function getDangerZoneAt(
   x: number,
   z: number,
   locationKind: 'main' | 'cave' | 'island',
-  unlockNight = 1,
+  unlockNight: number,
+  biomeId: BiomeId,
 ): DangerZoneInfo {
   if (locationKind === 'cave') {
     if (unlockNight >= 4) {
@@ -508,8 +556,9 @@ export function getDangerZoneAt(
     };
   }
 
+  const rings = getDangerRings(biomeId);
   const r = Math.hypot(x, z);
-  if (r < DANGER_RING_RADII.safeEnd) {
+  if (r < rings.safeEnd) {
     return {
       tier: 0,
       name: 'Tierras del Bastión',
@@ -518,7 +567,7 @@ export function getDangerZoneAt(
       accentColor: '#4ade80',
     };
   }
-  if (r < DANGER_RING_RADII.frontierEnd) {
+  if (r < rings.frontierEnd) {
     return {
       tier: 1,
       name: 'Frontera Exterior',
@@ -527,7 +576,7 @@ export function getDangerZoneAt(
       accentColor: '#facc15',
     };
   }
-  if (r < DANGER_RING_RADII.wildsEnd) {
+  if (r < rings.wildsEnd) {
     return {
       tier: 2,
       name: 'Tierras Salvajes',
@@ -545,8 +594,13 @@ export function getDangerZoneAt(
   };
 }
 
-export function getDistanceDangerMultiplier(x: number, z: number, locationKind: 'main' | 'cave' | 'island'): number {
-  return distanceDangerMultiplier(x, z, locationKind, DANGER_RING_RADII);
+export function getDistanceDangerMultiplier(
+  x: number,
+  z: number,
+  locationKind: 'main' | 'cave' | 'island',
+  biomeId: BiomeId,
+): number {
+  return distanceDangerMultiplier(x, z, locationKind, getDangerRings(biomeId));
 }
 
 export function shouldShowSoloDangerWarning(tier: DangerZoneTier, squadCount: number): boolean {

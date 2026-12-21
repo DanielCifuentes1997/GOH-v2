@@ -156,7 +156,7 @@ export class EnemyManager {
     for (const z of outerZones) {
       for (const g of z.guardians) {
         const y = groundHeightAt(g.pos.x, g.pos.z, this.biomeId);
-        const distMult = getDistanceDangerMultiplier(g.pos.x, g.pos.z, 'main');
+        const distMult = getDistanceDangerMultiplier(g.pos.x, g.pos.z, 'main', this.biomeId);
         this.spawnEnemyAt(
           g.type,
           g.pos.x,
