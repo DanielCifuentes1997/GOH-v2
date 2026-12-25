@@ -58,7 +58,7 @@ import {
   wallRangedCap,
   type WallPost,
 } from './WallGarrison';
-import { WALL_TURRET_RANGE_BONUS } from './WallPlan';
+import { WALL_TURRET_RANGE_BONUS, isPointInsideWall } from './WallPlan';
 import { WallSystem, wallHeight } from './WallSystem';
 
 function createDefaultPhase4Mods(): Phase4RuntimeModifiers {
@@ -223,6 +223,8 @@ export class BuildingSystem {
   public marchRoute: Vec2[] | null = null;
   // Paso obligado para entrar o salir de la fortaleza enemiga por la brecha.
   public fortressPass: ((from: Vec2, to: Vec2) => Vec2) | null = null;
+  // Si la muralla enemiga cubre a alguien, y si ya hay una puerta caída.
+  public fortressCover: { covered: (e: ActiveEnemy, x: number, z: number) => boolean; breached: () => boolean } | null = null;
   // En las cuevas no caben las filas: ahí siguen alrededor del héroe.
   public ranksAllowed = true;
   // Un puente cerca: las filas se estrechan para caber.
@@ -1535,10 +1537,16 @@ export class BuildingSystem {
                     ? 21
                     : 16;
 
+            const breached = pitched && Boolean(this.fortressCover?.breached());
             for (const e of localEnemies) {
               if (!e.alive) continue;
-              if (!sol.isRanged && e.isFlying) continue;
-              const dAnchor = Math.hypot(e.pos.x - anchorPos.x, e.pos.z - anchorPos.z);
+              if (!sol.isRanged && (e.isFlying || e.onBattlement)) continue;
+              // Con una brecha abierta las otras puertas ya no importan: van por el castillo.
+              if (breached && e.structure === 'gate') continue;
+              if (pitched && !breached && this.fortressCover?.covered(e, sol.pos.x, sol.pos.z)) continue;
+              const dAnchor = e.box
+                ? gapToBox(e.box, e.pos, anchorPos.x, anchorPos.z).gap
+                : Math.hypot(e.pos.x - anchorPos.x, e.pos.z - anchorPos.z);
               if (order === 'hold' && dAnchor > (pitched ? 24 : sol.isRanged ? 21 : 12.5)) continue;
               // Con 50 tropas, ir todas contra el enemigo más cercano al héroe las amontona: cada una pelea con el suyo.
               if (pitched && order !== 'hold' && dAnchor > (order === 'charge' ? 38 : 26)) continue;
@@ -1566,8 +1574,10 @@ export class BuildingSystem {
               sol.mesh.rotation.y = Math.atan2(dx, dz);
               const stopDist = sol.attackRange + (target.box ? 1.4 : target.radius * 0.55);
               const moveMult = order === 'charge' ? 1.18 : 1.0;
-              if (dist > stopDist) {
-                const step = Math.min(dist - stopDist * 0.85, sol.speed * moveMult * dt);
+              // Con la muralla en medio no basta estar cerca: hay que entrar por la brecha.
+              const blocked = pitched && Boolean(this.fortressCover?.covered(target, sol.pos.x, sol.pos.z));
+              if (dist > stopDist || blocked) {
+                const step = Math.min(blocked ? Infinity : dist - stopDist * 0.85, sol.speed * moveMult * dt);
                 const way = this.wallWaypoint(sol.pos, face?.x ?? target.pos.x, face?.z ?? target.pos.z, currentLocationKey);
                 const wx = way.x - sol.pos.x;
                 const wz = way.z - sol.pos.z;
@@ -1846,9 +1856,7 @@ export class BuildingSystem {
   // Punto al que camina una tropa para llegar a (x, z) sin quedarse pegada a la muralla.
   private wallWaypoint(from: THREE.Vector3, x: number, z: number, locationKey: string): Vec2 {
     if (locationKey !== 'main') return { x, z };
-    const far = this.farStep(from, { x, z });
-    if (far) return far;
-    const goal = this.fortressPass ? this.fortressPass(from, { x, z }) : { x, z };
+    const goal = this.farStep(from, { x, z }) ?? (this.fortressPass ? this.fortressPass(from, { x, z }) : { x, z });
     if (!this.wall.hasWall()) return goal;
     return nextStepAcrossWall(from, goal, this.wall.segments);
   }
@@ -1860,9 +1868,21 @@ export class BuildingSystem {
     const here = progressAlongPath(route, from.x, from.z);
     const there = progressAlongPath(route, goal.x, goal.z);
     if (Math.abs(there - here) < 30) return null;
-    const near = pointAlongPath(route, here);
-    if (Math.hypot(near.x - from.x, near.z - from.z) > 14) return { x: near.x, z: near.z };
-    const next = pointAlongPath(route, here + Math.sign(there - here) * 9);
+    // Al salir, la meta es el primer punto del camino que ya está fuera de la muralla propia: así buscan la puerta.
+    const walls = this.wall.hasWall() ? this.wall.segments : null;
+    const goingOut = walls !== null && !isPointInsideWall(goal, walls);
+    const clear = (s: number) => {
+      let at = pointAlongPath(route, s);
+      for (let k = s; goingOut && walls && k < there && isPointInsideWall(at, walls); ) {
+        k += 4;
+        at = pointAlongPath(route, k + 4);
+      }
+      return { x: at.x, z: at.z };
+    };
+    if (walls && goingOut && isPointInsideWall(from, walls)) return clear(here);
+    const near = clear(here);
+    if (Math.hypot(near.x - from.x, near.z - from.z) > 14) return near;
+    const next = clear(here + Math.sign(there - here) * 9);
     return { x: next.x, z: next.z };
   }
 

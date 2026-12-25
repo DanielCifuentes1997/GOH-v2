@@ -1493,12 +1493,16 @@ export class GameEngine {
     this.buildings.marchRoute = [...center.waypoints].reverse();
     this.buildings.fortressPass = (from, to) =>
       fortressStep(f, (this.finalBattle?.openGates ?? []).map((i) => gates[i]), from, to);
+    this.buildings.fortressCover = {
+      covered: (e, x, z) => this.enemies.isCovered(e, x, z),
+      breached: () => this.enemies.isFortressBreached(),
+    };
     if (this.buildings.squadOrder === 'wall') {
       this.buildings.setSquadOrder('follow', this.hero.pos, 'main', this.getGroundYForLocation);
     }
 
     this.audio.playNightBell();
-    this.showBanner(`¡BATALLA FINAL! ${lord.name} te espera en el campo con todo su ejército. ¡Véncelo!`, 5);
+    this.showBanner(`¡BATALLA FINAL! ${lord.name} salió de su fortaleza con todo su ejército. ¡Véncelo en el campo!`, 5);
     this.emitHud();
   }
 
@@ -1509,6 +1513,7 @@ export class GameEngine {
     this.buildings.garrisonOnWall = false;
     this.buildings.marchRoute = null;
     this.buildings.fortressPass = null;
+    this.buildings.fortressCover = null;
     this.world.restoreFortress();
     this.archers.reviveAll();
   }
@@ -1556,7 +1561,7 @@ export class GameEngine {
       const left = this.enemies.mainForceCount();
       if (shouldRetreat(fb.lord, fb.initial, left)) {
         fb.retreated = true;
-        const fleeing = this.enemies.orderRetreat();
+        const fleeing = this.enemies.orderRetreat(this.hero.pos);
         this.audio.playDawnFanfare();
         this.showBanner(
           fleeing > 0

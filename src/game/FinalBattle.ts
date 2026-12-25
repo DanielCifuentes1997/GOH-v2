@@ -67,6 +67,18 @@ export const FINAL_BATTLE = {
   // Metros de muralla que caen a cada lado de la puerta.
   breachHalfWidth: 9,
   retreatSpeed: 8.5,
+  // Parte de los que se retiran que se queda frenando a quien los persigue.
+  rearGuardShare: 0.35,
+  // El grueso arranca a estos metros de su punto de reunión, y nunca a la vista del jugador.
+  departDistance: 150,
+  departUnseen: 100,
+  // Con el jugador así de cerca de la fortaleza cerrada, sus tiradores suben a la muralla.
+  siegeAlert: 45,
+  battlementCap: 6,
+  // Desde lo alto llegan más lejos.
+  battlementRange: 1.3,
+  // Con la puerta caída salen a buscar a quien esté a esta distancia de la fortaleza.
+  breachReach: 30,
   // Si el héroe y sus tropas se alejan más que esto del asedio, los de adentro salen a contraatacar.
   sallyDistance: 120,
   sallyDelay: 20,

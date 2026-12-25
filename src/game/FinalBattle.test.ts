@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
 import { BuildingSystem } from './BuildingSystem';
-import { BIOMES, DEFAULT_SAVE_DATA, getBiomeMapLayout } from './config';
+import { BIOMES, DEFAULT_SAVE_DATA, ENEMIES, getBiomeMapLayout } from './config';
 import { EnemyManager, troopsInBlast, type ActiveEnemy } from './EnemyManager';
 import {
   finalStage,
@@ -14,8 +14,9 @@ import {
   structureDamage,
   structureMaxHp,
 } from './FinalBattle';
-import { blockClosedGates, clampOutsideFortress, courtyardPost, fortressGateOnWall, fortressGates, fortressStep, gateNormal, isInsideFortress } from './FortressArchers';
+import { WALL_TOP, battlementPost, blockClosedGates, clampOutsideFortress, courtyardPost, fortressGateOnWall, fortressGates, fortressStep, gateNormal, isInsideFortress, wallBetween } from './FortressArchers';
 import { clampToPlayableIsland, generateWaveDefinition, getCampaignEnemyScale, groundHeightAt, sanitizeSavedActiveRun } from './rules';
+import { resolveWallCollision } from './WallPlan';
 import type { CombatAndFX } from './CombatAndFX';
 import { fakeAudio as audio, fakeCombat, installCanvasStub } from './testing/browserStubs';
 import type { BiomeId, Vec2, WaveDefinition } from './types';
@@ -25,8 +26,12 @@ installCanvasStub();
 
 // Los avisos en el suelo terminan de una vez, para que el pisotón del señor no quede a medias.
 const combat = new Proxy(fakeCombat, {
-  get: (target, key) =>
-    key === 'spawnGroundRing' ? (...args: unknown[]) => (args[6] as (() => void) | undefined)?.() : Reflect.get(target, key),
+  get: (target, key) => {
+    if (key === 'spawnGroundRing') return (...args: unknown[]) => (args[6] as (() => void) | undefined)?.();
+    // Los tiros llegan de una vez a donde apuntan.
+    if (key === 'spawnProjectile') return (p: { targetPos: THREE.Vector3; onImpact?: (at: THREE.Vector3) => void }) => p.onImpact?.(p.targetPos);
+    return Reflect.get(target, key);
+  },
 }) as CombatAndFX;
 
 const BIOMES_TO_TEST: BiomeId[] = ['emerald', 'fjord', 'crater'];
@@ -188,23 +193,179 @@ function finalScene(biome: BiomeId) {
   return { enemies, f, gates, gate, hero, run, hit, killed };
 }
 
-test('El ejército del señor empieza formado en el campo y sus modelos se liberan al limpiar', () => {
+test('El ejército del señor viene marchando desde su fortaleza, sin aparecer a la vista, y se forma antes de avanzar', () => {
   for (const biome of BIOMES_TO_TEST) {
     const s = finalScene(biome);
+    // El jugador espera en el centro del campo de batalla.
+    const muster = getBiomeMapLayout(biome).portals[0].waypoints[getBiomeMapLayout(biome).portals[0].musterIndex!];
+    s.hero.pos.set(muster.x, 0, muster.z);
     s.run(0.2);
     const main = s.enemies.enemies.filter((e) => e.mainForce);
     assert.equal(main.length, s.enemies.mainForceCount(), 'alguno del centro sigue en la fortaleza');
     for (const e of main) {
-      assert.ok(e.formed);
-      assert.ok(Math.hypot(e.pos.x, e.pos.z) > 110, `${biome}: ${e.name} empieza encima del castillo`);
-      assert.ok(Math.hypot(e.pos.x - s.f.pos.x, e.pos.z - s.f.pos.z) > 60, `${biome}: ${e.name} empieza en la fortaleza`);
+      const d = Math.hypot(e.pos.x - muster.x, e.pos.z - muster.z);
+      assert.ok(d > 80, `${biome}: ${e.name} aparece a ${d.toFixed(0)} m del jugador`);
+      assert.ok(!isInsideFortress(s.f, e.pos.x, e.pos.z), `${biome}: ${e.name} empieza dentro`);
     }
+    const took = s.run(60, () => main.every((e) => e.formed));
+    assert.ok(main.every((e) => e.formed), `${biome}: no se formaron en ${took.toFixed(0)} s`);
+    assert.ok(took < 40, `${biome}: tardan ${took.toFixed(0)} s en formarse`);
     let freed = 0;
     main[0].rig.root.traverse((o) => (o as THREE.Mesh).geometry?.addEventListener('dispose', () => freed++));
     s.enemies.clearNightEnemies();
     assert.ok(freed > 0);
   }
 });
+
+test('Si el jugador ya está frente a la fortaleza, el ejército sale por la puerta y no de la nada', () => {
+  const s = finalScene('emerald');
+  s.hero.pos.set(s.gate.x + 8, 0, s.gate.z + 40);
+  s.run(0.1);
+  const main = () => s.enemies.enemies.filter((e) => e.mainForce);
+  assert.ok(main().length > 0 && main().every((e) => isInsideFortress(s.f, e.pos.x, e.pos.z)));
+  s.run(20);
+  assert.equal(main().length, s.enemies.mainForceCount());
+  assert.ok(main().every((e) => !isInsideFortress(s.f, e.pos.x, e.pos.z)), 'alguno se quedó adentro');
+});
+
+test('La muralla enemiga cubre en los dos sentidos salvo por la brecha', () => {
+  for (const b of BIOMES_TO_TEST) {
+    const layout = getBiomeMapLayout(b);
+    const f = layout.fortress!;
+    fortressGates(layout).forEach((g) => {
+      const n = gateNormal(f, g);
+      const at = (out: number, side = 0): Vec2 => ({ x: f.pos.x + g.x + n.x * out + n.z * side, z: f.pos.z + g.z + n.z * out + n.x * side });
+      assert.equal(wallBetween(f, [], at(3), at(-3), 9), true);
+      assert.equal(wallBetween(f, [], at(3), at(6), 9), false);
+      assert.equal(wallBetween(f, [g], at(3), at(-3), 9), false);
+      assert.equal(wallBetween(f, [g], at(-3), at(3), 9), false);
+      const far = isInsideFortress(f, at(-3, 14).x, at(-3, 14).z) ? 14 : -14;
+      assert.equal(wallBetween(f, [g], at(3, far), at(-3, far), 9), true);
+      const seen = new Set<string>();
+      for (let i = 0; i < 6; i++) {
+        const p = battlementPost(f, g, i);
+        assert.ok(isInsideFortress(f, p.foot.x, p.foot.z, -1));
+        assert.ok(isInsideFortress(f, p.top.x, p.top.z, 0.01) && !isInsideFortress(f, p.top.x, p.top.z, -0.5));
+        seen.add(`${p.top.x.toFixed(1)},${p.top.z.toFixed(1)}`);
+      }
+      assert.ok(seen.size >= 5);
+    });
+  }
+});
+
+test('Con la puerta en pie, los refugiados la defienden: tiradores en la muralla y el resto detrás', () => {
+  for (const biome of BIOMES_TO_TEST) {
+    const s = finalScene(biome);
+    s.run(1);
+    for (const e of s.enemies.enemies) if (e.alive && e.mainForce && !e.isBoss && ENEMIES[e.type].role !== 'ranged') s.hit(e, 999999);
+    s.enemies.orderRetreat();
+    s.run(120, () => !s.enemies.enemies.some((e) => e.alive && e.retreating));
+    const lord = s.enemies.enemies.find((e) => e.alive && e.isBoss)!;
+    // El jugador, pegado a la muralla junto a la puerta.
+    const layout = getBiomeMapLayout(biome);
+    const g = fortressGates(layout)[0];
+    const n = gateNormal(s.f, g);
+    s.hero.alive = true;
+    s.hero.pos.set(s.f.pos.x + g.x + n.x * 2 + n.z * 7, 0, s.f.pos.z + g.z + n.z * 2 + n.x * 7);
+    s.run(15);
+    const up = s.enemies.enemies.filter((e) => e.alive && e.onBattlement);
+    assert.ok(up.length >= 1, `${biome}: nadie sube a la muralla`);
+    for (const e of up) {
+      assert.ok(e.pos.y >= groundHeightAt(e.pos.x, e.pos.z, biome) + WALL_TOP - 0.01);
+      assert.equal(s.enemies.isCovered(e, s.hero.pos.x, s.hero.pos.z), false);
+    }
+    assert.ok(s.hero.hits > 0, `${biome}: nadie le dispara a quien asedia`);
+    assert.ok(s.enemies.isCovered(lord, s.hero.pos.x, s.hero.pos.z), `${biome}: se puede matar al señor a través de la muralla`);
+    s.enemies.openFortressGate(0);
+    assert.ok(!s.enemies.enemies.some((e) => e.onBattlement), 'siguen arriba con la puerta caída');
+    // Frente a la brecha, pero afuera: salen por él.
+    s.hero.pos.set(s.f.pos.x + g.x + n.x * 20, 0, s.f.pos.z + g.z + n.z * 20);
+    const lordHome = lord.pos.clone();
+    s.run(4);
+    assert.ok(lord.pos.distanceTo(lordHome) > 4 || s.hero.pos.distanceTo(lord.pos) < 6, `${biome}: el señor se queda quieto`);
+  }
+});
+
+test('Al retirarse, una retaguardia se queda frenando y los alcanzados devuelven el golpe', () => {
+  const s = finalScene('emerald');
+  s.run(0.2);
+  s.run(60, () => s.enemies.enemies.filter((e) => e.mainForce).every((e) => e.formed));
+  const main = s.enemies.enemies.filter((e) => e.alive && e.mainForce);
+  const fleeing = s.enemies.orderRetreat({ x: 0, z: 0 });
+  const rear = main.filter((e) => !e.retreating);
+  assert.equal(rear.length + fleeing, main.length);
+  assert.ok(rear.length >= 3 && rear.length < fleeing, `${rear.length} se quedan y ${fleeing} huyen`);
+  assert.ok(rear.every((e) => !e.isBoss));
+  const runner = main.find((e) => e.isBoss)!;
+  s.hero.alive = true;
+  for (const e of s.enemies.enemies) if (e !== runner && e.alive && e.mainForce) s.hit(e, 999999);
+  for (let i = 0; i < 40; i++) {
+    s.hero.pos.set(runner.pos.x + 1, 0, runner.pos.z + 1);
+    s.run(0.1);
+  }
+  assert.ok(runner.retreating && s.hero.hits > 0, 'el que huye no se defiende');
+});
+
+// Una tropa sola en el castillo del jugador, con muralla y la puerta en el lado contrario de la ruta.
+for (const biome of BIOMES_TO_TEST) {
+  test(`${BIOMES[biome].name}: las tropas llamadas desde el castillo llegan a la fortaleza y atacan el castillo enemigo`, () => {
+    const s = finalScene(biome);
+    s.enemies.clearNightEnemies();
+    s.enemies.enemies.length = 0;
+    s.enemies.startWave({ ...generateFinalWave(biome, BIOMES[biome].nights, 'normal'), groups: [] }, false, true);
+    const layout = getBiomeMapLayout(biome);
+    const gates = fortressGates(layout);
+    s.enemies.setupFortress(
+      s.f,
+      gates,
+      [
+        ...gates.map((g, index) => ({ kind: 'gate' as const, index, name: 'Puerta', pos: { x: s.f.pos.x + g.x, z: s.f.pos.z + g.z }, y: 0, box: { hx: 3.4, hz: 0.9 }, maxHp: 9999 })),
+        { kind: 'castle' as const, index: 0, name: 'Castillo', pos: { x: s.f.pos.x, z: s.f.pos.z - 3 }, y: 0, box: { hx: 7.6, hz: 5.8 }, maxHp: 99999 },
+      ],
+      [],
+    );
+    s.enemies.removeStructure(s.enemies.getStructures('gate')[0]);
+    s.enemies.openFortressGate(0);
+
+    const b = new BuildingSystem(biome);
+    b.phase4Mods.extraSupplies = 100;
+    const slot = b.placeNewFoundation(12, 0, combat, audio, true);
+    b.buildOrUpgrade(slot.id, 'stables', 99999, 'normal', combat, audio, true);
+    const ring = Array.from({ length: 80 }, (_, i) => {
+      const a = Math.PI / 2 + ((i + 1) / 80) * Math.PI * 2 * 0.995;
+      return { x: Math.cos(a) * 34, z: Math.sin(a) * 34 };
+    });
+    b.wall.build({ x: 0, z: 34 }, ring);
+    assert.ok(b.wall.hasWall());
+    const troops = b.getAllAliveSoldiers();
+    assert.ok(troops.length >= 1);
+    for (const t of troops) {
+      t.isExpedition = true;
+      b.squadDesiredByType[t.unitType] = 99;
+    }
+    b.marchRoute = [...layout.portals[0].waypoints].reverse();
+    b.fortressPass = (from, to) => fortressStep(s.f, [gates[0]], from, to);
+    b.fortressCover = { covered: (e, x, z) => s.enemies.isCovered(e, x, z), breached: () => s.enemies.isFortressBreached() };
+    const n = gateNormal(s.f, gates[0]);
+    const hero = new THREE.Vector3(s.f.pos.x + gates[0].x - n.x * 6, 0, s.f.pos.z + gates[0].z - n.z * 6);
+    b.setSquadOrder('follow', hero, 'main', () => 0);
+    const hits = new Map<string, number>();
+    const save = structuredClone(DEFAULT_SAVE_DATA);
+    const clamp = (x: number, z: number, pad: number) => {
+      const p = clampToPlayableIsland(x, z, biome, pad);
+      const w = resolveWallCollision(p.x, p.z, pad, b.wall.segments, true);
+      return blockClosedGates(s.f, gates.slice(1), w.x, w.z, pad);
+    };
+    let arrived = -1;
+    for (let t = 0; t < 200 && !hits.has('castle'); t += 0.05) {
+      b.update(0.05, t, 'night', 1, 'main', hero, false, s.enemies.enemies, combat, audio, save, () => 0, clamp, (e) => hits.set(e.structure ?? 'otro', 1));
+      if (arrived < 0 && troops.every((q) => q.pos.distanceTo(hero) < 25)) arrived = t;
+    }
+    const where = troops.map((q) => `(${q.pos.x.toFixed(0)},${q.pos.z.toFixed(0)})`).join(' ');
+    assert.ok(hits.has('castle'), `no atacan el castillo; están en ${where}, golpean ${[...hits.keys()].join()}`);
+    assert.ok(!hits.has('gate'), 'se van a golpear otra puerta');
+  });
+}
 
 test('Una bomba golpea a lo sumo a las 6 tropas más cercanas', () => {
   const troops = Array.from({ length: 15 }, (_, i) => ({ alive: i !== 0, pos: { x: i * 0.2, z: 0 } }));
@@ -281,11 +442,12 @@ for (const biome of BIOMES_TO_TEST) {
     assert.equal(sheltered.length, fleeing);
     for (const e of sheltered) assert.ok(e.guard && isInsideFortress(f, e.pos.x, e.pos.z, 1), `${e.name} quedó afuera a los ${took.toFixed(0)} s`);
 
-    // Con la puerta cerrada no persiguen a nadie; con la brecha abierta pelean con quien entra.
+    // Con la puerta cerrada no persiguen a quien está lejos; con la brecha abierta pelean con quien entra.
     s.hero.alive = true;
-    s.hero.pos.set(s.f.pos.x, 0, s.f.pos.z + 4);
+    s.hero.pos.set(s.f.pos.x, 0, s.f.pos.z + 90);
     s.run(6);
     assert.equal(s.hero.hits, 0);
+    s.hero.pos.set(s.f.pos.x, 0, s.f.pos.z + 4);
     s.enemies.openFortressGate(0);
     s.run(8);
     assert.ok(s.hero.hits > 0, 'la guardia del patio no pelea');

@@ -385,7 +385,10 @@ export class HeroController {
     }
 
     // Filter targets strictly to current location
-    const localEnemies = enemyManager.enemies.filter((e) => e.alive && e.locationKey === currentLocationKey);
+    // La muralla enemiga cubre a los de adentro.
+    const localEnemies = enemyManager.enemies.filter(
+      (e) => e.alive && e.locationKey === currentLocationKey && !enemyManager.isCovered(e, this.pos.x, this.pos.z),
+    );
     const localNodes = resourceNodes.filter((n) => n.hitsLeft > 0 && n.locationKey === currentLocationKey);
 
     const weaponCfg = WEAPONS[this.equippedWeapon];
@@ -512,7 +515,7 @@ export class HeroController {
       );
 
       for (const e of localEnemies) {
-        if (!e.alive || e.structure === 'archer') continue;
+        if (!e.alive || e.structure === 'archer' || e.onBattlement) continue;
         const ex = e.pos.x - this.pos.x;
         const ez = e.pos.z - this.pos.z;
         const dist = Math.hypot(ex, ez);
@@ -688,7 +691,7 @@ export class HeroController {
       combat.spawnBurst(this.pos.clone().add(new THREE.Vector3(0, 1.1, 0)), 0xfde047, 26, 10.5, 1.15, 0.5, 6);
 
       for (const e of localEnemies) {
-        if (!e.alive || e.structure === 'archer') continue;
+        if (!e.alive || e.structure === 'archer' || e.onBattlement) continue;
         const dx = e.pos.x - this.pos.x;
         const dz = e.pos.z - this.pos.z;
         const d = Math.hypot(dx, dz);
@@ -799,7 +802,7 @@ export class HeroController {
           });
         }
         for (const e of enemyManager.enemies) {
-          if (!e.alive || e.locationKey !== z.locationKey) continue;
+          if (!e.alive || e.locationKey !== z.locationKey || enemyManager.isCovered(e, this.pos.x, this.pos.z)) continue;
           if (Math.hypot(e.pos.x - z.x, e.pos.z - z.z) <= 6.5 + e.radius) {
             enemyManager.applyDamage(e, z.damage, false, null, 0, combat, audio, camera, vw, vh, onEnemyKilled, undefined, undefined, 'ranged');
           }
@@ -840,7 +843,7 @@ export class HeroController {
       const d = e.box
         ? gapToBox(e.box, e.pos, this.pos.x, this.pos.z).gap + 1.5
         : Math.hypot(e.pos.x - this.pos.x, e.pos.z - this.pos.z);
-      if (this.equippedWeapon === 'sword' && e.structure === 'archer') continue;
+      if (this.equippedWeapon === 'sword' && (e.structure === 'archer' || e.onBattlement)) continue;
       if (d < bestDist) {
         bestDist = d;
         best = e;

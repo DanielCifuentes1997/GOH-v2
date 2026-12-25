@@ -54,7 +54,7 @@ export function FinalBattleModal({
 
         <div className="flex-1 overflow-y-auto px-4 py-3 sm:px-5 sm:py-4 space-y-3.5">
           <p className="text-xs text-[#d6cbb8] leading-relaxed">
-            El enemigo te espera en el campo con todo su ejército, y dos grupos atacarán tu castillo por los lados. Véncelo,
+            El enemigo sale de su fortaleza con todo su ejército, y dos grupos atacarán tu castillo por los lados. Véncelo,
             persíguelo hasta su muralla, derriba la puerta y destruye su castillo. Si cae el tuyo, repites el día.
           </p>
 

@@ -20,7 +20,7 @@ export const FORTRESS_ARCHERS = {
   hitRadius: 1.6,
 };
 
-const WALL_TOP = 4.8;
+export const WALL_TOP = 4.8;
 // Los personajes no se acercan más que esto a la cara de la muralla.
 const FORTRESS_MARGIN = 1.6;
 
@@ -100,6 +100,37 @@ export function blockClosedGates(f: FortressLayout, closed: Vec2[], x: number, z
     return [-2, 0, 2].map((k) => ({ x: f.pos.x + g.x + n.z * k, z: f.pos.z + g.z + n.x * k, radius: 1.5 }));
   });
   return resolveObstacleCollisions(x, z, pad, circles);
+}
+
+// Hay muralla en pie entre dos puntos: uno adentro, otro afuera, y la línea no pasa por una brecha.
+export function wallBetween(f: FortressLayout, openGates: Vec2[], a: Vec2, b: Vec2, breachHalfWidth: number): boolean {
+  if (isInsideFortress(f, a.x, a.z) === isInsideFortress(f, b.x, b.z)) return false;
+  for (const g of openGates) {
+    const n = gateNormal(f, g);
+    const ax = a.x - f.pos.x - g.x;
+    const az = a.z - f.pos.z - g.z;
+    const bx = b.x - f.pos.x - g.x;
+    const bz = b.z - f.pos.z - g.z;
+    const da = ax * n.x + az * n.z;
+    const db = bx * n.x + bz * n.z;
+    if (da * db > 0 || da === db) continue;
+    const t = da / (da - db);
+    if (Math.abs((ax + (bx - ax) * t) * n.z + (az + (bz - az) * t) * n.x) <= breachHalfWidth) return false;
+  }
+  return true;
+}
+
+// Puestos sobre la muralla a los lados de una puerta, con su pie por dentro.
+export function battlementPost(f: FortressLayout, gate: Vec2, i: number): { top: Vec2; foot: Vec2 } {
+  const n = gateNormal(f, gate);
+  const half = (n.x === 0 ? f.width : f.depth) / 2 - 1.4;
+  const at = n.x === 0 ? gate.x : gate.z;
+  const along = Math.max(-half, Math.min(half, at + (i % 2 === 0 ? 1 : -1) * (4.6 + Math.floor(i / 2) * 1.4)));
+  const p = (back: number): Vec2 =>
+    n.x === 0
+      ? { x: f.pos.x + along, z: f.pos.z + gate.z - n.z * back }
+      : { x: f.pos.x + gate.x - n.x * back, z: f.pos.z + along };
+  return { top: p(0), foot: p(2.8) };
 }
 
 // Para ir de un lado a otro de la muralla se pasa por la puerta caída más cercana.
