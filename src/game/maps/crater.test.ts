@@ -223,9 +223,9 @@ test('Cráter: tres islas en el mar de lava y el planeo pasa por encima del terr
   assert.deepEqual(
     layout.boatIslands.map((i) => [i.id, i.unlockNight]),
     [
-      ['island_smuggler', 2],
-      ['island_relic', 4],
-      ['island_ash', 5],
+      ['island_smuggler', 4],
+      ['island_relic', 8],
+      ['island_ash', 9],
     ],
   );
   const ids = layout.boatIslands.flatMap((i) => [i.id, ...i.chests.map((c) => c.id), ...i.caves.flatMap((c) => [c.id, ...c.chests.map((x) => x.id)])]);

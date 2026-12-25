@@ -664,6 +664,15 @@ export interface MissionProgressItem {
   progressText: string;
 }
 
+// Misión obligatoria del día; mientras no se cumpla, no se puede iniciar la batalla.
+export interface MissionOfDayInfo {
+  id: string;
+  title: string;
+  locationLabel: string;
+  progressText: string;
+  completed: boolean;
+}
+
 export interface ArmySquadSummary {
   type: AllyUnitType;
   label: string;
@@ -713,6 +722,12 @@ export interface DayCheckpoint {
   lakeAmbushTriggeredCycle?: number;
   equippedWeapon?: WeaponId;
   wall?: SavedWallState;
+  // Guardianes muertos (por orden de aparición) y golpes que le quedan a cada mina.
+  deadGuardians?: number[];
+  nodeHits?: number[];
+  // Decisión del amanecer que falta por tomar y las que ya salieron.
+  pendingDawnEventId?: string;
+  seenDawnEventIds?: string[];
 }
 
 export interface SavedWallState {
@@ -742,6 +757,8 @@ export interface SavedActiveRun extends DayCheckpoint {
   runChestsOpened: number;
   runGoldEarned: number;
   runCrownsEarned: number;
+  // Cómo empezó el día, para poder repetirlo después de cerrar el juego.
+  dawn?: SavedActiveRun;
 }
 
 export interface SavedRunSummary {
@@ -831,6 +848,8 @@ export interface MinimapSnapshot {
   activePaths: Vec2[][];
   dangerRings?: number[];
   holdFlag?: Vec2 | null;
+  // Destino de la misión de hoy; si queda fuera de la vista se dibuja en el borde.
+  missionTarget?: Vec2 | null;
   // Solo en un mapa con forma propia: costa real y fortaleza enemiga (coordenadas del mundo).
   coast?: Vec2[];
   fortress?: { x: number; z: number; width: number; depth: number; archerRange: number };
@@ -919,6 +938,9 @@ export interface HudSnapshot {
   dangerZone: DangerZoneInfo;
   soloDangerWarning: boolean;
   missions: MissionProgressItem[];
+  // null en modo infinito y desde que se abre la fortaleza.
+  missionOfDay: MissionOfDayInfo | null;
+  canRepeatDay: boolean;
   enemiesRemaining: number;
   incomingSummary: IncomingWaveSummaryItem[];
   battleAtNight: boolean;

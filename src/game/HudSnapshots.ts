@@ -148,6 +148,8 @@ export interface InteractHintContext {
   buildings: Pick<BuildingSystem, 'foundations' | 'castleLevel' | 'getNearestFoundation' | 'wall'>;
   // Cráter: se planea a las islas y se vuelve por el Portal del Culto.
   glideTravel?: boolean;
+  // Día en que se podrá abrir el cofre de una misión futura.
+  chestSealedUntil?: (chestId: string) => number | null;
 }
 
 // Texto de la acción disponible cerca del héroe (abrir cofre, entrar a cueva, zarpar, construir...).
@@ -177,6 +179,8 @@ export function getNearbyInteractHint(ctx: InteractHintContext): string | null {
   switch (target.kind) {
     case 'chest': {
       const c = target.chest;
+      const sealedUntil = ctx.chestSealedUntil?.(c.id) ?? null;
+      if (sealedUntil !== null) return `🔒 Cofre sellado — Es la misión del Día ${sealedUntil}`;
       const remainingGuards = countRemainingChestGuardians(c.pos, c.tier, getLocationKey(ctx.location), ctx.enemies.enemies);
       if (remainingGuards > 0) {
         return `🔒 Cofre sellado — Derrota a ${remainingGuards === 1 ? '1 guardián' : `${remainingGuards} guardianes`} para abrirlo`;
@@ -301,6 +305,7 @@ export interface MinimapContext {
   world: WorldView;
   enemies: Pick<EnemiesView, 'enemies'>;
   buildings: Pick<BuildingSystem, 'foundations' | 'getAllAliveSoldiers' | 'getHoldFlagPosition'>;
+  missionTarget?: Vec2 | null;
 }
 
 // Puntos del minimapa según la ubicación actual: isla principal, cueva o isla remota.
@@ -427,6 +432,7 @@ export function buildMinimapSnapshot(ctx: MinimapContext): MinimapSnapshot {
         ? [rings.safeEnd, rings.frontierEnd, rings.wildsEnd]
         : undefined,
     holdFlag: buildings.getHoldFlagPosition(locationKey),
+    missionTarget: location.kind === 'main' ? (ctx.missionTarget ?? null) : null,
     coast: shaped?.coast,
     fortress: shaped?.fortress,
     waterways: location.kind === 'main' ? shaped?.waterways : undefined,

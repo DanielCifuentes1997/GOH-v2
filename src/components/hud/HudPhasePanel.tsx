@@ -1,6 +1,8 @@
 import {
   BookOpen,
+  CheckCircle2,
   FastForward,
+  Flag,
   Moon,
   Music,
   Pause,
@@ -39,6 +41,7 @@ export function HudPhasePanel({
   const targetPct = fb ? Math.max(0, Math.min(100, (fb.targetHp / Math.max(1, fb.targetMaxHp)) * 100)) : 0;
   // Desde que se abre la fortaleza ya no hay límite de días.
   const dayLimit = hud.isInfinite || hud.assault?.open ? '' : `/${hud.totalNights}`;
+  const mission = hud.phase === 'day' ? hud.missionOfDay : null;
   const bossPct = Math.max(0, Math.min(100, (hud.bossHp / Math.max(1, hud.bossMaxHp)) * 100));
 
   return (
@@ -170,6 +173,32 @@ export function HudPhasePanel({
           </button>
         </div>
       </div>
+
+      {mission && (
+        <div
+          data-testid="mission-of-day"
+          data-completed={mission.completed ? 'true' : 'false'}
+          className={`goh-panel-soft rounded-md flex items-center gap-1.5 font-semibold max-w-full ${
+            touchMode ? 'px-2 py-0.5 text-[10px]' : 'px-3 py-1 text-xs'
+          } ${mission.completed ? 'text-[#86efac]' : 'text-[#fde68a]'}`}
+        >
+          {mission.completed ? (
+            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          ) : (
+            <Flag className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          )}
+          <span className="truncate">
+            {mission.completed ? (
+              'Misión de hoy cumplida · ya puedes iniciar la batalla'
+            ) : (
+              <>
+                {touchMode ? 'Hoy' : 'Misión de hoy'}: {mission.title}
+                {!touchMode && <span className="text-[#cbbfa8]"> · {mission.locationLabel}</span>}
+              </>
+            )}
+          </span>
+        </div>
+      )}
 
       {/* Incoming Night Wave Preview — ONLY shown on desktop while in safe village (Tier 0) & no Boss active! */}
       {!touchMode &&

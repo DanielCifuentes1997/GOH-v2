@@ -65,6 +65,8 @@ export interface ActiveEnemy {
   isBoss: boolean;
   isFlying: boolean;
   isWildGuardian: boolean;
+  // Número de guardián por orden de aparición; -1 si no es un guardián del mapa.
+  guardianIndex: number;
   leashRadius: number;
   homePos: THREE.Vector3;
   pos: THREE.Vector3;
@@ -186,6 +188,7 @@ export class EnemyManager {
   // Metros de la ruta donde arranca el grueso del ejército; sin valor, sale del patio.
   private departure: { at: number | null; ranks: Map<number, number> } | null = null;
   private nextEnemyId = 1;
+  private guardianCount = 0;
   private waveScale = 1;
   public weatherSpeedMult = 1;
   public weatherDamageMult = 1;
@@ -205,7 +208,7 @@ export class EnemyManager {
       for (const g of z.guardians) {
         const y = groundHeightAt(g.pos.x, g.pos.z, this.biomeId);
         const distMult = getDistanceDangerMultiplier(g.pos.x, g.pos.z, 'main', this.biomeId);
-        this.spawnEnemyAt(
+        const e = this.spawnEnemyAt(
           g.type,
           g.pos.x,
           y,
@@ -217,6 +220,7 @@ export class EnemyManager {
           z.tier === 'boss' ? 26 : 21,
           g.customName,
         );
+        e.guardianIndex = this.guardianCount++;
       }
     }
   }
@@ -236,6 +240,7 @@ export class EnemyManager {
           g.leashRadius ?? cave.roomRadius - 2.5,
           g.customName,
         );
+        e.guardianIndex = this.guardianCount++;
         e.rig.root.visible = false;
       }
     }
@@ -259,6 +264,7 @@ export class EnemyManager {
           g.leashRadius ?? 19,
           g.customName,
         );
+        e.guardianIndex = this.guardianCount++;
         e.rig.root.visible = false;
       }
       // Also spawn guardians inside every cave located on this Remote Island!
@@ -284,10 +290,27 @@ export class EnemyManager {
         this.enemies.splice(i, 1);
       }
     }
+    this.guardianCount = 0;
     this.spawnWildGuardians(layout.outerZones, guardianScaleMult);
     this.spawnCaveGuardians(layout.caves, guardianScaleMult);
     this.spawnBoatIslandGuardians(layout.boatIslands, guardianScaleMult);
     this.setActiveLocation(currentLocationKey);
+  }
+
+  public deadGuardians(): number[] {
+    const alive = new Set(this.enemies.filter((e) => e.alive).map((e) => e.guardianIndex));
+    return Array.from({ length: this.guardianCount }, (_, i) => i).filter((i) => !alive.has(i));
+  }
+
+  // Vuelve a poner a los guardianes como estaban: con la fuerza del ciclo y sin los que ya habían muerto.
+  public restoreGuardians(layout: BiomeMapLayout, cycle: number, dead: number[], currentLocationKey: string): void {
+    this.respawnGuardiansForCycle(layout, cycle, currentLocationKey);
+    const gone = new Set(dead);
+    for (let i = this.enemies.length - 1; i >= 0; i--) {
+      if (!gone.has(this.enemies[i].guardianIndex)) continue;
+      this.removeModel(this.enemies[i]);
+      this.enemies.splice(i, 1);
+    }
   }
 
   /**
@@ -704,6 +727,7 @@ export class EnemyManager {
       isBoss: cfg.isBoss,
       isFlying: cfg.isFlying,
       isWildGuardian,
+      guardianIndex: -1,
       leashRadius,
       homePos: new THREE.Vector3(x, y, z),
       pos: new THREE.Vector3(x, y, z),

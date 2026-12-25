@@ -542,7 +542,7 @@ export function getDangerZoneAt(
   biomeId: BiomeId,
 ): DangerZoneInfo {
   if (locationKind === 'cave') {
-    if (unlockNight >= 4) {
+    if (unlockNight > 5) {
       return {
         tier: 3,
         name: 'Caverna Abisal',
@@ -561,7 +561,7 @@ export function getDangerZoneAt(
   }
 
   if (locationKind === 'island') {
-    if (unlockNight >= 4) {
+    if (unlockNight > 5) {
       return {
         tier: 3,
         name: 'Isla Ancestral Hostil',
@@ -1124,7 +1124,7 @@ export function generateWaveDefinition(
   const biomeDiff = biomeId === 'emerald' ? 0 : biomeId === 'fjord' ? 1 : 2;
   const hardExtra = difficulty === 'hard' ? 1 : 0;
   // Pasado el día de la fortaleza, el ejército deja de sumar gente y crece en vida (getCampaignEnemyScale).
-  const sizeNight = isInfinite ? night : Math.min(night, biome.nights + CAMPAIGN_EXTRA_SIZE_DAYS);
+  const sizeNight = isInfinite ? night : getCampaignSizeNight(biomeId, night);
   const effectiveNight = sizeNight + biomeDiff;
 
   const groups: WaveGroup[] = [];
@@ -1166,7 +1166,7 @@ export function generateWaveDefinition(
         delayBetween: 1.35,
       });
     }
-    if (effectiveNight >= 3 || (difficulty === 'hard' && night >= 2)) {
+    if (effectiveNight >= 3 || (difficulty === 'hard' && sizeNight >= 2)) {
       groups.push({
         type: 'brute',
         count: Math.max(1, Math.floor((effectiveNight - 1) * 0.85) + hardExtra),
@@ -1202,7 +1202,7 @@ export function generateWaveDefinition(
       portalIndex: portalFor(2),
       delayBetween: 0.9,
     });
-    if (night >= 2) {
+    if (sizeNight >= 2) {
       groups.push({
         type: 'shaman',
         count: Math.max(1, Math.floor(effectiveNight * 0.65) + hardExtra),
@@ -1216,7 +1216,7 @@ export function generateWaveDefinition(
         delayBetween: 1.5,
       });
     }
-    if (night >= 3) {
+    if (sizeNight >= 3) {
       groups.push({
         type: 'wraith',
         count: Math.max(2, Math.floor((effectiveNight - 1) * 0.95) + hardExtra),
@@ -1244,7 +1244,7 @@ export function generateWaveDefinition(
       portalIndex: portalFor(2),
       delayBetween: 1.05,
     });
-    if (night >= 2) {
+    if (sizeNight >= 2) {
       groups.push({
         type: 'shaman',
         count: Math.max(1, Math.floor(effectiveNight * 0.6) + hardExtra),
@@ -1258,7 +1258,7 @@ export function generateWaveDefinition(
         delayBetween: 0.95,
       });
     }
-    if (night >= 3) {
+    if (sizeNight >= 3) {
       groups.push({
         type: 'brute',
         count: Math.max(1, Math.floor((effectiveNight - 2) * 0.8) + hardExtra),
@@ -1324,10 +1324,28 @@ export function summarizeWave(wave: WaveDefinition): IncomingWaveSummaryItem[] {
 
 export const CAMPAIGN_EXTRA_SIZE_DAYS = 2;
 
+// Tamaño del ejército el día que se abre la fortaleza y cuánto mejoran sus soldados entre el primer día y ese.
+const CAMPAIGN_ARMIES: Record<BiomeId, { finalSize: number; quality: [number, number] }> = {
+  emerald: { finalSize: 5, quality: [1, 1.25] },
+  fjord: { finalSize: 6, quality: [1, 1.3] },
+  crater: { finalSize: 7, quality: [1.5, 1.75] },
+};
+
+// Una campaña más larga no trae más gente: el tamaño crece más despacio y lo que sube es la calidad.
+export function getCampaignSizeNight(biomeId: BiomeId, night: number): number {
+  const { nights } = BIOMES[biomeId];
+  const { finalSize } = CAMPAIGN_ARMIES[biomeId];
+  if (night >= nights) return finalSize + Math.min(night - nights, CAMPAIGN_EXTRA_SIZE_DAYS);
+  return 1 + ((night - 1) * (finalSize - 1)) / (nights - 1);
+}
+
 // Si el jugador espera para atacar la fortaleza, cada batalla es un 6% más dura, hasta un 30%.
 export function getCampaignEnemyScale(biomeId: BiomeId, night: number): number {
-  const extra = night - BIOMES[biomeId].nights - CAMPAIGN_EXTRA_SIZE_DAYS;
-  return 1 + Math.min(5, Math.max(0, extra)) * 0.06;
+  const { nights } = BIOMES[biomeId];
+  const [from, to] = CAMPAIGN_ARMIES[biomeId].quality;
+  const quality = from + ((to - from) * (Math.min(night, nights) - 1)) / (nights - 1);
+  const extra = night - nights - CAMPAIGN_EXTRA_SIZE_DAYS;
+  return quality * (1 + Math.min(5, Math.max(0, extra)) * 0.06);
 }
 
 export function getInfiniteEnemyScale(night: number, isInfinite: boolean): number {
@@ -1805,6 +1823,11 @@ export function sanitizeSavedWall(raw: unknown): SavedWallState | undefined {
   };
 }
 
+function sanitizeCounts(raw: unknown): number[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  return raw.map((n) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0));
+}
+
 export function sanitizeSavedActiveRun(raw: unknown): SavedActiveRun | null {
   if (!raw || typeof raw !== 'object') return null;
   const src = raw as Partial<SavedActiveRun>;
@@ -1889,10 +1912,14 @@ export function sanitizeSavedActiveRun(raw: unknown): SavedActiveRun | null {
       ? src.weatherId
       : 'clear';
 
+  // El amanecer solo sirve si es del mismo día; no lleva otro amanecer adentro.
+  const dawn = src.dawn ? sanitizeSavedActiveRun({ ...src.dawn, dawn: undefined }) : null;
+
   return {
     biomeId: src.biomeId,
     difficulty,
     isInfinite: Boolean(src.isInfinite),
+    ...(dawn && dawn.night === night && dawn.biomeId === src.biomeId ? { dawn } : {}),
     savedAt: typeof src.savedAt === 'number' && Number.isFinite(src.savedAt) ? src.savedAt : Date.now(),
     night,
     gold,
@@ -1946,6 +1973,12 @@ export function sanitizeSavedActiveRun(raw: unknown): SavedActiveRun | null {
         : -1,
     equippedWeapon: validWeapon,
     wall: sanitizeSavedWall(src.wall),
+    deadGuardians: sanitizeCounts(src.deadGuardians),
+    nodeHits: sanitizeCounts(src.nodeHits),
+    pendingDawnEventId: DAWN_EVENTS.find((e) => e.id === src.pendingDawnEventId)?.id,
+    seenDawnEventIds: Array.isArray(src.seenDawnEventIds)
+      ? src.seenDawnEventIds.filter((id): id is string => typeof id === 'string')
+      : [],
     runElapsed: typeof src.runElapsed === 'number' && Number.isFinite(src.runElapsed) ? Math.max(0, src.runElapsed) : 0,
     runEnemiesDefeated:
       typeof src.runEnemiesDefeated === 'number' && Number.isFinite(src.runEnemiesDefeated)

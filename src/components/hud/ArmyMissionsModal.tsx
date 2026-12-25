@@ -216,13 +216,21 @@ export function ArmyMissionsModal({
 
         {/* Progressive Missions List */}
         <div className="mt-4 space-y-2.5">
+          {hud.missionOfDay && (
+            <p className="text-xs text-[#cbbfa8]">
+              Cada día trae una misión. La batalla empieza cuando la cumplas. Si algo sale mal, puedes repetir el día desde
+              la pausa.
+            </p>
+          )}
           {hud.missions.map((m) => (
             <div
               key={m.id}
               className={`rounded-lg border p-3.5 ${
                 m.completed
                   ? 'bg-[#112018] border-[#4ade80]/35'
-                  : m.unlocked
+                  : m.id === hud.missionOfDay?.id
+                    ? 'bg-[#221a0c] border-[#facc15]/70'
+                    : m.unlocked
                     ? 'bg-[#12161d] border-[#d6b370]/28'
                     : 'bg-[#0f1319] border-white/10 opacity-65'
               }`}
@@ -238,6 +246,11 @@ export function ArmyMissionsModal({
                       <Flame className="w-4 h-4 text-[#f59e0b] shrink-0" aria-hidden="true" />
                     )}
                     <h3 className="text-sm font-bold text-[#fbf5e8]">{m.title}</h3>
+                    {!hud.isInfinite && (
+                      <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-[#2c2413] text-[#fde68a]">
+                        {m.id === hud.missionOfDay?.id ? 'Hoy' : `Día ${m.unlockNight}`}
+                      </span>
+                    )}
                     <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-[#1d2430] text-[#f0c76e]">
                       {m.locationLabel}
                     </span>

@@ -2,7 +2,7 @@ import type { CaveChamber, CaveEntranceLayout, CaveSystemLayout } from '../types
 import { add, BOSS_CHEST_OFFSET, placeMonsters, withSystem } from './caveRoster';
 import { chamberPoint } from './caveSystem';
 
-// Noche 1 · tres salas · cueva marina en el acantilado, con columnas de hielo.
+// tres salas · cueva marina en el acantilado, con columnas de hielo.
 export function buildCuevaDelAcantilado(cave: CaveEntranceLayout): CaveEntranceLayout {
   const mouth: CaveChamber = { name: 'Boca del acantilado', x: 0, z: 0, rx: 26, rz: 20, rot: -0.2, seed: 0.8 };
   const columns: CaveChamber = { name: 'Galería de las columnas', x: 48, z: -95, rx: 24, rz: 40, rot: -0.45, seed: 2.0 };
@@ -41,7 +41,7 @@ export function buildCuevaDelAcantilado(cave: CaveEntranceLayout): CaveEntranceL
   );
 }
 
-// Noche 3 · cuatro salas (una lateral) · grieta profunda en el Glaciar del Este, con puentes de hielo.
+// cuatro salas (una lateral) · grieta profunda en el Glaciar del Este, con puentes de hielo.
 export function buildGrietaAzul(cave: CaveEntranceLayout): CaveEntranceLayout {
   const rim: CaveChamber = { name: 'Borde de la grieta', x: 0, z: 0, rx: 22, rz: 30, rot: 0.3, seed: 1.5 };
   const frost: CaveChamber = { name: 'Cámara de escarcha', x: 80, z: -50, rx: 20, rz: 16, rot: -0.6, seed: 2.6, kind: 'side' };
@@ -78,7 +78,7 @@ export function buildGrietaAzul(cave: CaveEntranceLayout): CaveEntranceLayout {
   );
 }
 
-// Noche 4 · cuatro salas (una lateral) · túneles azules dentro del Glaciar del Oeste.
+// cuatro salas (una lateral) · túneles azules dentro del Glaciar del Oeste.
 export function buildCuevaDelGlaciar(cave: CaveEntranceLayout): CaveEntranceLayout {
   const entry: CaveChamber = { name: 'Entrada del glaciar', x: 0, z: 0, rx: 28, rz: 22, rot: -0.15, seed: 2.2 };
   const tunnel: CaveChamber = { name: 'Túnel azul', x: -55, z: -90, rx: 24, rz: 44, rot: 0.5, seed: 0.4 };
@@ -121,7 +121,7 @@ export function buildCuevaDelGlaciar(cave: CaveEntranceLayout): CaveEntranceLayo
   );
 }
 
-// Noche 5 · cinco salas (una lateral) · mina de hierro de la Legión, con rieles y forjas.
+// cinco salas (una lateral) · mina de hierro de la Legión, con rieles y forjas.
 export function buildMinaDeLaLegion(cave: CaveEntranceLayout): CaveEntranceLayout {
   const adit: CaveChamber = { name: 'Bocamina', x: 0, z: 0, rx: 28, rz: 22, rot: 0.1, seed: 2.2 };
   const rails: CaveChamber = { name: 'Galería de rieles', x: 70, z: -80, rx: 40, rz: 22, rot: -0.6, seed: 1.3 };

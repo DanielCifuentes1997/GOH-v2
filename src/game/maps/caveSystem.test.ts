@@ -51,51 +51,51 @@ function walkDistances(sys: CaveSystemLayout, from: Vec2) {
   return (p: Vec2) => dist[idx(p.x, p.z)];
 }
 
-test('Esmeralda: tres cuevas de varias salas (3, 4 y 5 según la noche)', () => {
-  const byNight = [...emeraldCaves].sort((a, b) => a.unlockNight - b.unlockNight);
+test('Esmeralda: tres cuevas de varias salas (3, 4 y 5 según el día)', () => {
+  const byDay = [...emeraldCaves].sort((a, b) => a.unlockNight - b.unlockNight);
   assert.deepEqual(
-    byNight.map((c) => [c.name, c.unlockNight, systemOf(c).chambers.length]),
+    byDay.map((c) => [c.name, c.unlockNight, systemOf(c).chambers.length]),
     [
-      ['Fosa Profunda', 1, 3],
-      ['Cámara del Soberano', 3, 4],
-      ['Gruta del Eco', 4, 5],
+      ['Fosa Profunda', 2, 3],
+      ['Cámara del Soberano', 5, 4],
+      ['Gruta del Eco', 7, 5],
     ],
   );
-  for (const c of byNight) assert.equal(systemOf(c).chambers.filter((ch) => ch.kind === 'boss').length, 1);
+  for (const c of byDay) assert.equal(systemOf(c).chambers.filter((ch) => ch.kind === 'boss').length, 1);
   // Las cuevas de las islas siguen siendo la sala clásica.
   for (const biome of ['emerald', 'fjord', 'crater'] as const) {
     assert.ok(getBiomeMapLayout(biome).boatIslands.every((i) => i.caves.every((c) => !c.system)));
   }
 });
 
-test('Fiordo: cuatro cuevas de varias salas (3, 4, 4 y 5 según la noche)', () => {
-  const byNight = [...fiordoCaves].sort((a, b) => a.unlockNight - b.unlockNight);
+test('Fiordo: cuatro cuevas de varias salas', () => {
+  const byDay = [...fiordoCaves].sort((a, b) => a.unlockNight - b.unlockNight);
   assert.deepEqual(
-    byNight.map((c) => [c.name, c.unlockNight, systemOf(c).theme, systemOf(c).chambers.length]),
+    byDay.map((c) => [c.name, c.unlockNight, systemOf(c).theme, systemOf(c).chambers.length]),
     [
-      ['Cueva del Acantilado', 1, 'seacave', 3],
-      ['Grieta Azul', 3, 'crevasse', 4],
-      ['Cueva del Glaciar', 4, 'glacier', 4],
-      ['Mina de la Legión', 5, 'mine', 5],
+      ['Cueva del Acantilado', 2, 'seacave', 3],
+      ['Grieta Azul', 5, 'crevasse', 4],
+      ['Mina de la Legión', 6, 'mine', 5],
+      ['Cueva del Glaciar', 7, 'glacier', 4],
     ],
   );
-  for (const c of byNight) assert.equal(systemOf(c).chambers.filter((ch) => ch.kind === 'boss').length, 1);
+  for (const c of byDay) assert.equal(systemOf(c).chambers.filter((ch) => ch.kind === 'boss').length, 1);
   assert.ok(getBiomeMapLayout('fjord').boatIslands.every((i) => i.caves.every((c) => !c.system)));
 });
 
-test('Cráter: cuatro cuevas de varias salas (3, 4, 4 y 5 según la noche)', () => {
-  const byNight = [...craterCaves].sort((a, b) => a.unlockNight - b.unlockNight);
+test('Cráter: cuatro cuevas de varias salas', () => {
+  const byDay = [...craterCaves].sort((a, b) => a.unlockNight - b.unlockNight);
   assert.deepEqual(
-    byNight.map((c) => [c.name, c.unlockNight, systemOf(c).theme, systemOf(c).chambers.length]),
+    byDay.map((c) => [c.name, c.unlockNight, systemOf(c).theme, systemOf(c).chambers.length]),
     [
-      ['Grieta de Azufre', 1, 'sulfur', 3],
-      ['Tubo de Lava del Oeste', 3, 'lavatube', 4],
-      ['Tubo de Lava del Este', 4, 'lavatube', 4],
-      ['Cámara de Magma', 5, 'magma', 5],
+      ['Grieta de Azufre', 2, 'sulfur', 3],
+      ['Tubo de Lava del Oeste', 5, 'lavatube', 4],
+      ['Cámara de Magma', 6, 'magma', 5],
+      ['Tubo de Lava del Este', 7, 'lavatube', 4],
     ],
   );
-  for (const c of byNight) assert.equal(systemOf(c).chambers.filter((ch) => ch.kind === 'boss').length, 1);
-  assert.ok(systemOf(byNight[2]).river, 'el Tubo de Lava del Este tiene su río de lava');
+  for (const c of byDay) assert.equal(systemOf(c).chambers.filter((ch) => ch.kind === 'boss').length, 1);
+  assert.ok(systemOf(byDay[3]).river, 'el Tubo de Lava del Este tiene su río de lava');
 });
 
 test('las salas son grandes, alargadas e irregulares: ni redondas ni cuadradas', () => {

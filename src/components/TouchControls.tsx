@@ -123,6 +123,7 @@ export function TouchControls({
     onMove(0, 0);
   };
 
+  const missionPending = !!hud.missionOfDay && !hud.missionOfDay.completed;
   const shortInteractLabel = hud.nearbyInteractHint
     ? hud.nearbyInteractHint
         .replace(/^\[[A-Z]\]\s*/i, '')
@@ -252,10 +253,16 @@ export function TouchControls({
           <button
             type="button"
             onClick={onStartNight}
-            aria-label="Iniciar la Batalla"
-            className="goh-btn-primary h-9 rounded-lg px-2.5 text-[11px] font-extrabold flex items-center gap-1"
+            aria-label={missionPending ? 'Batalla: primero cumple la misión de hoy' : 'Iniciar la Batalla'}
+            className={`h-9 rounded-lg px-2.5 text-[11px] font-extrabold flex items-center gap-1 ${
+              missionPending ? 'goh-btn-secondary opacity-70' : 'goh-btn-primary'
+            }`}
           >
-            <Bell className="w-3.5 h-3.5" aria-hidden="true" />
+            {missionPending ? (
+              <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+            ) : (
+              <Bell className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
             <span>Batalla</span>
           </button>
         )}

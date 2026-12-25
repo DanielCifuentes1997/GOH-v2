@@ -216,5 +216,5 @@ test('Fiordo: misiones con los lugares del fiordo y cuevas que se abren la misma
     assert.equal(cave.unlockNight, m.unlockNight, `${cave.name}: la cueva y su misión se abren en noches distintas`);
   }
   assert.equal(missions.find((m) => m.id === 'm_cave_north')?.title, 'Incursión a la Cueva del Acantilado');
-  assert.equal(layout.caves.find((c) => c.id === 'cave_mine')?.unlockNight, 5);
+  assert.equal(layout.caves.find((c) => c.id === 'cave_mine')?.unlockNight, 6);
 });

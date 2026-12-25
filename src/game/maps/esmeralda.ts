@@ -114,7 +114,7 @@ export function buildEsmeraldaLayout(): BiomeMapLayout {
     relocateZone(zone('zone_ravine'), { x: -90, z: -280 }, { id: 'zone_plateau_pass', name: 'Paso de la Meseta' }),
   ];
 
-  // Noche 1 la Fosa (cerca del castillo), noche 3 la Cámara (pantano), noche 4 la Gruta (bajo la fortaleza).
+  // De la más fácil a la más dura: la Fosa (cerca del castillo), la Cámara (pantano) y la Gruta (bajo la fortaleza).
   const easy = cave('cave_north');
   const mid = cave('cave_east');
   const hard = cave('cave_abyss');

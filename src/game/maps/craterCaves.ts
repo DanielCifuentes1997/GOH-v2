@@ -2,7 +2,7 @@ import type { CaveChamber, CaveEntranceLayout, CaveSystemLayout } from '../types
 import { add, BOSS_CHEST_OFFSET, placeMonsters, withSystem } from './caveRoster';
 import { chamberPoint } from './caveSystem';
 
-// Noche 1 · tres salas · grieta de vapores en la costa, con cristales y aguas de azufre.
+// tres salas · grieta de vapores en la costa, con cristales y aguas de azufre.
 export function buildGrietaDeAzufre(cave: CaveEntranceLayout): CaveEntranceLayout {
   const vents: CaveChamber = { name: 'Boca de los vapores', x: 0, z: 0, rx: 27, rz: 20, rot: 0.25, seed: 1.4 };
   const crystals: CaveChamber = { name: 'Galería de cristales', x: -50, z: -92, rx: 24, rz: 41, rot: 0.42, seed: 2.7 };
@@ -41,7 +41,7 @@ export function buildGrietaDeAzufre(cave: CaveEntranceLayout): CaveEntranceLayou
   );
 }
 
-// Noche 3 · cuatro salas (una lateral) · tubo que dejó la lava al enfriarse en la ladera oeste.
+// cuatro salas (una lateral) · tubo que dejó la lava al enfriarse en la ladera oeste.
 export function buildTuboDeLavaOeste(cave: CaveEntranceLayout): CaveEntranceLayout {
   const mouth: CaveChamber = { name: 'Boca del tubo', x: 0, z: 0, rx: 23, rz: 30, rot: -0.3, seed: 2.1 };
   const bubble: CaveChamber = { name: 'Burbuja de basalto', x: -82, z: -48, rx: 21, rz: 16, rot: 0.6, seed: 0.9, kind: 'side' };
@@ -79,7 +79,7 @@ export function buildTuboDeLavaOeste(cave: CaveEntranceLayout): CaveEntranceLayo
   );
 }
 
-// Noche 4 · cuatro salas (una lateral) · tubo de la ladera este, con un río de lava todavía activo.
+// cuatro salas (una lateral) · tubo de la ladera este, con un río de lava todavía activo.
 export function buildTuboDeLavaEste(cave: CaveEntranceLayout): CaveEntranceLayout {
   const mouth: CaveChamber = { name: 'Boca ardiente', x: 0, z: 0, rx: 28, rz: 22, rot: 0.15, seed: 3.2 };
   const tube: CaveChamber = { name: 'Tubo del río', x: 55, z: -90, rx: 24, rz: 44, rot: -0.5, seed: 1.1 };
@@ -127,7 +127,7 @@ export function buildTuboDeLavaEste(cave: CaveEntranceLayout): CaveEntranceLayou
   );
 }
 
-// Noche 5 · cinco salas (una lateral) · el corazón del volcán, bajo la fortaleza, con pozas de magma.
+// cinco salas (una lateral) · el corazón del volcán, bajo la fortaleza, con pozas de magma.
 export function buildCamaraDeMagma(cave: CaveEntranceLayout): CaveEntranceLayout {
   const throat: CaveChamber = { name: 'Garganta del volcán', x: 0, z: 0, rx: 28, rz: 22, rot: -0.1, seed: 1.2 };
   const vents: CaveChamber = { name: 'Galería de las fumarolas', x: -70, z: -80, rx: 40, rz: 22, rot: 0.6, seed: 2.9 };

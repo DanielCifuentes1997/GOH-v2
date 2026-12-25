@@ -157,7 +157,7 @@ test('Esmeralda: misiones con el orden del mapa nuevo y cuevas que se abren la m
   }
   const fosa = layout.caves.find((c) => c.id === 'cave_east');
   assert.equal(fosa?.name, 'Fosa Profunda');
-  assert.equal(fosa?.unlockNight, 1);
+  assert.equal(fosa?.unlockNight, 2);
   assert.deepEqual(
     getMissions('fjord').map((m) => m.id),
     MISSIONS.map((m) => m.id),

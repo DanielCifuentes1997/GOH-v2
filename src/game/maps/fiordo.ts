@@ -200,7 +200,7 @@ export function buildFiordoLayout(): BiomeMapLayout {
     relocateZone(zone('zone_shadow_woods'), { x: 215, z: -245 }, { id: 'zone_east_bridge', name: 'Fuerte del Puente Este' }),
   ];
 
-  // Cada cueva conserva su fuerza y la noche de su misión; la mina (noche 5) es nueva y toma la fuerza de la más dura.
+  // Cada cueva conserva su fuerza; la mina es nueva y toma la fuerza de la más dura.
   const easy = cave('cave_north');
   const mid = cave('cave_east');
   const hard = cave('cave_abyss');

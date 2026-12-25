@@ -415,6 +415,7 @@ export default function App() {
           onOpenArmory={() => setShowArmory(true)}
           onOpenCodex={() => setShowCodex(true)}
           onRestart={() => handleStartBiome(hud.biomeId, hud.isInfinite)}
+          onRepeatDay={hud.canRepeatDay ? () => engineRef.current?.retryCurrentDay() : undefined}
           onOpenControls={() => setShowControls(true)}
           onReturnTitle={() => {
             setMissionsOpen(false);

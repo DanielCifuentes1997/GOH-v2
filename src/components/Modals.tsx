@@ -15,7 +15,8 @@ import {
   Trophy,
   X,
 } from 'lucide-react';
-import { BIOME_ORDER, DIFFICULTIES, MISSIONS } from '../game/config';
+import { useState } from 'react';
+import { BIOME_ORDER, DIFFICULTIES, getMissions } from '../game/config';
 import { getControlKeyLabels } from '../game/rules';
 import type { BiomeId, ControlScheme, RunStats } from '../game/types';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -325,6 +326,8 @@ interface PauseModalProps {
   onOpenArmory: () => void;
   onOpenCodex: () => void;
   onRestart: () => void;
+  // Sin valor cuando el día no se puede repetir (al amanecer o con la partida ganada).
+  onRepeatDay?: () => void;
   onOpenControls: () => void;
   onReturnTitle: () => void;
 }
@@ -341,9 +344,12 @@ export function PauseModal({
   onOpenArmory,
   onOpenCodex,
   onRestart,
+  onRepeatDay,
   onOpenControls,
   onReturnTitle,
 }: PauseModalProps) {
+  const [confirming, setConfirming] = useState<'repeat' | 'restart' | null>(null);
+
   return (
     <div
       data-modal-open="true"
@@ -388,8 +394,50 @@ export function PauseModal({
             <span>Continuar Partida</span>
           </button>
 
+          {confirming && (
+            <div
+              data-testid="pause-confirm"
+              className="rounded-lg bg-[#1d1710] border border-[#f0c76e]/50 px-3 py-2.5 space-y-2 text-center"
+            >
+              <p className="text-xs text-[#f4eee1]">
+                {confirming === 'repeat'
+                  ? `Vuelves al amanecer del Día ${night} con el oro, las tropas, los edificios, los cofres y los enemigos como estaban. Pierdes lo que hiciste hoy.`
+                  : 'Empiezas la campaña desde el Día 1 y pierdes todo el avance de esta partida.'}
+              </p>
+              <div className="grid grid-cols-2 gap-1.5 sm:gap-2">
+                <button
+                  type="button"
+                  data-testid="pause-confirm-yes"
+                  onClick={confirming === 'repeat' ? onRepeatDay : onRestart}
+                  className="goh-btn-primary rounded-lg px-3 py-2 text-xs font-bold cursor-pointer"
+                >
+                  {confirming === 'repeat' ? `Sí, repetir el Día ${night}` : 'Sí, empezar de cero'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirming(null)}
+                  className="goh-btn-secondary rounded-lg px-3 py-2 text-xs font-semibold cursor-pointer"
+                >
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Compact 2-Column Action Grid so ALL options stay visible on landscape phone */}
-          <div className="grid grid-cols-2 gap-1.5 sm:gap-2">
+          <div className={`${confirming ? 'hidden' : 'grid'} grid-cols-2 gap-1.5 sm:gap-2`}>
+            {onRepeatDay && (
+              <button
+                type="button"
+                data-testid="pause-repeat-day-btn"
+                onClick={() => setConfirming('repeat')}
+                className="goh-btn-secondary col-span-2 rounded-lg px-3 py-2 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5 text-[#facc15] shrink-0" aria-hidden="true" />
+                <span className="truncate">Repetir el Día {night}</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={onOpenArmory}
@@ -431,7 +479,7 @@ export function PauseModal({
 
             <button
               type="button"
-              onClick={onRestart}
+              onClick={() => setConfirming('restart')}
               className="goh-btn-secondary rounded-lg px-3 py-2 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5 text-[#f0c76e] shrink-0" aria-hidden="true" />
@@ -575,7 +623,7 @@ export function OutcomeModal({
             <div className="rounded-lg bg-[#11151b] border border-white/10 p-2 text-center">
               <div className="text-[10px] text-[#a99f8d]">Misiones</div>
               <div className="font-mono-num text-sm sm:text-base font-bold text-[#93c5fd]">
-                {stats.missionsCompleted}/{MISSIONS.length}
+                {stats.missionsCompleted}/{getMissions(stats.biomeId).length}
               </div>
             </div>
             <div className="rounded-lg bg-[#11151b] border border-white/10 p-2 text-center">

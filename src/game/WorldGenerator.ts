@@ -2095,6 +2095,16 @@ export class WorldGenerator {
     }
   }
 
+  // Sin lista (partidas guardadas antiguas) todas las minas quedan llenas.
+  public restoreResourceNodes(hits: number[] | undefined): void {
+    this.resourceNodes.forEach((n, i) => {
+      n.hitsLeft = Math.min(n.maxHits, hits?.[i] ?? n.maxHits);
+      n.group.visible = n.hitsLeft > 0;
+      n.group.scale.set(1, 1, 1);
+      n.hitBounce = 0;
+    });
+  }
+
   public getCaveById(id: string): WorldCave | undefined {
     return this.caves.find((c) => c.layout.id === id);
   }

@@ -342,6 +342,26 @@ export function MinimapCanvas({ data, compact = false }: MinimapCanvasProps) {
       ctx.restore();
     }
 
+    // Destino de la misión de hoy; si está lejos se pega al borde, en su dirección
+    if (data.missionTarget) {
+      const dx = toPx(data.missionTarget.x) - half;
+      const dy = toPy(data.missionTarget.z) - half;
+      const reach = Math.max(1, Math.hypot(dx, dy) / (half - 12));
+      const mx = half + dx / reach;
+      const my = half + dy / reach;
+      ctx.beginPath();
+      ctx.arc(mx, my, 7, 0, Math.PI * 2);
+      ctx.fillStyle = '#facc15';
+      ctx.fill();
+      ctx.strokeStyle = '#1b1407';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.fillStyle = '#1b1407';
+      ctx.font = '800 11px "Plus Jakarta Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('!', mx, my + 4);
+    }
+
     // Draw Hero marker on top
     const hero = data.entities.find((e) => e.kind === 'hero');
     if (hero) {

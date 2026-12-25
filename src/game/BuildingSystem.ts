@@ -639,10 +639,11 @@ export class BuildingSystem {
     }
   }
 
-  // Rehace las tropas del edificio con la plantilla de su nivel. Las tropas vivas se conservan siempre, aunque
+  // Rehace las tropas del edificio con la plantilla de su nivel. Las tropas vivas se conservan siempre y siguen donde están, aunque
   // falten suministros; las que faltan solo se crean si hay suministros libres. Devuelve true si faltaron.
   private refreshArmyUnits(slot: FoundationSlot): boolean {
-    const aliveTypes = slot.soldiers.filter((s) => s.alive).map((s) => s.unitType);
+    const survivors = slot.soldiers.filter((s) => s.alive);
+    const aliveTypes = survivors.map((s) => s.unitType);
     const currentUsage = aliveTypes.reduce((acc, t) => acc + getAllyUnitStatsForLevel(t, slot.level).supplyCost, 0);
     for (const s of slot.soldiers) {
       this.removeSoldierModel(s);
@@ -700,8 +701,16 @@ export class BuildingSystem {
       const sz = slot.pos.z + Math.cos(outAngle) * 3.6 + perpZ * spread;
       const sy = groundHeightAt(sx, sz, this.biomeId);
 
+      const k = survivors.findIndex((s) => s.unitType === unitType);
+      const before = k >= 0 ? survivors.splice(k, 1)[0] : null;
+
       const mesh = createAllyUnitModel(unitType, slot.level);
       mesh.position.set(sx, sy, sz);
+      if (before) {
+        mesh.position.copy(before.pos);
+        mesh.rotation.y = before.mesh.rotation.y;
+        mesh.visible = before.mesh.visible;
+      }
       this.soldiersRoot.add(mesh);
 
       slot.soldiers.push({
@@ -710,7 +719,7 @@ export class BuildingSystem {
         level: slot.level,
         homeFoundationId: slot.id,
         homePos: new THREE.Vector3(sx, sy, sz),
-        pos: new THREE.Vector3(sx, sy, sz),
+        pos: before ? before.pos.clone() : new THREE.Vector3(sx, sy, sz),
         hp: unitStats.maxHp,
         maxHp: unitStats.maxHp,
         damage: unitStats.damage,
@@ -727,11 +736,11 @@ export class BuildingSystem {
         alive: true,
         mesh,
         patrolAngle: i * 1.8,
-        locationKey: 'main',
-        isExpedition: false,
-        onWall: false,
-        wallPost: null,
-        wallRally: null,
+        locationKey: before?.locationKey ?? 'main',
+        isExpedition: before?.isExpedition ?? false,
+        onWall: before?.onWall ?? false,
+        wallPost: before?.wallPost ?? null,
+        wallRally: before?.wallRally ?? null,
       });
     });
 
@@ -800,12 +809,9 @@ export class BuildingSystem {
     const alive = this.getAllAliveSoldiers();
     for (const type of ALLY_UNIT_ORDER) {
       const ofType = alive.filter((s) => s.unitType === type);
-      // Prioritize keeping troops already in the current location at the front
-      ofType.sort((a, b) => {
-        const aHere = a.locationKey === currentLocationKey ? 0 : 1;
-        const bHere = b.locationKey === currentLocationKey ? 0 : 1;
-        return aHere - bHere;
-      });
+      // Primero las que están en este lugar y, entre ellas, las que ya iban en la escolta
+      const rank = (s: AlliedSoldier) => (s.locationKey === currentLocationKey ? 0 : 2) + (s.isExpedition ? 0 : 1);
+      ofType.sort((a, b) => rank(a) - rank(b));
       if (this.squadDesiredByType[type] > ofType.length) {
         this.squadDesiredByType[type] = ofType.length;
       }

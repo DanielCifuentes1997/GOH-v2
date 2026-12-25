@@ -2,7 +2,7 @@ import type { CaveChamber, CaveEntranceLayout, CaveSystemLayout } from '../types
 import { add, BOSS_CHEST_OFFSET, placeMonsters, withSystem } from './caveRoster';
 import { chamberPoint } from './caveSystem';
 
-// Noche 1 · tres salas · cenote: pozo con luz, túnel inundado, galería de estalactitas y lago del jefe.
+// tres salas · cenote: pozo con luz, túnel inundado, galería de estalactitas y lago del jefe.
 export function buildFosaProfunda(cave: CaveEntranceLayout): CaveEntranceLayout {
   const cenote: CaveChamber = { name: 'Fondo del cenote', x: 0, z: 0, rx: 30, rz: 24, rot: 0.25, seed: 0.3 };
   const gallery: CaveChamber = { name: 'Galería de estalactitas', x: -62, z: -105, rx: 22, rz: 42, rot: 0.55, seed: 1.7 };
@@ -44,7 +44,7 @@ export function buildFosaProfunda(cave: CaveEntranceLayout): CaveEntranceLayout 
   );
 }
 
-// Noche 3 · cuatro salas (una lateral) · cripta entre raíces: osario, salón de estatuas y tumba del rey.
+// cuatro salas (una lateral) · cripta entre raíces: osario, salón de estatuas y tumba del rey.
 export function buildCamaraDelSoberano(cave: CaveEntranceLayout): CaveEntranceLayout {
   const roots: CaveChamber = { name: 'Raíces del árbol', x: 0, z: 0, rx: 28, rz: 24, rot: 0.2, seed: 0.9 };
   const ossuary: CaveChamber = { name: 'Osario', x: -88, z: -60, rx: 22, rz: 16, rot: 0.7, seed: 2.1, kind: 'side' };
@@ -81,7 +81,7 @@ export function buildCamaraDelSoberano(cave: CaveEntranceLayout): CaveEntranceLa
   );
 }
 
-// Noche 4 · cinco salas (una lateral) · caliza con río: boca, río, galería del eco, cascada y corazón.
+// cinco salas (una lateral) · caliza con río: boca, río, galería del eco, cascada y corazón.
 export function buildGrutaDelEco(cave: CaveEntranceLayout): CaveEntranceLayout {
   const mouth: CaveChamber = { name: 'Boca de la gruta', x: 0, z: 0, rx: 22, rz: 30, rot: -0.3, seed: 0.6 };
   const river: CaveChamber = { name: 'Río subterráneo', x: -30, z: -105, rx: 36, rz: 30, rot: 0.4, seed: 1.2 };

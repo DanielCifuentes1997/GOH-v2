@@ -252,9 +252,9 @@
       "emerald": {
         "id": "emerald",
         "name": "Isla Esmeralda",
-        "subtitle": "Clanes del Colmillo · Batalla final desde el día 5",
+        "subtitle": "Clanes del Colmillo · Batalla final desde el día 9",
         "factionId": "fang_clans",
-        "nights": 5,
+        "nights": 9,
         "bossType": "boss_golem",
         "bossName": "Gorr, el Rey Colmillo",
         "description": "Territorio de los Clanes del Colmillo: hostigadores de jabalinas, berserkers salvajes y chamanes curadores. Destruye la fortaleza de Gorr, el Rey Colmillo, para conquistar la isla.",
@@ -289,9 +289,9 @@
       "fjord": {
         "id": "fjord",
         "name": "Fiordo Helado",
-        "subtitle": "Legión de Hierro · Batalla final desde el día 6",
+        "subtitle": "Legión de Hierro · Batalla final desde el día 9",
         "factionId": "iron_legion",
-        "nights": 6,
+        "nights": 9,
         "bossType": "boss_titan",
         "bossName": "El Tribuno de Hierro",
         "description": "Bastión de la Legión de Hierro: escuderos que bloquean flechas, ballesteros disciplinados y arietes de asedio. Destruye la fortaleza de El Tribuno de Hierro para conquistar el fiordo.",
@@ -326,9 +326,9 @@
       "crater": {
         "id": "crater",
         "name": "Cráter Ceniza",
-        "subtitle": "Culto de la Ceniza · Batalla final desde el día 7",
+        "subtitle": "Culto de la Ceniza · Batalla final desde el día 10",
         "factionId": "ash_cult",
-        "nights": 7,
+        "nights": 10,
         "bossType": "boss_obsidian",
         "bossName": "La Señora de la Ceniza",
         "description": "Dominio del Culto de la Ceniza: pirómanos explosivos, magos oscuros, espectros y chamanes abisales. Destruye la fortaleza de La Señora de la Ceniza para conquistar el cráter.",
@@ -1556,7 +1556,7 @@
         "id": "m_cave_north",
         "title": "Incursión a la Gran Gruta del Eco",
         "description": "Reúne un ejército, cruza a las Tierras Salvajes del Norte y limpia la Gruta del Eco.",
-        "unlockNight": 1,
+        "unlockNight": 2,
         "locationLabel": "Cueva · Tierras Salvajes",
         "targetKind": "cave_clear",
         "targetId": "cave_north",
@@ -1567,7 +1567,7 @@
         "id": "m_main_boss_chest",
         "title": "Asalto al Bastión del Coloso",
         "description": "Adéntrate con escolta en los Dominios Oscuros del Sureste, vence al Coloso y abre su Cofre de Jefe.",
-        "unlockNight": 2,
+        "unlockNight": 3,
         "locationLabel": "Dominios Oscuros · Sureste",
         "targetKind": "chest",
         "targetId": "chest_5",
@@ -1577,8 +1577,8 @@
       {
         "id": "m_island_smuggler",
         "title": "Expedición: Isla del Contrabandista",
-        "description": "Zarpa desde el puerto sur (Día 2+) hacia la inmensa isla corsaria y conquista todos sus cofres.",
-        "unlockNight": 2,
+        "description": "Zarpa desde el puerto sur hacia la inmensa isla corsaria y conquista todos sus cofres.",
+        "unlockNight": 4,
         "locationLabel": "Barco · Isla del Contrabandista",
         "targetKind": "island_clear",
         "targetId": "island_smuggler",
@@ -1588,8 +1588,8 @@
       {
         "id": "m_cave_deep",
         "title": "Purga de la Fosa Profunda",
-        "description": "Desde el Día 3, lleva ejército combinado a la Fosa Profunda en el Este y derrota a su Titán.",
-        "unlockNight": 3,
+        "description": "Lleva ejército combinado a la Fosa Profunda en el Este y derrota a su Titán.",
+        "unlockNight": 5,
         "locationLabel": "Cueva · Fosa Profunda",
         "targetKind": "cave_clear",
         "targetId": "cave_east",
@@ -1600,7 +1600,7 @@
         "id": "m_dark_citadel",
         "title": "Conquista de la Ciudadela del Abismo",
         "description": "Cruza hasta el extremo Noroeste de los Dominios Oscuros con tu ejército completo y derrota al Señor de Guerra.",
-        "unlockNight": 3,
+        "unlockNight": 6,
         "locationLabel": "Dominios Oscuros · Noroeste",
         "targetKind": "chest",
         "targetId": "chest_6",
@@ -1610,8 +1610,8 @@
       {
         "id": "m_cave_abyss",
         "title": "Cámara del Soberano Oscuro",
-        "description": "Desde el Día 4, incursiona en la colosal caverna abisal del borde sur-oeste y elimina a sus guardianes.",
-        "unlockNight": 4,
+        "description": "Incursiona en la colosal caverna abisal del borde sur-oeste y elimina a sus guardianes.",
+        "unlockNight": 7,
         "locationLabel": "Cueva · Dominios Oscuros",
         "targetKind": "cave_clear",
         "targetId": "cave_abyss",
@@ -1621,8 +1621,8 @@
       {
         "id": "m_island_relic",
         "title": "Conquista de la Isla de la Reliquia",
-        "description": "Navega desde el Día 4 hacia la gran isla ancestral, vence a su Emperador y domina sus campamentos.",
-        "unlockNight": 4,
+        "description": "Navega hacia la gran isla ancestral, vence a su Emperador y domina sus campamentos.",
+        "unlockNight": 8,
         "locationLabel": "Barco · Isla de la Reliquia",
         "targetKind": "island_clear",
         "targetId": "island_relic",
@@ -2803,7 +2803,7 @@
           "id": "cave_north",
           "name": "Gruta del Eco",
           "parentLocation": "main",
-          "unlockNight": 4,
+          "unlockNight": 7,
           "entrancePos": {
             "x": -215,
             "z": -235
@@ -3211,7 +3211,7 @@
           "id": "cave_east",
           "name": "Fosa Profunda",
           "parentLocation": "main",
-          "unlockNight": 1,
+          "unlockNight": 2,
           "entrancePos": {
             "x": -140,
             "z": -15
@@ -3524,7 +3524,7 @@
           "id": "cave_abyss",
           "name": "Cámara del Soberano",
           "parentLocation": "main",
-          "unlockNight": 3,
+          "unlockNight": 5,
           "entrancePos": {
             "x": -325,
             "z": -10
@@ -3862,7 +3862,7 @@
         {
           "id": "island_smuggler",
           "name": "Isla del Contrabandista",
-          "unlockNight": 2,
+          "unlockNight": 4,
           "difficultyLabel": "Gran Isla · Riesgo Alto (Ejército 5+)",
           "description": "Inmensa isla corsaria con 5 campamentos de botín, Jefe Coloso y 2 cavernas subterráneas.",
           "center": {
@@ -4121,7 +4121,7 @@
               "id": "cave_smug_1",
               "name": "Cueva del Naufragio",
               "parentLocation": "island_smuggler",
-              "unlockNight": 2,
+              "unlockNight": 4,
               "entrancePos": {
                 "x": -24,
                 "z": -64
@@ -4225,7 +4225,7 @@
               "id": "cave_smug_2",
               "name": "Gruta de los Corsarios",
               "parentLocation": "island_smuggler",
-              "unlockNight": 3,
+              "unlockNight": 4,
               "entrancePos": {
                 "x": 38,
                 "z": 68
@@ -4340,7 +4340,7 @@
         {
           "id": "island_relic",
           "name": "Isla de la Reliquia",
-          "unlockNight": 4,
+          "unlockNight": 8,
           "difficultyLabel": "Gran Isla · Riesgo Extremo (Ejército 8+)",
           "description": "Colosal fortaleza ancestral sin castillo. Repleta de jefes guardianes, 5 cofres épicos/legendarios y 2 cavernas abisales.",
           "center": {
@@ -4608,7 +4608,7 @@
               "id": "cave_rel_1",
               "name": "Catacumbas Antiguas",
               "parentLocation": "island_relic",
-              "unlockNight": 4,
+              "unlockNight": 8,
               "entrancePos": {
                 "x": 24,
                 "z": -72
@@ -4712,7 +4712,7 @@
               "id": "cave_rel_2",
               "name": "Santuario del Abismo",
               "parentLocation": "island_relic",
-              "unlockNight": 5,
+              "unlockNight": 8,
               "entrancePos": {
                 "x": -34,
                 "z": 74
@@ -5776,7 +5776,7 @@
           "id": "cave_north",
           "name": "Cueva del Acantilado",
           "parentLocation": "main",
-          "unlockNight": 1,
+          "unlockNight": 2,
           "entrancePos": {
             "x": 130,
             "z": 10
@@ -6063,7 +6063,7 @@
           "id": "cave_east",
           "name": "Grieta Azul",
           "parentLocation": "main",
-          "unlockNight": 3,
+          "unlockNight": 5,
           "entrancePos": {
             "x": 105,
             "z": -375
@@ -6383,7 +6383,7 @@
           "id": "cave_abyss",
           "name": "Cueva del Glaciar",
           "parentLocation": "main",
-          "unlockNight": 4,
+          "unlockNight": 7,
           "entrancePos": {
             "x": -150,
             "z": -355
@@ -6717,7 +6717,7 @@
           "id": "cave_mine",
           "name": "Mina de la Legión",
           "parentLocation": "main",
-          "unlockNight": 5,
+          "unlockNight": 6,
           "entrancePos": {
             "x": 10,
             "z": -370
@@ -7079,7 +7079,7 @@
         {
           "id": "island_smuggler",
           "name": "Isla del Contrabandista",
-          "unlockNight": 2,
+          "unlockNight": 4,
           "difficultyLabel": "Gran Isla · Riesgo Alto (Ejército 5+)",
           "description": "Inmensa isla corsaria con 5 campamentos de botín, Jefe Coloso y 2 cavernas subterráneas.",
           "center": {
@@ -7338,7 +7338,7 @@
               "id": "cave_smug_1",
               "name": "Cueva del Naufragio",
               "parentLocation": "island_smuggler",
-              "unlockNight": 2,
+              "unlockNight": 4,
               "entrancePos": {
                 "x": -24,
                 "z": -64
@@ -7442,7 +7442,7 @@
               "id": "cave_smug_2",
               "name": "Gruta de los Corsarios",
               "parentLocation": "island_smuggler",
-              "unlockNight": 3,
+              "unlockNight": 4,
               "entrancePos": {
                 "x": 38,
                 "z": 68
@@ -7561,7 +7561,7 @@
         {
           "id": "island_relic",
           "name": "Isla de la Reliquia",
-          "unlockNight": 4,
+          "unlockNight": 8,
           "difficultyLabel": "Gran Isla · Riesgo Extremo (Ejército 8+)",
           "description": "Colosal fortaleza ancestral sin castillo. Repleta de jefes guardianes, 5 cofres épicos/legendarios y 2 cavernas abisales.",
           "center": {
@@ -7829,7 +7829,7 @@
               "id": "cave_rel_1",
               "name": "Catacumbas Antiguas",
               "parentLocation": "island_relic",
-              "unlockNight": 4,
+              "unlockNight": 8,
               "entrancePos": {
                 "x": 24,
                 "z": -72
@@ -7933,7 +7933,7 @@
               "id": "cave_rel_2",
               "name": "Santuario del Abismo",
               "parentLocation": "island_relic",
-              "unlockNight": 5,
+              "unlockNight": 8,
               "entrancePos": {
                 "x": -34,
                 "z": 74
@@ -9169,7 +9169,7 @@
           "id": "cave_north",
           "name": "Grieta de Azufre",
           "parentLocation": "main",
-          "unlockNight": 1,
+          "unlockNight": 2,
           "entrancePos": {
             "x": -160,
             "z": 20
@@ -9456,7 +9456,7 @@
           "id": "cave_east",
           "name": "Tubo de Lava del Oeste",
           "parentLocation": "main",
-          "unlockNight": 3,
+          "unlockNight": 5,
           "entrancePos": {
             "x": -150,
             "z": -400
@@ -9776,7 +9776,7 @@
           "id": "cave_abyss",
           "name": "Tubo de Lava del Este",
           "parentLocation": "main",
-          "unlockNight": 4,
+          "unlockNight": 7,
           "entrancePos": {
             "x": 150,
             "z": -385
@@ -10131,7 +10131,7 @@
           "id": "cave_magma",
           "name": "Cámara de Magma",
           "parentLocation": "main",
-          "unlockNight": 5,
+          "unlockNight": 6,
           "entrancePos": {
             "x": 45,
             "z": -338
@@ -10515,7 +10515,7 @@
         {
           "id": "island_smuggler",
           "name": "Isla del Contrabandista",
-          "unlockNight": 2,
+          "unlockNight": 4,
           "difficultyLabel": "Gran Isla · Riesgo Alto (Ejército 5+)",
           "description": "Inmensa isla corsaria con 5 campamentos de botín, Jefe Coloso y 2 cavernas subterráneas.",
           "center": {
@@ -10774,7 +10774,7 @@
               "id": "cave_smug_1",
               "name": "Cueva del Naufragio",
               "parentLocation": "island_smuggler",
-              "unlockNight": 2,
+              "unlockNight": 4,
               "entrancePos": {
                 "x": -24,
                 "z": -64
@@ -10878,7 +10878,7 @@
               "id": "cave_smug_2",
               "name": "Gruta de los Corsarios",
               "parentLocation": "island_smuggler",
-              "unlockNight": 3,
+              "unlockNight": 4,
               "entrancePos": {
                 "x": 38,
                 "z": 68
@@ -10983,7 +10983,7 @@
         {
           "id": "island_relic",
           "name": "Isla de la Reliquia",
-          "unlockNight": 4,
+          "unlockNight": 8,
           "difficultyLabel": "Gran Isla · Riesgo Extremo (Ejército 8+)",
           "description": "Colosal fortaleza ancestral sin castillo. Repleta de jefes guardianes, 5 cofres épicos/legendarios y 2 cavernas abisales.",
           "center": {
@@ -11251,7 +11251,7 @@
               "id": "cave_rel_1",
               "name": "Catacumbas Antiguas",
               "parentLocation": "island_relic",
-              "unlockNight": 4,
+              "unlockNight": 8,
               "entrancePos": {
                 "x": 24,
                 "z": -72
@@ -11355,7 +11355,7 @@
               "id": "cave_rel_2",
               "name": "Santuario del Abismo",
               "parentLocation": "island_relic",
-              "unlockNight": 5,
+              "unlockNight": 8,
               "entrancePos": {
                 "x": -34,
                 "z": 74
@@ -11489,7 +11489,7 @@
         {
           "id": "island_ash",
           "name": "Isla de la Ceniza Negra",
-          "unlockNight": 5,
+          "unlockNight": 9,
           "difficultyLabel": "Gran Isla · Riesgo Extremo (Ejército 10+)",
           "description": "Isla de roca negra al norte del volcán, en medio del mar de lava. El Culto guarda ahí sus reliquias y dos cavernas.",
           "center": {
@@ -11757,7 +11757,7 @@
               "id": "cave_ash_1",
               "name": "Cripta del Culto",
               "parentLocation": "island_ash",
-              "unlockNight": 4,
+              "unlockNight": 9,
               "entrancePos": {
                 "x": 72,
                 "z": 24
@@ -11861,7 +11861,7 @@
               "id": "cave_ash_2",
               "name": "Abismo de la Ceniza",
               "parentLocation": "island_ash",
-              "unlockNight": 5,
+              "unlockNight": 9,
               "entrancePos": {
                 "x": -74,
                 "z": -34
@@ -13567,7 +13567,7 @@
             "groups": [
               {
                 "type": "goblin",
-                "count": 7,
+                "count": 6,
                 "portalIndex": 1,
                 "delayBetween": 0.75
               },
@@ -13579,21 +13579,9 @@
               },
               {
                 "type": "orc",
-                "count": 4,
-                "portalIndex": 1,
-                "delayBetween": 0.9700000000000001
-              },
-              {
-                "type": "berserker",
                 "count": 3,
                 "portalIndex": 1,
-                "delayBetween": 0.85
-              },
-              {
-                "type": "shaman",
-                "count": 1,
-                "portalIndex": 0,
-                "delayBetween": 1.35
+                "delayBetween": 0.9700000000000001
               }
             ],
             "crownReward": 8,
@@ -13606,25 +13594,25 @@
             "groups": [
               {
                 "type": "goblin",
-                "count": 8,
+                "count": 7,
                 "portalIndex": 2,
                 "delayBetween": 0.7
               },
               {
                 "type": "skirmisher",
-                "count": 7,
+                "count": 5,
                 "portalIndex": 0,
                 "delayBetween": 0.88
               },
               {
                 "type": "orc",
-                "count": 5,
+                "count": 4,
                 "portalIndex": 2,
                 "delayBetween": 0.93
               },
               {
                 "type": "berserker",
-                "count": 4,
+                "count": 3,
                 "portalIndex": 1,
                 "delayBetween": 0.85
               },
@@ -13633,12 +13621,6 @@
                 "count": 1,
                 "portalIndex": 0,
                 "delayBetween": 1.35
-              },
-              {
-                "type": "brute",
-                "count": 1,
-                "portalIndex": 2,
-                "delayBetween": 1.55
               }
             ],
             "crownReward": 10,
@@ -13651,21 +13633,150 @@
             "groups": [
               {
                 "type": "goblin",
-                "count": 10,
+                "count": 8,
                 "portalIndex": 0,
                 "delayBetween": 0.6499999999999999
               },
               {
                 "type": "skirmisher",
-                "count": 8,
+                "count": 6,
                 "portalIndex": 1,
                 "delayBetween": 0.84
               },
               {
                 "type": "orc",
-                "count": 6,
+                "count": 4,
                 "portalIndex": 0,
                 "delayBetween": 0.89
+              },
+              {
+                "type": "berserker",
+                "count": 4,
+                "portalIndex": 2,
+                "delayBetween": 0.85
+              },
+              {
+                "type": "shaman",
+                "count": 1,
+                "portalIndex": 1,
+                "delayBetween": 1.35
+              }
+            ],
+            "crownReward": 12,
+            "isBossNight": false,
+            "adaptation": null
+          },
+          {
+            "night": 5,
+            "factionId": "fang_clans",
+            "groups": [
+              {
+                "type": "goblin",
+                "count": 8,
+                "portalIndex": 1,
+                "delayBetween": 0.6
+              },
+              {
+                "type": "skirmisher",
+                "count": 7,
+                "portalIndex": 2,
+                "delayBetween": 0.8
+              },
+              {
+                "type": "orc",
+                "count": 5,
+                "portalIndex": 1,
+                "delayBetween": 0.8500000000000001
+              },
+              {
+                "type": "berserker",
+                "count": 4,
+                "portalIndex": 0,
+                "delayBetween": 0.85
+              },
+              {
+                "type": "shaman",
+                "count": 1,
+                "portalIndex": 2,
+                "delayBetween": 1.35
+              },
+              {
+                "type": "brute",
+                "count": 1,
+                "portalIndex": 1,
+                "delayBetween": 1.55
+              }
+            ],
+            "crownReward": 14,
+            "isBossNight": false,
+            "adaptation": null
+          },
+          {
+            "night": 6,
+            "factionId": "fang_clans",
+            "groups": [
+              {
+                "type": "goblin",
+                "count": 9,
+                "portalIndex": 2,
+                "delayBetween": 0.5499999999999999
+              },
+              {
+                "type": "skirmisher",
+                "count": 7,
+                "portalIndex": 0,
+                "delayBetween": 0.76
+              },
+              {
+                "type": "orc",
+                "count": 6,
+                "portalIndex": 2,
+                "delayBetween": 0.81
+              },
+              {
+                "type": "berserker",
+                "count": 5,
+                "portalIndex": 1,
+                "delayBetween": 0.85
+              },
+              {
+                "type": "shaman",
+                "count": 2,
+                "portalIndex": 0,
+                "delayBetween": 1.35
+              },
+              {
+                "type": "brute",
+                "count": 2,
+                "portalIndex": 2,
+                "delayBetween": 1.55
+              }
+            ],
+            "crownReward": 16,
+            "isBossNight": false,
+            "adaptation": null
+          },
+          {
+            "night": 7,
+            "factionId": "fang_clans",
+            "groups": [
+              {
+                "type": "goblin",
+                "count": 10,
+                "portalIndex": 0,
+                "delayBetween": 0.49999999999999994
+              },
+              {
+                "type": "skirmisher",
+                "count": 8,
+                "portalIndex": 1,
+                "delayBetween": 0.72
+              },
+              {
+                "type": "orc",
+                "count": 6,
+                "portalIndex": 0,
+                "delayBetween": 0.77
               },
               {
                 "type": "berserker",
@@ -13692,31 +13803,31 @@
                 "delayBetween": 1
               }
             ],
-            "crownReward": 12,
+            "crownReward": 18,
             "isBossNight": false,
             "adaptation": null
           },
           {
-            "night": 5,
+            "night": 8,
             "factionId": "fang_clans",
             "groups": [
               {
                 "type": "goblin",
-                "count": 12,
+                "count": 11,
                 "portalIndex": 1,
-                "delayBetween": 0.6
+                "delayBetween": 0.44999999999999996
               },
               {
                 "type": "skirmisher",
                 "count": 9,
                 "portalIndex": 2,
-                "delayBetween": 0.8
+                "delayBetween": 0.6799999999999999
               },
               {
                 "type": "orc",
                 "count": 7,
                 "portalIndex": 1,
-                "delayBetween": 0.8500000000000001
+                "delayBetween": 0.73
               },
               {
                 "type": "berserker",
@@ -13726,13 +13837,13 @@
               },
               {
                 "type": "shaman",
-                "count": 3,
+                "count": 2,
                 "portalIndex": 2,
                 "delayBetween": 1.35
               },
               {
                 "type": "brute",
-                "count": 3,
+                "count": 2,
                 "portalIndex": 1,
                 "delayBetween": 1.55
               },
@@ -13743,7 +13854,58 @@
                 "delayBetween": 1
               }
             ],
-            "crownReward": 14,
+            "crownReward": 20,
+            "isBossNight": false,
+            "adaptation": null
+          },
+          {
+            "night": 9,
+            "factionId": "fang_clans",
+            "groups": [
+              {
+                "type": "goblin",
+                "count": 12,
+                "portalIndex": 2,
+                "delayBetween": 0.39999999999999997
+              },
+              {
+                "type": "skirmisher",
+                "count": 9,
+                "portalIndex": 0,
+                "delayBetween": 0.64
+              },
+              {
+                "type": "orc",
+                "count": 7,
+                "portalIndex": 2,
+                "delayBetween": 0.6900000000000001
+              },
+              {
+                "type": "berserker",
+                "count": 6,
+                "portalIndex": 1,
+                "delayBetween": 0.85
+              },
+              {
+                "type": "shaman",
+                "count": 3,
+                "portalIndex": 0,
+                "delayBetween": 1.35
+              },
+              {
+                "type": "brute",
+                "count": 3,
+                "portalIndex": 2,
+                "delayBetween": 1.55
+              },
+              {
+                "type": "wraith",
+                "count": 2,
+                "portalIndex": 1,
+                "delayBetween": 1
+              }
+            ],
+            "crownReward": 22,
             "isBossNight": false,
             "adaptation": null
           }
@@ -14237,7 +14399,7 @@
             "groups": [
               {
                 "type": "goblin",
-                "count": 7,
+                "count": 6,
                 "portalIndex": 1,
                 "delayBetween": 0.75
               },
@@ -14249,31 +14411,19 @@
               },
               {
                 "type": "orc",
-                "count": 4,
+                "count": 3,
                 "portalIndex": 1,
                 "delayBetween": 0.9700000000000001
               },
               {
-                "type": "berserker",
-                "count": 3,
-                "portalIndex": 1,
-                "delayBetween": 0.85
-              },
-              {
-                "type": "shaman",
-                "count": 1,
-                "portalIndex": 0,
-                "delayBetween": 1.35
-              },
-              {
                 "type": "shieldbearer",
-                "count": 3,
+                "count": 2,
                 "portalIndex": 0,
                 "delayBetween": 0.95
               },
               {
                 "type": "berserker",
-                "count": 3,
+                "count": 2,
                 "portalIndex": 1,
                 "delayBetween": 0.95
               }
@@ -14296,55 +14446,43 @@
             "groups": [
               {
                 "type": "goblin",
-                "count": 10,
+                "count": 8,
                 "portalIndex": 0,
                 "delayBetween": 0.6499999999999999
               },
               {
                 "type": "skirmisher",
-                "count": 8,
+                "count": 6,
                 "portalIndex": 1,
                 "delayBetween": 0.84
               },
               {
                 "type": "orc",
-                "count": 6,
+                "count": 4,
                 "portalIndex": 0,
                 "delayBetween": 0.89
               },
               {
                 "type": "berserker",
-                "count": 5,
+                "count": 4,
                 "portalIndex": 2,
                 "delayBetween": 0.85
               },
               {
                 "type": "shaman",
-                "count": 2,
+                "count": 1,
                 "portalIndex": 1,
                 "delayBetween": 1.35
               },
               {
-                "type": "brute",
-                "count": 2,
-                "portalIndex": 0,
-                "delayBetween": 1.55
-              },
-              {
-                "type": "wraith",
-                "count": 2,
-                "portalIndex": 2,
-                "delayBetween": 1
-              },
-              {
                 "type": "shieldbearer",
-                "count": 6,
+                "count": 4,
                 "portalIndex": 1,
                 "delayBetween": 0.95
               },
               {
                 "type": "berserker",
-                "count": 6,
+                "count": 4,
                 "portalIndex": 2,
                 "delayBetween": 0.95
               }
@@ -14398,7 +14536,7 @@
             "groups": [
               {
                 "type": "goblin",
-                "count": 9,
+                "count": 8,
                 "portalIndex": 1,
                 "delayBetween": 0.75
               },
@@ -14410,9 +14548,36 @@
               },
               {
                 "type": "orc",
-                "count": 5,
+                "count": 4,
                 "portalIndex": 1,
                 "delayBetween": 0.9700000000000001
+              }
+            ],
+            "crownReward": 11,
+            "isBossNight": false,
+            "adaptation": null
+          },
+          {
+            "night": 3,
+            "factionId": "fang_clans",
+            "groups": [
+              {
+                "type": "goblin",
+                "count": 9,
+                "portalIndex": 2,
+                "delayBetween": 0.7
+              },
+              {
+                "type": "skirmisher",
+                "count": 6,
+                "portalIndex": 0,
+                "delayBetween": 0.88
+              },
+              {
+                "type": "orc",
+                "count": 5,
+                "portalIndex": 2,
+                "delayBetween": 0.93
               },
               {
                 "type": "berserker",
@@ -14429,51 +14594,6 @@
               {
                 "type": "brute",
                 "count": 1,
-                "portalIndex": 1,
-                "delayBetween": 1.55
-              }
-            ],
-            "crownReward": 11,
-            "isBossNight": false,
-            "adaptation": null
-          },
-          {
-            "night": 3,
-            "factionId": "fang_clans",
-            "groups": [
-              {
-                "type": "goblin",
-                "count": 10,
-                "portalIndex": 2,
-                "delayBetween": 0.7
-              },
-              {
-                "type": "skirmisher",
-                "count": 8,
-                "portalIndex": 0,
-                "delayBetween": 0.88
-              },
-              {
-                "type": "orc",
-                "count": 6,
-                "portalIndex": 2,
-                "delayBetween": 0.93
-              },
-              {
-                "type": "berserker",
-                "count": 5,
-                "portalIndex": 1,
-                "delayBetween": 0.85
-              },
-              {
-                "type": "shaman",
-                "count": 2,
-                "portalIndex": 0,
-                "delayBetween": 1.35
-              },
-              {
-                "type": "brute",
-                "count": 2,
                 "portalIndex": 2,
                 "delayBetween": 1.55
               }
@@ -14488,21 +14608,156 @@
             "groups": [
               {
                 "type": "goblin",
-                "count": 12,
+                "count": 10,
                 "portalIndex": 0,
                 "delayBetween": 0.6499999999999999
               },
               {
                 "type": "skirmisher",
-                "count": 9,
+                "count": 7,
                 "portalIndex": 1,
                 "delayBetween": 0.84
               },
               {
                 "type": "orc",
-                "count": 7,
+                "count": 5,
                 "portalIndex": 0,
                 "delayBetween": 0.89
+              },
+              {
+                "type": "berserker",
+                "count": 5,
+                "portalIndex": 2,
+                "delayBetween": 0.85
+              },
+              {
+                "type": "shaman",
+                "count": 2,
+                "portalIndex": 1,
+                "delayBetween": 1.35
+              },
+              {
+                "type": "brute",
+                "count": 2,
+                "portalIndex": 0,
+                "delayBetween": 1.55
+              }
+            ],
+            "crownReward": 17,
+            "isBossNight": false,
+            "adaptation": null
+          },
+          {
+            "night": 5,
+            "factionId": "fang_clans",
+            "groups": [
+              {
+                "type": "goblin",
+                "count": 10,
+                "portalIndex": 1,
+                "delayBetween": 0.6
+              },
+              {
+                "type": "skirmisher",
+                "count": 8,
+                "portalIndex": 2,
+                "delayBetween": 0.8
+              },
+              {
+                "type": "orc",
+                "count": 6,
+                "portalIndex": 1,
+                "delayBetween": 0.8500000000000001
+              },
+              {
+                "type": "berserker",
+                "count": 5,
+                "portalIndex": 0,
+                "delayBetween": 0.85
+              },
+              {
+                "type": "shaman",
+                "count": 2,
+                "portalIndex": 2,
+                "delayBetween": 1.35
+              },
+              {
+                "type": "brute",
+                "count": 2,
+                "portalIndex": 1,
+                "delayBetween": 1.55
+              }
+            ],
+            "crownReward": 20,
+            "isBossNight": false,
+            "adaptation": null
+          },
+          {
+            "night": 6,
+            "factionId": "fang_clans",
+            "groups": [
+              {
+                "type": "goblin",
+                "count": 11,
+                "portalIndex": 2,
+                "delayBetween": 0.5499999999999999
+              },
+              {
+                "type": "skirmisher",
+                "count": 8,
+                "portalIndex": 0,
+                "delayBetween": 0.76
+              },
+              {
+                "type": "orc",
+                "count": 7,
+                "portalIndex": 2,
+                "delayBetween": 0.81
+              },
+              {
+                "type": "berserker",
+                "count": 6,
+                "portalIndex": 1,
+                "delayBetween": 0.85
+              },
+              {
+                "type": "shaman",
+                "count": 3,
+                "portalIndex": 0,
+                "delayBetween": 1.35
+              },
+              {
+                "type": "brute",
+                "count": 3,
+                "portalIndex": 2,
+                "delayBetween": 1.55
+              }
+            ],
+            "crownReward": 22,
+            "isBossNight": false,
+            "adaptation": null
+          },
+          {
+            "night": 7,
+            "factionId": "fang_clans",
+            "groups": [
+              {
+                "type": "goblin",
+                "count": 12,
+                "portalIndex": 0,
+                "delayBetween": 0.49999999999999994
+              },
+              {
+                "type": "skirmisher",
+                "count": 9,
+                "portalIndex": 1,
+                "delayBetween": 0.72
+              },
+              {
+                "type": "orc",
+                "count": 7,
+                "portalIndex": 0,
+                "delayBetween": 0.77
               },
               {
                 "type": "berserker",
@@ -14529,31 +14784,31 @@
                 "delayBetween": 1
               }
             ],
-            "crownReward": 17,
+            "crownReward": 25,
             "isBossNight": false,
             "adaptation": null
           },
           {
-            "night": 5,
+            "night": 8,
             "factionId": "fang_clans",
             "groups": [
               {
                 "type": "goblin",
-                "count": 14,
+                "count": 13,
                 "portalIndex": 1,
-                "delayBetween": 0.6
+                "delayBetween": 0.44999999999999996
               },
               {
                 "type": "skirmisher",
                 "count": 10,
                 "portalIndex": 2,
-                "delayBetween": 0.8
+                "delayBetween": 0.6799999999999999
               },
               {
                 "type": "orc",
                 "count": 8,
                 "portalIndex": 1,
-                "delayBetween": 0.8500000000000001
+                "delayBetween": 0.73
               },
               {
                 "type": "berserker",
@@ -14563,13 +14818,13 @@
               },
               {
                 "type": "shaman",
-                "count": 4,
+                "count": 3,
                 "portalIndex": 2,
                 "delayBetween": 1.35
               },
               {
                 "type": "brute",
-                "count": 4,
+                "count": 3,
                 "portalIndex": 1,
                 "delayBetween": 1.55
               },
@@ -14580,7 +14835,58 @@
                 "delayBetween": 1
               }
             ],
-            "crownReward": 20,
+            "crownReward": 28,
+            "isBossNight": false,
+            "adaptation": null
+          },
+          {
+            "night": 9,
+            "factionId": "fang_clans",
+            "groups": [
+              {
+                "type": "goblin",
+                "count": 14,
+                "portalIndex": 2,
+                "delayBetween": 0.39999999999999997
+              },
+              {
+                "type": "skirmisher",
+                "count": 10,
+                "portalIndex": 0,
+                "delayBetween": 0.64
+              },
+              {
+                "type": "orc",
+                "count": 8,
+                "portalIndex": 2,
+                "delayBetween": 0.6900000000000001
+              },
+              {
+                "type": "berserker",
+                "count": 7,
+                "portalIndex": 1,
+                "delayBetween": 0.85
+              },
+              {
+                "type": "shaman",
+                "count": 4,
+                "portalIndex": 0,
+                "delayBetween": 1.35
+              },
+              {
+                "type": "brute",
+                "count": 4,
+                "portalIndex": 2,
+                "delayBetween": 1.55
+              },
+              {
+                "type": "wraith",
+                "count": 3,
+                "portalIndex": 1,
+                "delayBetween": 1
+              }
+            ],
+            "crownReward": 31,
             "isBossNight": false,
             "adaptation": null
           }
@@ -15080,7 +15386,7 @@
             "groups": [
               {
                 "type": "goblin",
-                "count": 9,
+                "count": 8,
                 "portalIndex": 1,
                 "delayBetween": 0.75
               },
@@ -15092,37 +15398,19 @@
               },
               {
                 "type": "orc",
-                "count": 5,
+                "count": 4,
                 "portalIndex": 1,
                 "delayBetween": 0.9700000000000001
               },
               {
-                "type": "berserker",
-                "count": 4,
-                "portalIndex": 1,
-                "delayBetween": 0.85
-              },
-              {
-                "type": "shaman",
-                "count": 2,
-                "portalIndex": 0,
-                "delayBetween": 1.35
-              },
-              {
-                "type": "brute",
-                "count": 1,
-                "portalIndex": 1,
-                "delayBetween": 1.55
-              },
-              {
                 "type": "shieldbearer",
-                "count": 4,
+                "count": 3,
                 "portalIndex": 0,
                 "delayBetween": 0.95
               },
               {
                 "type": "berserker",
-                "count": 4,
+                "count": 3,
                 "portalIndex": 1,
                 "delayBetween": 0.95
               }
@@ -15145,55 +15433,49 @@
             "groups": [
               {
                 "type": "goblin",
-                "count": 12,
+                "count": 10,
                 "portalIndex": 0,
                 "delayBetween": 0.6499999999999999
               },
               {
                 "type": "skirmisher",
-                "count": 9,
+                "count": 7,
                 "portalIndex": 1,
                 "delayBetween": 0.84
               },
               {
                 "type": "orc",
-                "count": 7,
+                "count": 5,
                 "portalIndex": 0,
                 "delayBetween": 0.89
               },
               {
                 "type": "berserker",
-                "count": 6,
+                "count": 5,
                 "portalIndex": 2,
                 "delayBetween": 0.85
               },
               {
                 "type": "shaman",
-                "count": 3,
+                "count": 2,
                 "portalIndex": 1,
                 "delayBetween": 1.35
               },
               {
                 "type": "brute",
-                "count": 3,
+                "count": 2,
                 "portalIndex": 0,
                 "delayBetween": 1.55
               },
               {
-                "type": "wraith",
-                "count": 2,
-                "portalIndex": 2,
-                "delayBetween": 1
-              },
-              {
                 "type": "shieldbearer",
-                "count": 7,
+                "count": 5,
                 "portalIndex": 1,
                 "delayBetween": 0.95
               },
               {
                 "type": "berserker",
-                "count": 7,
+                "count": 5,
                 "portalIndex": 2,
                 "delayBetween": 0.95
               }
@@ -15249,33 +15531,21 @@
             "groups": [
               {
                 "type": "shieldbearer",
-                "count": 6,
+                "count": 5,
                 "portalIndex": 1,
                 "delayBetween": 0.9700000000000001
               },
               {
                 "type": "crossbowman",
-                "count": 7,
+                "count": 6,
                 "portalIndex": 0,
                 "delayBetween": 0.88
               },
               {
                 "type": "orc",
-                "count": 5,
+                "count": 4,
                 "portalIndex": 1,
                 "delayBetween": 0.9
-              },
-              {
-                "type": "shaman",
-                "count": 1,
-                "portalIndex": 0,
-                "delayBetween": 1.4
-              },
-              {
-                "type": "brute",
-                "count": 1,
-                "portalIndex": 1,
-                "delayBetween": 1.5
               }
             ],
             "crownReward": 10,
@@ -15288,19 +15558,19 @@
             "groups": [
               {
                 "type": "shieldbearer",
-                "count": 7,
+                "count": 6,
                 "portalIndex": 2,
                 "delayBetween": 0.93
               },
               {
                 "type": "crossbowman",
-                "count": 8,
+                "count": 7,
                 "portalIndex": 0,
                 "delayBetween": 0.84
               },
               {
                 "type": "orc",
-                "count": 6,
+                "count": 5,
                 "portalIndex": 1,
                 "delayBetween": 0.9
               },
@@ -15312,15 +15582,9 @@
               },
               {
                 "type": "brute",
-                "count": 2,
+                "count": 1,
                 "portalIndex": 2,
                 "delayBetween": 1.5
-              },
-              {
-                "type": "wraith",
-                "count": 2,
-                "portalIndex": 2,
-                "delayBetween": 1.05
               }
             ],
             "crownReward": 12,
@@ -15333,39 +15597,33 @@
             "groups": [
               {
                 "type": "shieldbearer",
-                "count": 8,
+                "count": 7,
                 "portalIndex": 0,
                 "delayBetween": 0.89
               },
               {
                 "type": "crossbowman",
-                "count": 9,
+                "count": 8,
                 "portalIndex": 1,
                 "delayBetween": 0.7999999999999999
               },
               {
                 "type": "orc",
-                "count": 7,
+                "count": 6,
                 "portalIndex": 2,
                 "delayBetween": 0.9
               },
               {
                 "type": "shaman",
-                "count": 3,
+                "count": 2,
                 "portalIndex": 1,
                 "delayBetween": 1.4
               },
               {
                 "type": "brute",
-                "count": 3,
+                "count": 2,
                 "portalIndex": 0,
                 "delayBetween": 1.5
-              },
-              {
-                "type": "wraith",
-                "count": 3,
-                "portalIndex": 0,
-                "delayBetween": 1.05
               }
             ],
             "crownReward": 14,
@@ -15378,37 +15636,37 @@
             "groups": [
               {
                 "type": "shieldbearer",
-                "count": 9,
+                "count": 7,
                 "portalIndex": 1,
                 "delayBetween": 0.8500000000000001
               },
               {
                 "type": "crossbowman",
-                "count": 11,
+                "count": 9,
                 "portalIndex": 2,
                 "delayBetween": 0.76
               },
               {
                 "type": "orc",
-                "count": 8,
+                "count": 6,
                 "portalIndex": 0,
                 "delayBetween": 0.9
               },
               {
                 "type": "shaman",
-                "count": 3,
+                "count": 2,
                 "portalIndex": 2,
                 "delayBetween": 1.4
               },
               {
                 "type": "brute",
-                "count": 4,
+                "count": 2,
                 "portalIndex": 1,
                 "delayBetween": 1.5
               },
               {
                 "type": "wraith",
-                "count": 4,
+                "count": 3,
                 "portalIndex": 1,
                 "delayBetween": 1.05
               }
@@ -15423,15 +15681,150 @@
             "groups": [
               {
                 "type": "shieldbearer",
-                "count": 10,
+                "count": 8,
                 "portalIndex": 2,
                 "delayBetween": 0.81
               },
               {
                 "type": "crossbowman",
-                "count": 12,
+                "count": 9,
                 "portalIndex": 0,
                 "delayBetween": 0.72
+              },
+              {
+                "type": "orc",
+                "count": 7,
+                "portalIndex": 1,
+                "delayBetween": 0.9
+              },
+              {
+                "type": "shaman",
+                "count": 3,
+                "portalIndex": 0,
+                "delayBetween": 1.4
+              },
+              {
+                "type": "brute",
+                "count": 3,
+                "portalIndex": 2,
+                "delayBetween": 1.5
+              },
+              {
+                "type": "wraith",
+                "count": 3,
+                "portalIndex": 2,
+                "delayBetween": 1.05
+              }
+            ],
+            "crownReward": 18,
+            "isBossNight": false,
+            "adaptation": null
+          },
+          {
+            "night": 7,
+            "factionId": "iron_legion",
+            "groups": [
+              {
+                "type": "shieldbearer",
+                "count": 9,
+                "portalIndex": 0,
+                "delayBetween": 0.77
+              },
+              {
+                "type": "crossbowman",
+                "count": 10,
+                "portalIndex": 1,
+                "delayBetween": 0.6799999999999999
+              },
+              {
+                "type": "orc",
+                "count": 8,
+                "portalIndex": 2,
+                "delayBetween": 0.9
+              },
+              {
+                "type": "shaman",
+                "count": 3,
+                "portalIndex": 1,
+                "delayBetween": 1.4
+              },
+              {
+                "type": "brute",
+                "count": 4,
+                "portalIndex": 0,
+                "delayBetween": 1.5
+              },
+              {
+                "type": "wraith",
+                "count": 4,
+                "portalIndex": 0,
+                "delayBetween": 1.05
+              }
+            ],
+            "crownReward": 20,
+            "isBossNight": false,
+            "adaptation": null
+          },
+          {
+            "night": 8,
+            "factionId": "iron_legion",
+            "groups": [
+              {
+                "type": "shieldbearer",
+                "count": 10,
+                "portalIndex": 1,
+                "delayBetween": 0.73
+              },
+              {
+                "type": "crossbowman",
+                "count": 11,
+                "portalIndex": 2,
+                "delayBetween": 0.6399999999999999
+              },
+              {
+                "type": "orc",
+                "count": 9,
+                "portalIndex": 0,
+                "delayBetween": 0.9
+              },
+              {
+                "type": "shaman",
+                "count": 4,
+                "portalIndex": 2,
+                "delayBetween": 1.4
+              },
+              {
+                "type": "brute",
+                "count": 4,
+                "portalIndex": 1,
+                "delayBetween": 1.5
+              },
+              {
+                "type": "wraith",
+                "count": 5,
+                "portalIndex": 1,
+                "delayBetween": 1.05
+              }
+            ],
+            "crownReward": 22,
+            "isBossNight": false,
+            "adaptation": null
+          },
+          {
+            "night": 9,
+            "factionId": "iron_legion",
+            "groups": [
+              {
+                "type": "shieldbearer",
+                "count": 10,
+                "portalIndex": 2,
+                "delayBetween": 0.6900000000000001
+              },
+              {
+                "type": "crossbowman",
+                "count": 12,
+                "portalIndex": 0,
+                "delayBetween": 0.6
               },
               {
                 "type": "orc",
@@ -15458,7 +15851,7 @@
                 "delayBetween": 1.05
               }
             ],
-            "crownReward": 18,
+            "crownReward": 24,
             "isBossNight": false,
             "adaptation": null
           }
@@ -15910,33 +16303,21 @@
             "groups": [
               {
                 "type": "shieldbearer",
-                "count": 6,
+                "count": 5,
                 "portalIndex": 1,
                 "delayBetween": 0.9700000000000001
               },
               {
                 "type": "crossbowman",
-                "count": 7,
+                "count": 6,
                 "portalIndex": 0,
                 "delayBetween": 0.88
               },
               {
                 "type": "orc",
-                "count": 5,
+                "count": 4,
                 "portalIndex": 1,
                 "delayBetween": 0.9
-              },
-              {
-                "type": "shaman",
-                "count": 1,
-                "portalIndex": 0,
-                "delayBetween": 1.4
-              },
-              {
-                "type": "brute",
-                "count": 1,
-                "portalIndex": 1,
-                "delayBetween": 1.5
               },
               {
                 "type": "shieldbearer",
@@ -15969,49 +16350,43 @@
             "groups": [
               {
                 "type": "shieldbearer",
-                "count": 8,
+                "count": 7,
                 "portalIndex": 0,
                 "delayBetween": 0.89
               },
               {
                 "type": "crossbowman",
-                "count": 9,
+                "count": 8,
                 "portalIndex": 1,
                 "delayBetween": 0.7999999999999999
               },
               {
                 "type": "orc",
-                "count": 7,
+                "count": 6,
                 "portalIndex": 2,
                 "delayBetween": 0.9
               },
               {
                 "type": "shaman",
-                "count": 3,
+                "count": 2,
                 "portalIndex": 1,
                 "delayBetween": 1.4
               },
               {
                 "type": "brute",
-                "count": 3,
+                "count": 2,
                 "portalIndex": 0,
                 "delayBetween": 1.5
               },
               {
-                "type": "wraith",
-                "count": 3,
-                "portalIndex": 0,
-                "delayBetween": 1.05
-              },
-              {
                 "type": "shieldbearer",
-                "count": 5,
+                "count": 4,
                 "portalIndex": 1,
                 "delayBetween": 0.95
               },
               {
                 "type": "berserker",
-                "count": 5,
+                "count": 4,
                 "portalIndex": 2,
                 "delayBetween": 0.95
               }
@@ -16065,33 +16440,21 @@
             "groups": [
               {
                 "type": "shieldbearer",
-                "count": 7,
+                "count": 6,
                 "portalIndex": 1,
                 "delayBetween": 0.9700000000000001
               },
               {
                 "type": "crossbowman",
-                "count": 8,
+                "count": 7,
                 "portalIndex": 0,
                 "delayBetween": 0.88
               },
               {
                 "type": "orc",
-                "count": 6,
+                "count": 5,
                 "portalIndex": 1,
                 "delayBetween": 0.9
-              },
-              {
-                "type": "shaman",
-                "count": 2,
-                "portalIndex": 0,
-                "delayBetween": 1.4
-              },
-              {
-                "type": "brute",
-                "count": 2,
-                "portalIndex": 1,
-                "delayBetween": 1.5
               }
             ],
             "crownReward": 14,
@@ -16104,19 +16467,19 @@
             "groups": [
               {
                 "type": "shieldbearer",
-                "count": 8,
+                "count": 7,
                 "portalIndex": 2,
                 "delayBetween": 0.93
               },
               {
                 "type": "crossbowman",
-                "count": 9,
+                "count": 8,
                 "portalIndex": 0,
                 "delayBetween": 0.84
               },
               {
                 "type": "orc",
-                "count": 7,
+                "count": 6,
                 "portalIndex": 1,
                 "delayBetween": 0.9
               },
@@ -16128,15 +16491,9 @@
               },
               {
                 "type": "brute",
-                "count": 3,
+                "count": 2,
                 "portalIndex": 2,
                 "delayBetween": 1.5
-              },
-              {
-                "type": "wraith",
-                "count": 3,
-                "portalIndex": 2,
-                "delayBetween": 1.05
               }
             ],
             "crownReward": 17,
@@ -16149,39 +16506,33 @@
             "groups": [
               {
                 "type": "shieldbearer",
-                "count": 9,
+                "count": 8,
                 "portalIndex": 0,
                 "delayBetween": 0.89
               },
               {
                 "type": "crossbowman",
-                "count": 10,
+                "count": 9,
                 "portalIndex": 1,
                 "delayBetween": 0.7999999999999999
               },
               {
                 "type": "orc",
-                "count": 8,
+                "count": 7,
                 "portalIndex": 2,
                 "delayBetween": 0.9
               },
               {
                 "type": "shaman",
-                "count": 4,
+                "count": 3,
                 "portalIndex": 1,
                 "delayBetween": 1.4
               },
               {
                 "type": "brute",
-                "count": 4,
+                "count": 3,
                 "portalIndex": 0,
                 "delayBetween": 1.5
-              },
-              {
-                "type": "wraith",
-                "count": 4,
-                "portalIndex": 0,
-                "delayBetween": 1.05
               }
             ],
             "crownReward": 20,
@@ -16194,37 +16545,37 @@
             "groups": [
               {
                 "type": "shieldbearer",
-                "count": 10,
+                "count": 8,
                 "portalIndex": 1,
                 "delayBetween": 0.8500000000000001
               },
               {
                 "type": "crossbowman",
-                "count": 12,
+                "count": 10,
                 "portalIndex": 2,
                 "delayBetween": 0.76
               },
               {
                 "type": "orc",
-                "count": 9,
+                "count": 7,
                 "portalIndex": 0,
                 "delayBetween": 0.9
               },
               {
                 "type": "shaman",
-                "count": 4,
+                "count": 3,
                 "portalIndex": 2,
                 "delayBetween": 1.4
               },
               {
                 "type": "brute",
-                "count": 5,
+                "count": 3,
                 "portalIndex": 1,
                 "delayBetween": 1.5
               },
               {
                 "type": "wraith",
-                "count": 5,
+                "count": 4,
                 "portalIndex": 1,
                 "delayBetween": 1.05
               }
@@ -16239,15 +16590,150 @@
             "groups": [
               {
                 "type": "shieldbearer",
-                "count": 11,
+                "count": 9,
                 "portalIndex": 2,
                 "delayBetween": 0.81
               },
               {
                 "type": "crossbowman",
-                "count": 13,
+                "count": 10,
                 "portalIndex": 0,
                 "delayBetween": 0.72
+              },
+              {
+                "type": "orc",
+                "count": 8,
+                "portalIndex": 1,
+                "delayBetween": 0.9
+              },
+              {
+                "type": "shaman",
+                "count": 4,
+                "portalIndex": 0,
+                "delayBetween": 1.4
+              },
+              {
+                "type": "brute",
+                "count": 4,
+                "portalIndex": 2,
+                "delayBetween": 1.5
+              },
+              {
+                "type": "wraith",
+                "count": 4,
+                "portalIndex": 2,
+                "delayBetween": 1.05
+              }
+            ],
+            "crownReward": 25,
+            "isBossNight": false,
+            "adaptation": null
+          },
+          {
+            "night": 7,
+            "factionId": "iron_legion",
+            "groups": [
+              {
+                "type": "shieldbearer",
+                "count": 10,
+                "portalIndex": 0,
+                "delayBetween": 0.77
+              },
+              {
+                "type": "crossbowman",
+                "count": 11,
+                "portalIndex": 1,
+                "delayBetween": 0.6799999999999999
+              },
+              {
+                "type": "orc",
+                "count": 9,
+                "portalIndex": 2,
+                "delayBetween": 0.9
+              },
+              {
+                "type": "shaman",
+                "count": 4,
+                "portalIndex": 1,
+                "delayBetween": 1.4
+              },
+              {
+                "type": "brute",
+                "count": 5,
+                "portalIndex": 0,
+                "delayBetween": 1.5
+              },
+              {
+                "type": "wraith",
+                "count": 5,
+                "portalIndex": 0,
+                "delayBetween": 1.05
+              }
+            ],
+            "crownReward": 28,
+            "isBossNight": false,
+            "adaptation": null
+          },
+          {
+            "night": 8,
+            "factionId": "iron_legion",
+            "groups": [
+              {
+                "type": "shieldbearer",
+                "count": 11,
+                "portalIndex": 1,
+                "delayBetween": 0.73
+              },
+              {
+                "type": "crossbowman",
+                "count": 12,
+                "portalIndex": 2,
+                "delayBetween": 0.6399999999999999
+              },
+              {
+                "type": "orc",
+                "count": 10,
+                "portalIndex": 0,
+                "delayBetween": 0.9
+              },
+              {
+                "type": "shaman",
+                "count": 5,
+                "portalIndex": 2,
+                "delayBetween": 1.4
+              },
+              {
+                "type": "brute",
+                "count": 5,
+                "portalIndex": 1,
+                "delayBetween": 1.5
+              },
+              {
+                "type": "wraith",
+                "count": 6,
+                "portalIndex": 1,
+                "delayBetween": 1.05
+              }
+            ],
+            "crownReward": 31,
+            "isBossNight": false,
+            "adaptation": null
+          },
+          {
+            "night": 9,
+            "factionId": "iron_legion",
+            "groups": [
+              {
+                "type": "shieldbearer",
+                "count": 11,
+                "portalIndex": 2,
+                "delayBetween": 0.6900000000000001
+              },
+              {
+                "type": "crossbowman",
+                "count": 13,
+                "portalIndex": 0,
+                "delayBetween": 0.6
               },
               {
                 "type": "orc",
@@ -16274,7 +16760,7 @@
                 "delayBetween": 1.05
               }
             ],
-            "crownReward": 25,
+            "crownReward": 34,
             "isBossNight": false,
             "adaptation": null
           }
@@ -16726,43 +17212,31 @@
             "groups": [
               {
                 "type": "shieldbearer",
-                "count": 7,
+                "count": 6,
                 "portalIndex": 1,
                 "delayBetween": 0.9700000000000001
               },
               {
                 "type": "crossbowman",
-                "count": 8,
+                "count": 7,
                 "portalIndex": 0,
                 "delayBetween": 0.88
               },
               {
                 "type": "orc",
-                "count": 6,
+                "count": 5,
                 "portalIndex": 1,
                 "delayBetween": 0.9
               },
               {
-                "type": "shaman",
-                "count": 2,
-                "portalIndex": 0,
-                "delayBetween": 1.4
-              },
-              {
-                "type": "brute",
-                "count": 2,
-                "portalIndex": 1,
-                "delayBetween": 1.5
-              },
-              {
                 "type": "shieldbearer",
-                "count": 4,
+                "count": 3,
                 "portalIndex": 0,
                 "delayBetween": 0.95
               },
               {
                 "type": "berserker",
-                "count": 4,
+                "count": 3,
                 "portalIndex": 1,
                 "delayBetween": 0.95
               }
@@ -16785,49 +17259,43 @@
             "groups": [
               {
                 "type": "shieldbearer",
-                "count": 9,
+                "count": 8,
                 "portalIndex": 0,
                 "delayBetween": 0.89
               },
               {
                 "type": "crossbowman",
-                "count": 10,
+                "count": 9,
                 "portalIndex": 1,
                 "delayBetween": 0.7999999999999999
               },
               {
                 "type": "orc",
-                "count": 8,
+                "count": 7,
                 "portalIndex": 2,
                 "delayBetween": 0.9
               },
               {
                 "type": "shaman",
-                "count": 4,
+                "count": 3,
                 "portalIndex": 1,
                 "delayBetween": 1.4
               },
               {
                 "type": "brute",
-                "count": 4,
+                "count": 3,
                 "portalIndex": 0,
                 "delayBetween": 1.5
               },
               {
-                "type": "wraith",
-                "count": 4,
-                "portalIndex": 0,
-                "delayBetween": 1.05
-              },
-              {
                 "type": "shieldbearer",
-                "count": 6,
+                "count": 5,
                 "portalIndex": 1,
                 "delayBetween": 0.95
               },
               {
                 "type": "berserker",
-                "count": 6,
+                "count": 5,
                 "portalIndex": 2,
                 "delayBetween": 0.95
               }
@@ -16898,18 +17366,6 @@
                 "count": 5,
                 "portalIndex": 1,
                 "delayBetween": 1.05
-              },
-              {
-                "type": "shaman",
-                "count": 2,
-                "portalIndex": 0,
-                "delayBetween": 1.4
-              },
-              {
-                "type": "wraith",
-                "count": 2,
-                "portalIndex": 1,
-                "delayBetween": 0.95
               }
             ],
             "crownReward": 12,
@@ -16928,19 +17384,19 @@
               },
               {
                 "type": "pyromancer",
-                "count": 6,
+                "count": 5,
                 "portalIndex": 0,
                 "delayBetween": 1.05
               },
               {
                 "type": "mage",
-                "count": 6,
+                "count": 5,
                 "portalIndex": 1,
                 "delayBetween": 1.05
               },
               {
                 "type": "shaman",
-                "count": 3,
+                "count": 2,
                 "portalIndex": 0,
                 "delayBetween": 1.4
               },
@@ -16949,12 +17405,6 @@
                 "count": 3,
                 "portalIndex": 2,
                 "delayBetween": 0.95
-              },
-              {
-                "type": "brute",
-                "count": 2,
-                "portalIndex": 2,
-                "delayBetween": 1.55
               }
             ],
             "crownReward": 14,
@@ -16967,19 +17417,19 @@
             "groups": [
               {
                 "type": "berserker",
-                "count": 8,
+                "count": 7,
                 "portalIndex": 0,
                 "delayBetween": 0.78
               },
               {
                 "type": "pyromancer",
-                "count": 7,
+                "count": 6,
                 "portalIndex": 1,
                 "delayBetween": 1.05
               },
               {
                 "type": "mage",
-                "count": 7,
+                "count": 6,
                 "portalIndex": 2,
                 "delayBetween": 1.05
               },
@@ -16991,13 +17441,13 @@
               },
               {
                 "type": "wraith",
-                "count": 4,
+                "count": 3,
                 "portalIndex": 0,
                 "delayBetween": 0.95
               },
               {
                 "type": "brute",
-                "count": 3,
+                "count": 2,
                 "portalIndex": 0,
                 "delayBetween": 1.55
               }
@@ -17012,7 +17462,142 @@
             "groups": [
               {
                 "type": "berserker",
+                "count": 8,
+                "portalIndex": 1,
+                "delayBetween": 0.78
+              },
+              {
+                "type": "pyromancer",
+                "count": 7,
+                "portalIndex": 2,
+                "delayBetween": 1.05
+              },
+              {
+                "type": "mage",
+                "count": 6,
+                "portalIndex": 0,
+                "delayBetween": 1.05
+              },
+              {
+                "type": "shaman",
+                "count": 3,
+                "portalIndex": 2,
+                "delayBetween": 1.4
+              },
+              {
+                "type": "wraith",
+                "count": 4,
+                "portalIndex": 1,
+                "delayBetween": 0.95
+              },
+              {
+                "type": "brute",
+                "count": 2,
+                "portalIndex": 1,
+                "delayBetween": 1.55
+              }
+            ],
+            "crownReward": 18,
+            "isBossNight": false,
+            "adaptation": null
+          },
+          {
+            "night": 6,
+            "factionId": "ash_cult",
+            "groups": [
+              {
+                "type": "berserker",
                 "count": 9,
+                "portalIndex": 2,
+                "delayBetween": 0.78
+              },
+              {
+                "type": "pyromancer",
+                "count": 7,
+                "portalIndex": 0,
+                "delayBetween": 1.05
+              },
+              {
+                "type": "mage",
+                "count": 7,
+                "portalIndex": 1,
+                "delayBetween": 1.05
+              },
+              {
+                "type": "shaman",
+                "count": 3,
+                "portalIndex": 0,
+                "delayBetween": 1.4
+              },
+              {
+                "type": "wraith",
+                "count": 5,
+                "portalIndex": 2,
+                "delayBetween": 0.95
+              },
+              {
+                "type": "brute",
+                "count": 3,
+                "portalIndex": 2,
+                "delayBetween": 1.55
+              }
+            ],
+            "crownReward": 20,
+            "isBossNight": false,
+            "adaptation": null
+          },
+          {
+            "night": 7,
+            "factionId": "ash_cult",
+            "groups": [
+              {
+                "type": "berserker",
+                "count": 9,
+                "portalIndex": 0,
+                "delayBetween": 0.78
+              },
+              {
+                "type": "pyromancer",
+                "count": 8,
+                "portalIndex": 1,
+                "delayBetween": 1.05
+              },
+              {
+                "type": "mage",
+                "count": 7,
+                "portalIndex": 2,
+                "delayBetween": 1.05
+              },
+              {
+                "type": "shaman",
+                "count": 4,
+                "portalIndex": 1,
+                "delayBetween": 1.4
+              },
+              {
+                "type": "wraith",
+                "count": 5,
+                "portalIndex": 0,
+                "delayBetween": 0.95
+              },
+              {
+                "type": "brute",
+                "count": 4,
+                "portalIndex": 0,
+                "delayBetween": 1.55
+              }
+            ],
+            "crownReward": 22,
+            "isBossNight": false,
+            "adaptation": null
+          },
+          {
+            "night": 8,
+            "factionId": "ash_cult",
+            "groups": [
+              {
+                "type": "berserker",
+                "count": 10,
                 "portalIndex": 1,
                 "delayBetween": 0.78
               },
@@ -17024,7 +17609,7 @@
               },
               {
                 "type": "mage",
-                "count": 7,
+                "count": 8,
                 "portalIndex": 0,
                 "delayBetween": 1.05
               },
@@ -17036,7 +17621,7 @@
               },
               {
                 "type": "wraith",
-                "count": 5,
+                "count": 6,
                 "portalIndex": 1,
                 "delayBetween": 0.95
               },
@@ -17047,12 +17632,12 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 18,
+            "crownReward": 24,
             "isBossNight": false,
             "adaptation": null
           },
           {
-            "night": 6,
+            "night": 9,
             "factionId": "ash_cult",
             "groups": [
               {
@@ -17069,7 +17654,7 @@
               },
               {
                 "type": "mage",
-                "count": 8,
+                "count": 9,
                 "portalIndex": 1,
                 "delayBetween": 1.05
               },
@@ -17087,17 +17672,17 @@
               },
               {
                 "type": "brute",
-                "count": 4,
+                "count": 5,
                 "portalIndex": 2,
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 20,
+            "crownReward": 26,
             "isBossNight": false,
             "adaptation": null
           },
           {
-            "night": 7,
+            "night": 10,
             "factionId": "ash_cult",
             "groups": [
               {
@@ -17137,7 +17722,7 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 22,
+            "crownReward": 28,
             "isBossNight": false,
             "adaptation": null
           }
@@ -17606,18 +18191,6 @@
                 "delayBetween": 1.05
               },
               {
-                "type": "shaman",
-                "count": 2,
-                "portalIndex": 0,
-                "delayBetween": 1.4
-              },
-              {
-                "type": "wraith",
-                "count": 2,
-                "portalIndex": 1,
-                "delayBetween": 0.95
-              },
-              {
                 "type": "shieldbearer",
                 "count": 3,
                 "portalIndex": 0,
@@ -17648,19 +18221,19 @@
             "groups": [
               {
                 "type": "berserker",
-                "count": 8,
+                "count": 7,
                 "portalIndex": 0,
                 "delayBetween": 0.78
               },
               {
                 "type": "pyromancer",
-                "count": 7,
+                "count": 6,
                 "portalIndex": 1,
                 "delayBetween": 1.05
               },
               {
                 "type": "mage",
-                "count": 7,
+                "count": 6,
                 "portalIndex": 2,
                 "delayBetween": 1.05
               },
@@ -17672,25 +18245,25 @@
               },
               {
                 "type": "wraith",
-                "count": 4,
+                "count": 3,
                 "portalIndex": 0,
                 "delayBetween": 0.95
               },
               {
                 "type": "brute",
-                "count": 3,
+                "count": 2,
                 "portalIndex": 0,
                 "delayBetween": 1.55
               },
               {
                 "type": "shieldbearer",
-                "count": 5,
+                "count": 4,
                 "portalIndex": 1,
                 "delayBetween": 0.95
               },
               {
                 "type": "berserker",
-                "count": 5,
+                "count": 4,
                 "portalIndex": 2,
                 "delayBetween": 0.95
               }
@@ -17759,18 +18332,6 @@
                 "count": 6,
                 "portalIndex": 1,
                 "delayBetween": 1.05
-              },
-              {
-                "type": "shaman",
-                "count": 3,
-                "portalIndex": 0,
-                "delayBetween": 1.4
-              },
-              {
-                "type": "wraith",
-                "count": 3,
-                "portalIndex": 1,
-                "delayBetween": 0.95
               }
             ],
             "crownReward": 17,
@@ -17789,19 +18350,19 @@
               },
               {
                 "type": "pyromancer",
-                "count": 7,
+                "count": 6,
                 "portalIndex": 0,
                 "delayBetween": 1.05
               },
               {
                 "type": "mage",
-                "count": 7,
+                "count": 6,
                 "portalIndex": 1,
                 "delayBetween": 1.05
               },
               {
                 "type": "shaman",
-                "count": 4,
+                "count": 3,
                 "portalIndex": 0,
                 "delayBetween": 1.4
               },
@@ -17810,12 +18371,6 @@
                 "count": 4,
                 "portalIndex": 2,
                 "delayBetween": 0.95
-              },
-              {
-                "type": "brute",
-                "count": 3,
-                "portalIndex": 2,
-                "delayBetween": 1.55
               }
             ],
             "crownReward": 20,
@@ -17828,19 +18383,19 @@
             "groups": [
               {
                 "type": "berserker",
-                "count": 9,
+                "count": 8,
                 "portalIndex": 0,
                 "delayBetween": 0.78
               },
               {
                 "type": "pyromancer",
-                "count": 8,
+                "count": 7,
                 "portalIndex": 1,
                 "delayBetween": 1.05
               },
               {
                 "type": "mage",
-                "count": 8,
+                "count": 7,
                 "portalIndex": 2,
                 "delayBetween": 1.05
               },
@@ -17852,13 +18407,13 @@
               },
               {
                 "type": "wraith",
-                "count": 5,
+                "count": 4,
                 "portalIndex": 0,
                 "delayBetween": 0.95
               },
               {
                 "type": "brute",
-                "count": 4,
+                "count": 3,
                 "portalIndex": 0,
                 "delayBetween": 1.55
               }
@@ -17873,7 +18428,142 @@
             "groups": [
               {
                 "type": "berserker",
+                "count": 9,
+                "portalIndex": 1,
+                "delayBetween": 0.78
+              },
+              {
+                "type": "pyromancer",
+                "count": 8,
+                "portalIndex": 2,
+                "delayBetween": 1.05
+              },
+              {
+                "type": "mage",
+                "count": 7,
+                "portalIndex": 0,
+                "delayBetween": 1.05
+              },
+              {
+                "type": "shaman",
+                "count": 4,
+                "portalIndex": 2,
+                "delayBetween": 1.4
+              },
+              {
+                "type": "wraith",
+                "count": 5,
+                "portalIndex": 1,
+                "delayBetween": 0.95
+              },
+              {
+                "type": "brute",
+                "count": 3,
+                "portalIndex": 1,
+                "delayBetween": 1.55
+              }
+            ],
+            "crownReward": 25,
+            "isBossNight": false,
+            "adaptation": null
+          },
+          {
+            "night": 6,
+            "factionId": "ash_cult",
+            "groups": [
+              {
+                "type": "berserker",
                 "count": 10,
+                "portalIndex": 2,
+                "delayBetween": 0.78
+              },
+              {
+                "type": "pyromancer",
+                "count": 8,
+                "portalIndex": 0,
+                "delayBetween": 1.05
+              },
+              {
+                "type": "mage",
+                "count": 8,
+                "portalIndex": 1,
+                "delayBetween": 1.05
+              },
+              {
+                "type": "shaman",
+                "count": 4,
+                "portalIndex": 0,
+                "delayBetween": 1.4
+              },
+              {
+                "type": "wraith",
+                "count": 6,
+                "portalIndex": 2,
+                "delayBetween": 0.95
+              },
+              {
+                "type": "brute",
+                "count": 4,
+                "portalIndex": 2,
+                "delayBetween": 1.55
+              }
+            ],
+            "crownReward": 28,
+            "isBossNight": false,
+            "adaptation": null
+          },
+          {
+            "night": 7,
+            "factionId": "ash_cult",
+            "groups": [
+              {
+                "type": "berserker",
+                "count": 10,
+                "portalIndex": 0,
+                "delayBetween": 0.78
+              },
+              {
+                "type": "pyromancer",
+                "count": 9,
+                "portalIndex": 1,
+                "delayBetween": 1.05
+              },
+              {
+                "type": "mage",
+                "count": 8,
+                "portalIndex": 2,
+                "delayBetween": 1.05
+              },
+              {
+                "type": "shaman",
+                "count": 5,
+                "portalIndex": 1,
+                "delayBetween": 1.4
+              },
+              {
+                "type": "wraith",
+                "count": 6,
+                "portalIndex": 0,
+                "delayBetween": 0.95
+              },
+              {
+                "type": "brute",
+                "count": 5,
+                "portalIndex": 0,
+                "delayBetween": 1.55
+              }
+            ],
+            "crownReward": 31,
+            "isBossNight": false,
+            "adaptation": null
+          },
+          {
+            "night": 8,
+            "factionId": "ash_cult",
+            "groups": [
+              {
+                "type": "berserker",
+                "count": 11,
                 "portalIndex": 1,
                 "delayBetween": 0.78
               },
@@ -17885,7 +18575,7 @@
               },
               {
                 "type": "mage",
-                "count": 8,
+                "count": 9,
                 "portalIndex": 0,
                 "delayBetween": 1.05
               },
@@ -17897,7 +18587,7 @@
               },
               {
                 "type": "wraith",
-                "count": 6,
+                "count": 7,
                 "portalIndex": 1,
                 "delayBetween": 0.95
               },
@@ -17908,12 +18598,12 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 25,
+            "crownReward": 34,
             "isBossNight": false,
             "adaptation": null
           },
           {
-            "night": 6,
+            "night": 9,
             "factionId": "ash_cult",
             "groups": [
               {
@@ -17930,7 +18620,7 @@
               },
               {
                 "type": "mage",
-                "count": 9,
+                "count": 10,
                 "portalIndex": 1,
                 "delayBetween": 1.05
               },
@@ -17948,17 +18638,17 @@
               },
               {
                 "type": "brute",
-                "count": 5,
+                "count": 6,
                 "portalIndex": 2,
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 28,
+            "crownReward": 36,
             "isBossNight": false,
             "adaptation": null
           },
           {
-            "night": 7,
+            "night": 10,
             "factionId": "ash_cult",
             "groups": [
               {
@@ -17998,7 +18688,7 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 31,
+            "crownReward": 39,
             "isBossNight": false,
             "adaptation": null
           }
@@ -18467,26 +19157,14 @@
                 "delayBetween": 1.05
               },
               {
-                "type": "shaman",
-                "count": 3,
-                "portalIndex": 0,
-                "delayBetween": 1.4
-              },
-              {
-                "type": "wraith",
-                "count": 3,
-                "portalIndex": 1,
-                "delayBetween": 0.95
-              },
-              {
                 "type": "shieldbearer",
-                "count": 4,
+                "count": 3,
                 "portalIndex": 0,
                 "delayBetween": 0.95
               },
               {
                 "type": "berserker",
-                "count": 4,
+                "count": 3,
                 "portalIndex": 1,
                 "delayBetween": 0.95
               }
@@ -18509,19 +19187,19 @@
             "groups": [
               {
                 "type": "berserker",
-                "count": 9,
+                "count": 8,
                 "portalIndex": 0,
                 "delayBetween": 0.78
               },
               {
                 "type": "pyromancer",
-                "count": 8,
+                "count": 7,
                 "portalIndex": 1,
                 "delayBetween": 1.05
               },
               {
                 "type": "mage",
-                "count": 8,
+                "count": 7,
                 "portalIndex": 2,
                 "delayBetween": 1.05
               },
@@ -18533,25 +19211,25 @@
               },
               {
                 "type": "wraith",
-                "count": 5,
+                "count": 4,
                 "portalIndex": 0,
                 "delayBetween": 0.95
               },
               {
                 "type": "brute",
-                "count": 4,
+                "count": 3,
                 "portalIndex": 0,
                 "delayBetween": 1.55
               },
               {
                 "type": "shieldbearer",
-                "count": 6,
+                "count": 5,
                 "portalIndex": 1,
                 "delayBetween": 0.95
               },
               {
                 "type": "berserker",
-                "count": 6,
+                "count": 5,
                 "portalIndex": 2,
                 "delayBetween": 0.95
               }

@@ -18,16 +18,13 @@ export interface RunMeta {
   difficulty: DifficultyId;
   isInfinite: boolean;
   runElapsed: number;
-  runEnemiesDefeated: number;
-  runChestsOpened: number;
-  runGoldEarned: number;
-  runCrownsEarned: number;
 }
 
-// De noche se guarda el checkpoint del inicio del día, para que al continuar nunca se retome a mitad de una oleada.
+// En batalla se guarda cómo empezó el día, para que al continuar nunca se retome a mitad de una oleada.
+// De día se guarda el momento actual junto con cómo empezó el día, para poder repetirlo.
 export function chooseRunToPersist(
   phase: DayNightPhase,
-  dayCheckpoint: DayCheckpoint | null,
+  dayCheckpoint: SavedActiveRun | null,
   buildCurrent: () => SavedActiveRun,
   meta: RunMeta,
   now: number,
@@ -40,13 +37,9 @@ export function chooseRunToPersist(
       isInfinite: meta.isInfinite,
       savedAt: now,
       runElapsed: Math.round(meta.runElapsed),
-      runEnemiesDefeated: meta.runEnemiesDefeated,
-      runChestsOpened: meta.runChestsOpened,
-      runGoldEarned: meta.runGoldEarned,
-      runCrownsEarned: meta.runCrownsEarned,
     };
   }
-  return buildCurrent();
+  return dayCheckpoint ? { ...buildCurrent(), dawn: dayCheckpoint } : buildCurrent();
 }
 
 export interface RunProgress {

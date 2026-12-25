@@ -74,9 +74,10 @@ test('Esperar para atacar endurece las batallas, pero con tope', () => {
     const day = BIOMES[b].nights;
     assert.equal(size(generateWaveDefinition(b, day + 2, false, 'normal')), size(generateWaveDefinition(b, day + 40, false, 'normal')));
     assert.ok(size(generateWaveDefinition(b, day + 2, false, 'normal')) >= size(generateWaveDefinition(b, day, false, 'normal')));
-    assert.equal(getCampaignEnemyScale(b, day + 2), 1);
-    assert.ok(getCampaignEnemyScale(b, day + 3) > 1);
-    assert.equal(getCampaignEnemyScale(b, day + 40), 1.3);
+    const onTime = getCampaignEnemyScale(b, day);
+    assert.equal(getCampaignEnemyScale(b, day + 2), onTime);
+    assert.ok(getCampaignEnemyScale(b, day + 3) > onTime);
+    assert.equal(getCampaignEnemyScale(b, day + 40), onTime * 1.3);
   }
 });
 
@@ -408,7 +409,7 @@ test('En la batalla final cada tropa pelea con el enemigo que tiene cerca y guar
 test('Las estructuras no cuentan como ejército, no se mueven y se destruyen a golpes', () => {
   const s = finalScene('emerald');
   const reserve = getEnemyLord('emerald').reserve.length;
-  assert.equal(s.enemies.getRemainingNightEnemies(), size(generateFinalWave('emerald', 5, 'normal')) + reserve);
+  assert.equal(s.enemies.getRemainingNightEnemies(), size(generateFinalWave('emerald', BIOMES.emerald.nights, 'normal')) + reserve);
   s.run(3);
   const gate = s.enemies.getStructures('gate')[0];
   const before = gate.pos.clone();

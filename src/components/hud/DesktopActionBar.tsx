@@ -72,6 +72,7 @@ export function DesktopActionBar({
   onConfirmPlacement,
 }: DesktopActionBarProps) {
   const kl = getControlKeyLabels(hud.controlScheme);
+  const missionPending = !!hud.missionOfDay && !hud.missionOfDay.completed;
   const activeWeaponCfg = WEAPONS[hud.equippedWeapon];
   const completedMissionsCount = hud.missions.filter((m) => m.completed).length;
   const weaponIcon = (id: WeaponId) => {
@@ -81,7 +82,7 @@ export function DesktopActionBar({
   };
 
   return (
-    <div className="fixed bottom-4 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 max-w-[98vw]">
+    <div className="fixed bottom-4 inset-x-0 mx-auto w-max flex flex-col items-center gap-2 max-w-[98vw]">
       {/* Contextual 1-Click Placement Confirm/Cancel OR 1-Click Interact Button */}
       {!hud.selectedFoundation && !hud.boatMenuOpen && !missionsOpen && hud.placingFoundation && (
         <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2">
@@ -246,7 +247,7 @@ export function DesktopActionBar({
         </div>
       )}
 
-      <div className="flex flex-wrap xl:flex-nowrap items-center justify-center gap-1.5 pointer-events-auto">
+      <div className="flex flex-wrap items-center justify-center gap-1.5 pointer-events-auto">
         {/* Weapons Switcher (1 / 2 / 3) */}
         <div className="goh-panel-soft rounded-xl p-1 flex items-center gap-1">
           {WEAPON_ORDER.map((wId) => {
@@ -466,12 +467,17 @@ export function DesktopActionBar({
               onStartNight();
             }}
             className={`rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-display font-bold tracking-wide flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-              hud.locationKind === 'main'
+              hud.locationKind === 'main' && !missionPending
                 ? 'goh-btn-primary'
                 : 'goh-btn-secondary opacity-70'
             }`}
+            title={missionPending ? 'Primero cumple la misión de hoy' : undefined}
           >
-            <Bell className="w-4 h-4" aria-hidden="true" />
+            {missionPending ? (
+              <Lock className="w-4 h-4" aria-hidden="true" />
+            ) : (
+              <Bell className="w-4 h-4" aria-hidden="true" />
+            )}
             <span>Batalla [{kl.night}]</span>
           </button>
         )}

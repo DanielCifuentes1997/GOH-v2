@@ -12,6 +12,16 @@ import { BuildingSystem } from './BuildingSystem';
 import { CameraRig, getResponsiveFov } from './CameraRig';
 import { CombatAndFX } from './CombatAndFX';
 import { castCommanderSkill } from './CommanderSkills';
+import {
+  buildMissionOfDayInfo,
+  canCompleteMission,
+  canRepeatDay,
+  missionOfDay,
+  missionPoint,
+  pendingMission,
+  sealedChestDay,
+  type CampaignDay,
+} from './Campaign';
 import { BIOMES, BUILDINGS, DIFFICULTIES, FACTIONS, getMissions, WEAPONS } from './config';
 import { EnemyManager, type ActiveEnemy } from './EnemyManager';
 import { HERO_MODEL_URLS, loadHeroModel } from './HeroGltfBody';
@@ -26,6 +36,7 @@ import {
 } from './HudSnapshots';
 import {
   COMMANDERS,
+  DAWN_EVENTS,
   LORD_UPGRADES,
   MAX_RELIC_SLOTS,
   RELICS,
@@ -255,7 +266,7 @@ export class GameEngine {
   private finalBattle: FinalBattleState | null = null;
   private boatMenuOpen = false;
   private completedMissionIds = new Set<string>();
-  private dayCheckpoint: DayCheckpoint | null = null;
+  private dayCheckpoint: SavedActiveRun | null = null;
   private chestRespawnCycle = 0;
   private lakeAmbushTriggeredCycle = -1;
   private lakeAmbushActive = false;
@@ -291,6 +302,7 @@ export class GameEngine {
   private weatherId: WeatherId = 'clear';
   private activeDawnEvent: DawnEventConfig | null = null;
   private seenDawnEventIds: string[] = [];
+  private hadArmy = false;
   private eventBonuses: Phase4EventAccumulatedBonuses = {
     supplies: 0,
     heroMaxHp: 0,
@@ -660,6 +672,10 @@ export class GameEngine {
       lakeAmbushTriggeredCycle: this.lakeAmbushTriggeredCycle,
       equippedWeapon: this.hero.equippedWeapon,
       wall: this.buildings.wall.export() ?? undefined,
+      deadGuardians: this.enemies.deadGuardians(),
+      nodeHits: this.world.resourceNodes.map((n) => n.hitsLeft),
+      pendingDawnEventId: this.activeDawnEvent?.id,
+      seenDawnEventIds: [...this.seenDawnEventIds],
       runElapsed: Math.round(this.runElapsed),
       runEnemiesDefeated: this.runEnemiesDefeated,
       runChestsOpened: this.runChestsOpened,
@@ -682,10 +698,6 @@ export class GameEngine {
           difficulty: this.difficulty,
           isInfinite: this.isInfinite,
           runElapsed: this.runElapsed,
-          runEnemiesDefeated: this.runEnemiesDefeated,
-          runChestsOpened: this.runChestsOpened,
-          runGoldEarned: this.runGoldEarned,
-          runCrownsEarned: this.runCrownsEarned,
         },
         Date.now(),
       ),
@@ -717,6 +729,35 @@ export class GameEngine {
     }
   }
 
+  // Deja el mundo como estaba en la partida guardada: oro, cofres, minas, guardianes, edificios, tropas y decisión pendiente.
+  private restoreWorldState(saved: SavedActiveRun): void {
+    this.gold = saved.gold;
+    this.chestRespawnCycle = saved.chestRespawnCycle;
+    this.completedMissionIds = new Set(saved.completedMissionIds);
+    this.world.syncChestsToCheckpoint(new Set(saved.openedChestIds), saved.chestRespawnCycle);
+    this.world.restoreResourceNodes(saved.nodeHits);
+    this.enemies.restoreGuardians(this.world.layout, saved.chestRespawnCycle, saved.deadGuardians ?? [], 'main');
+    this.buildings.restoreFromCheckpoint(
+      saved.castleLevel,
+      saved.castleHp,
+      saved.foundations,
+      saved.squadByType,
+      this.combat,
+      this.audio,
+      saved.squadOrder ?? 'follow',
+    );
+    this.buildings.wall.restore(saved.wall);
+    this.activeDawnEvent = DAWN_EVENTS.find((e) => e.id === saved.pendingDawnEventId) ?? null;
+    this.seenDawnEventIds = [...(saved.seenDawnEventIds ?? [])];
+    this.applyRunProgress(saved);
+
+    const stats = readRunStats(saved);
+    this.runEnemiesDefeated = stats.runEnemiesDefeated;
+    this.runChestsOpened = stats.runChestsOpened;
+    this.runGoldEarned = stats.runGoldEarned;
+    this.runCrownsEarned = stats.runCrownsEarned;
+  }
+
   // Devuelve al héroe al castillo con vida completa y trae al escuadrón de expedición con él.
   private resetHeroAtCastle(): void {
     const startY = groundHeightAt(0, 8.2, this.biomeId);
@@ -733,7 +774,7 @@ export class GameEngine {
     const snap = this.buildCurrentActiveRunSnapshot();
     this.dayCheckpoint = snap;
     if (this.screen === 'playing' || this.screen === 'paused') {
-      this.saveManager.saveActiveRun(snap);
+      this.saveManager.saveActiveRun({ ...snap, dawn: snap });
     }
   }
 
@@ -805,8 +846,18 @@ export class GameEngine {
 
     const faction = FACTIONS[BIOMES[this.biomeId].factionId];
     const kl = getControlKeyLabels(this.getControlScheme());
+    const mission = pendingMission(this.campaignDay());
+    const nights = BIOMES[this.biomeId].nights;
     let extraHint = `${faction.name} acecha · Cimientos [${kl.foundation}] · Interactuar [${kl.interact}] · Ejército [${kl.army}]`;
-    if (chestCycleRefilled) {
+    if (mission) {
+      const news =
+        nightNum === nights - 1
+          ? ` · Mañana podrás atacar la ${this.world.layout.fortress?.name ?? 'fortaleza'}`
+          : chestCycleRefilled
+            ? ' · Hay cofres nuevos con más botín y guardianes más duros'
+            : '';
+      extraHint = `Misión de hoy: ${mission.title} (${mission.locationLabel})${news}`;
+    } else if (chestCycleRefilled) {
       extraHint = `¡NUEVOS COFRES NV.${this.chestRespawnCycle + 1} con más botín y guardianes más duros en todo el mundo!`;
     } else if (this.currentWave.adaptation) {
       extraHint = `¡${faction.name} se adapta: ${this.currentWave.adaptation.counterLabel}!`;
@@ -823,11 +874,8 @@ export class GameEngine {
       }
     }
 
-    const nights = BIOMES[this.biomeId].nights;
     if (!this.isInfinite && nightNum === nights) {
       extraHint = 'La batalla final se acerca: organiza tu ejército y deja en la muralla a quienes van a defender';
-    } else if (!this.isInfinite && nightNum === nights - 1) {
-      extraHint = `Mañana podrás atacar la ${this.world.layout.fortress?.name ?? 'fortaleza'}. Prepara tu ejército`;
     }
 
     this.showBanner(
@@ -839,9 +887,10 @@ export class GameEngine {
   }
 
   /**
-   * Restores the exact start of the current Day N after Castle Defeat!
+   * Vuelve al amanecer del día actual: después de perder el castillo o cuando el jugador pide repetir el día.
    */
   public retryCurrentDay(): void {
+    if (this.screen !== 'gameover' && !this.canRepeatDay()) return;
     const cp = this.dayCheckpoint;
     if (!cp) {
       this.startGame(this.biomeId, this.isInfinite);
@@ -871,26 +920,9 @@ export class GameEngine {
     this.endFinalBattle();
     this.enemies.clearNightEnemies();
     this.combat.clearAll();
-    this.gold = cp.gold;
-    this.chestRespawnCycle = cp.chestRespawnCycle;
-    this.completedMissionIds = new Set(cp.completedMissionIds);
-    this.world.syncChestsToCheckpoint(new Set(cp.openedChestIds), cp.chestRespawnCycle);
-    this.buildings.restoreFromCheckpoint(
-      cp.castleLevel,
-      cp.castleHp,
-      cp.foundations,
-      cp.squadByType,
-      this.combat,
-      this.audio,
-      cp.squadOrder ?? 'follow',
-    );
-    this.buildings.wall.restore(cp.wall);
-    this.enemies.setActiveLocation('main');
-
-    this.activeDawnEvent = null;
     this.commanderSkillCooldown = 0;
     this.commanderBuffTimer = 0;
-    this.applyRunProgress(cp);
+    this.restoreWorldState(cp);
     this.resetHeroAtCastle();
 
     this.nightBlend = 0;
@@ -899,7 +931,7 @@ export class GameEngine {
     this.prepareDayWave(cp.night, true);
     this.syncBodyState('playing');
     this.persistActiveRun();
-    this.showBanner(`Reintentando DÍA ${cp.night} — Estado restaurado al inicio del día`, 3.6);
+    this.showBanner(`DÍA ${cp.night} otra vez — Todo está como al amanecer`, 3.6);
     this.emitHud();
     this.emitMinimap();
   }
@@ -948,28 +980,8 @@ export class GameEngine {
     this.saveManager.setDifficulty(savedRun.difficulty);
     this.loadBiomeWorld(savedRun.biomeId, savedRun.isInfinite, true);
 
-    this.gold = savedRun.gold;
-    this.chestRespawnCycle = savedRun.chestRespawnCycle;
-    this.completedMissionIds = new Set(savedRun.completedMissionIds);
-    this.world.syncChestsToCheckpoint(new Set(savedRun.openedChestIds), savedRun.chestRespawnCycle);
-    this.buildings.restoreFromCheckpoint(
-      savedRun.castleLevel,
-      savedRun.castleHp,
-      savedRun.foundations,
-      savedRun.squadByType,
-      this.combat,
-      this.audio,
-      savedRun.squadOrder ?? 'follow',
-    );
-    this.buildings.wall.restore(savedRun.wall);
-
-    this.applyRunProgress(savedRun);
-    const stats = readRunStats(savedRun);
-    this.runElapsed = stats.runElapsed;
-    this.runEnemiesDefeated = stats.runEnemiesDefeated;
-    this.runChestsOpened = stats.runChestsOpened;
-    this.runGoldEarned = stats.runGoldEarned;
-    this.runCrownsEarned = stats.runCrownsEarned;
+    this.restoreWorldState(savedRun);
+    this.runElapsed = readRunStats(savedRun).runElapsed;
     this.resetHeroAtCastle();
 
     this.nightBlend = 0;
@@ -977,6 +989,7 @@ export class GameEngine {
     this.applyAtmosphere(0);
     this.syncBodyState('playing');
     this.prepareDayWave(savedRun.night, true);
+    if (savedRun.dawn) this.dayCheckpoint = savedRun.dawn;
     this.persistActiveRun();
     this.updateCamera(0.05);
     this.renderer.render(this.scene, this.camera);
@@ -1369,6 +1382,14 @@ export class GameEngine {
     if (this.location.kind !== 'main') {
       const kl = getControlKeyLabels(this.getControlScheme());
       this.showBanner(`Vuelve a la Isla Principal antes de iniciar la Batalla [${kl.night}]`, 2.8);
+      this.emitHud();
+      return;
+    }
+
+    const mission = pendingMission(this.campaignDay());
+    if (mission) {
+      this.audio.playHitImpact(false);
+      this.showBanner(`Primero cumple la misión de hoy: ${mission.title} (${mission.locationLabel})`, 3.6);
       this.emitHud();
       return;
     }
@@ -2565,6 +2586,13 @@ export class GameEngine {
 
   // Abre el cofre si ya no lo protege ningún guardián: oro, coronas, XP del Señor y posible reliquia.
   private openChest(c: WorldChest, locKey: string): void {
+    const sealedUntil = sealedChestDay(this.campaignDay(), c.id);
+    if (sealedUntil !== null) {
+      this.audio.playHitImpact(false);
+      this.showBanner(`Este cofre es la misión del Día ${sealedUntil}. Hasta entonces está sellado`, 2.8);
+      this.emitHud();
+      return;
+    }
     const remainingGuards = countRemainingChestGuardians(c.pos, c.tier, locKey, this.enemies.enemies);
     if (remainingGuards > 0) {
       this.enemies.alertGuardiansNear(locKey, c.pos.x, c.pos.z, 20, 10);
@@ -2632,12 +2660,21 @@ export class GameEngine {
       enemies: this.enemies,
       buildings: this.buildings,
       glideTravel: !!this.world.layout.glide,
+      chestSealedUntil: (id) => sealedChestDay(this.campaignDay(), id),
     });
   }
 
   // --------------------------------------------------------------------------
   // MISSIONS EVALUATION & BOAT DESTINATIONS
   // --------------------------------------------------------------------------
+
+  private campaignDay(): CampaignDay {
+    return { biomeId: this.biomeId, night: this.night, isInfinite: this.isInfinite, completed: this.completedMissionIds };
+  }
+
+  private canRepeatDay(): boolean {
+    return canRepeatDay(this.phase, this.dayCheckpoint !== null, !!this.finalBattle?.castleDown);
+  }
 
   private isMissionCompletedCheck(missionId: string): boolean {
     if (this.completedMissionIds.has(missionId)) return true;
@@ -2657,7 +2694,7 @@ export class GameEngine {
 
   private evaluateMissions(): void {
     for (const m of getMissions(this.biomeId)) {
-      if (this.completedMissionIds.has(m.id)) continue;
+      if (!canCompleteMission(this.campaignDay(), m)) continue;
       if (this.isMissionCompletedCheck(m.id)) {
         this.completedMissionIds.add(m.id);
         this.audio.playDawnFanfare();
@@ -2665,8 +2702,9 @@ export class GameEngine {
         this.addCrowns(m.rewardCrowns, this.hero.pos);
         this.grantLordXp(45, this.hero.pos);
         this.showBanner(
-          `¡MISIÓN COMPLETADA: ${m.title}! +${m.rewardGold} Oro y +${m.rewardCrowns} Coronas`,
-          4.0,
+          `¡MISIÓN COMPLETADA: ${m.title}! +${m.rewardGold} Oro y +${m.rewardCrowns} Coronas` +
+            (missionOfDay(this.campaignDay())?.id === m.id ? ' · Ya puedes iniciar la batalla de hoy' : ''),
+          4.6,
         );
       }
     }
@@ -3249,8 +3287,18 @@ export class GameEngine {
     }
   }
 
+  // Sin tropas la misión del día puede quedar imposible: se recuerda que el día se puede repetir.
+  private warnArmyLost(): void {
+    const hasArmy = this.buildings.getAllAliveSoldiers().length > 0;
+    if (this.hadArmy && !hasArmy && this.phase === 'day' && pendingMission(this.campaignDay())) {
+      this.showBanner('Te quedaste sin tropas. Si las necesitas para la misión, repite el día desde la pausa', 5);
+    }
+    this.hadArmy = hasArmy;
+  }
+
   // Derrota si cae el castillo, amanecer al limpiar la noche y paso al día siguiente o victoria.
   private updateRunOutcome(realDt: number): void {
+    this.warnArmyLost();
     if (this.finalBattle?.castleDown) return;
 
     // Check Defeat (Castle destroyed)
@@ -3308,6 +3356,8 @@ export class GameEngine {
   }
 
   private emitHud(): void {
+    const missions = this.buildMissionSnapshot();
+    const today = missionOfDay(this.campaignDay());
     const save = this.saveManager.getData();
     const biome = BIOMES[this.biomeId];
     const faction = FACTIONS[biome.factionId];
@@ -3400,7 +3450,12 @@ export class GameEngine {
       hasHoldAnchor: this.buildings.getHoldFlagPosition(locKey) !== null,
       dangerZone,
       soloDangerWarning,
-      missions: this.buildMissionSnapshot(),
+      missions,
+      missionOfDay: buildMissionOfDayInfo(
+        this.campaignDay(),
+        missions.find((m) => m.id === today?.id)?.progressText ?? '',
+      ),
+      canRepeatDay: this.canRepeatDay(),
       chestRespawnInDays: getDaysUntilNextChestRespawn(this.night),
       commanderId: this.commanderId,
       commanderName: COMMANDERS[this.commanderId].name,
@@ -3432,6 +3487,7 @@ export class GameEngine {
   }
 
   private emitMinimap(): void {
+    const mission = pendingMission(this.campaignDay());
     this.callbacks.onMinimapUpdate(
       buildMinimapSnapshot({
         biomeId: this.biomeId,
@@ -3443,6 +3499,7 @@ export class GameEngine {
         world: this.world,
         enemies: this.enemies,
         buildings: this.buildings,
+        missionTarget: mission && this.phase === 'day' ? missionPoint(mission, this.world) : null,
       }),
     );
   }

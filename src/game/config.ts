@@ -307,9 +307,9 @@ export const BIOMES: Record<BiomeId, BiomeConfig> = {
   emerald: {
     id: 'emerald',
     name: 'Isla Esmeralda',
-    subtitle: 'Clanes del Colmillo · Batalla final desde el día 5',
+    subtitle: 'Clanes del Colmillo · Batalla final desde el día 9',
     factionId: 'fang_clans',
-    nights: 5,
+    nights: 9,
     bossType: 'boss_golem',
     bossName: 'Gorr, el Rey Colmillo',
     description:
@@ -345,9 +345,9 @@ export const BIOMES: Record<BiomeId, BiomeConfig> = {
   fjord: {
     id: 'fjord',
     name: 'Fiordo Helado',
-    subtitle: 'Legión de Hierro · Batalla final desde el día 6',
+    subtitle: 'Legión de Hierro · Batalla final desde el día 9',
     factionId: 'iron_legion',
-    nights: 6,
+    nights: 9,
     bossType: 'boss_titan',
     bossName: 'El Tribuno de Hierro',
     description:
@@ -383,9 +383,9 @@ export const BIOMES: Record<BiomeId, BiomeConfig> = {
   crater: {
     id: 'crater',
     name: 'Cráter Ceniza',
-    subtitle: 'Culto de la Ceniza · Batalla final desde el día 7',
+    subtitle: 'Culto de la Ceniza · Batalla final desde el día 10',
     factionId: 'ash_cult',
-    nights: 7,
+    nights: 10,
     bossType: 'boss_obsidian',
     bossName: 'La Señora de la Ceniza',
     description:
@@ -1344,7 +1344,7 @@ export const MISSIONS: MissionDefinition[] = [
     id: 'm_cave_north',
     title: 'Incursión a la Gran Gruta del Eco',
     description: 'Reúne un ejército, cruza a las Tierras Salvajes del Norte y limpia la Gruta del Eco.',
-    unlockNight: 1,
+    unlockNight: 2,
     locationLabel: 'Cueva · Tierras Salvajes',
     targetKind: 'cave_clear',
     targetId: 'cave_north',
@@ -1355,7 +1355,7 @@ export const MISSIONS: MissionDefinition[] = [
     id: 'm_main_boss_chest',
     title: 'Asalto al Bastión del Coloso',
     description: 'Adéntrate con escolta en los Dominios Oscuros del Sureste, vence al Coloso y abre su Cofre de Jefe.',
-    unlockNight: 2,
+    unlockNight: 3,
     locationLabel: 'Dominios Oscuros · Sureste',
     targetKind: 'chest',
     targetId: 'chest_5',
@@ -1365,8 +1365,8 @@ export const MISSIONS: MissionDefinition[] = [
   {
     id: 'm_island_smuggler',
     title: 'Expedición: Isla del Contrabandista',
-    description: 'Zarpa desde el puerto sur (Día 2+) hacia la inmensa isla corsaria y conquista todos sus cofres.',
-    unlockNight: 2,
+    description: 'Zarpa desde el puerto sur hacia la inmensa isla corsaria y conquista todos sus cofres.',
+    unlockNight: 4,
     locationLabel: 'Barco · Isla del Contrabandista',
     targetKind: 'island_clear',
     targetId: 'island_smuggler',
@@ -1376,8 +1376,8 @@ export const MISSIONS: MissionDefinition[] = [
   {
     id: 'm_cave_deep',
     title: 'Purga de la Fosa Profunda',
-    description: 'Desde el Día 3, lleva ejército combinado a la Fosa Profunda en el Este y derrota a su Titán.',
-    unlockNight: 3,
+    description: 'Lleva ejército combinado a la Fosa Profunda en el Este y derrota a su Titán.',
+    unlockNight: 5,
     locationLabel: 'Cueva · Fosa Profunda',
     targetKind: 'cave_clear',
     targetId: 'cave_east',
@@ -1388,7 +1388,7 @@ export const MISSIONS: MissionDefinition[] = [
     id: 'm_dark_citadel',
     title: 'Conquista de la Ciudadela del Abismo',
     description: 'Cruza hasta el extremo Noroeste de los Dominios Oscuros con tu ejército completo y derrota al Señor de Guerra.',
-    unlockNight: 3,
+    unlockNight: 6,
     locationLabel: 'Dominios Oscuros · Noroeste',
     targetKind: 'chest',
     targetId: 'chest_6',
@@ -1398,8 +1398,8 @@ export const MISSIONS: MissionDefinition[] = [
   {
     id: 'm_cave_abyss',
     title: 'Cámara del Soberano Oscuro',
-    description: 'Desde el Día 4, incursiona en la colosal caverna abisal del borde sur-oeste y elimina a sus guardianes.',
-    unlockNight: 4,
+    description: 'Incursiona en la colosal caverna abisal del borde sur-oeste y elimina a sus guardianes.',
+    unlockNight: 7,
     locationLabel: 'Cueva · Dominios Oscuros',
     targetKind: 'cave_clear',
     targetId: 'cave_abyss',
@@ -1409,8 +1409,8 @@ export const MISSIONS: MissionDefinition[] = [
   {
     id: 'm_island_relic',
     title: 'Conquista de la Isla de la Reliquia',
-    description: 'Navega desde el Día 4 hacia la gran isla ancestral, vence a su Emperador y domina sus campamentos.',
-    unlockNight: 4,
+    description: 'Navega hacia la gran isla ancestral, vence a su Emperador y domina sus campamentos.',
+    unlockNight: 8,
     locationLabel: 'Barco · Isla de la Reliquia',
     targetKind: 'island_clear',
     targetId: 'island_relic',
@@ -1430,12 +1430,11 @@ export function getDangerRings(biomeId: BiomeId): DangerRingRadii {
   return getWorldShape(biomeId)?.rings ?? DANGER_RING_RADII;
 }
 
-// Misiones de Esmeralda con el mapa propio: la cueva de la noche 1 es la Fosa, cerca del castillo.
+// Misiones de Esmeralda con el mapa propio: la primera cueva es la Fosa, cerca del castillo.
 const ESMERALDA_MISSION_CHANGES: Record<string, Partial<MissionDefinition>> = {
   m_cave_deep: {
     title: 'Purga de la Fosa Profunda',
     description: 'Baja al cenote al oeste del castillo con un pequeño ejército y derrota al Guardián del Cenote.',
-    unlockNight: 1,
     locationLabel: 'Cueva · Fosa Profunda',
   },
   m_main_boss_chest: {
@@ -1444,14 +1443,12 @@ const ESMERALDA_MISSION_CHANGES: Record<string, Partial<MissionDefinition>> = {
   },
   m_cave_abyss: {
     title: 'Cámara del Soberano Oscuro',
-    description: 'Desde el Día 3, entra a la cripta bajo las raíces del Pantano del Oeste y vence al Soberano Oscuro.',
-    unlockNight: 3,
+    description: 'Entra a la cripta bajo las raíces del Pantano del Oeste y vence al Soberano Oscuro.',
     locationLabel: 'Cueva · Pantano del Oeste',
   },
   m_cave_north: {
     title: 'Incursión a la Gruta del Eco',
-    description: 'Desde el Día 4, sube a la meseta del noroeste con tu ejército completo y limpia la Gruta del Eco, bajo la fortaleza enemiga.',
-    unlockNight: 4,
+    description: 'Sube a la meseta del noroeste con tu ejército completo y limpia la Gruta del Eco, bajo la fortaleza enemiga.',
     locationLabel: 'Cueva · Meseta del Colmillo',
   },
 };
@@ -1467,7 +1464,7 @@ const ESMERALDA_MISSION_ORDER = [
   'm_island_relic',
 ];
 
-// Misiones del Fiordo con el mapa propio: mismas noches que antes, con los lugares del fiordo.
+// Misiones del Fiordo con el mapa propio: mismo orden, con los lugares del fiordo.
 const FIORDO_MISSION_CHANGES: Record<string, Partial<MissionDefinition>> = {
   m_outer_camp: {
     title: 'Patrulla del Puerto Viejo',
@@ -1485,11 +1482,11 @@ const FIORDO_MISSION_CHANGES: Record<string, Partial<MissionDefinition>> = {
     locationLabel: 'Dominios Oscuros · Montes Nevados',
   },
   m_island_smuggler: {
-    description: 'Zarpa en el rompehielos desde el puerto del fiordo (Día 2+) hacia la isla corsaria y conquista todos sus cofres.',
+    description: 'Zarpa en el rompehielos desde el puerto del fiordo hacia la isla corsaria y conquista todos sus cofres.',
   },
   m_cave_deep: {
     title: 'Purga de la Grieta Azul',
-    description: 'Desde el Día 3, baja a la grieta junto al Glaciar del Este y derrota al Guardián de la Grieta.',
+    description: 'Baja a la grieta junto al Glaciar del Este y derrota al Guardián de la Grieta.',
     locationLabel: 'Cueva · Glaciar del Este',
   },
   m_dark_citadel: {
@@ -1499,11 +1496,11 @@ const FIORDO_MISSION_CHANGES: Record<string, Partial<MissionDefinition>> = {
   },
   m_cave_abyss: {
     title: 'Corazón de la Cueva del Glaciar',
-    description: 'Desde el Día 4, entra bajo el Glaciar del Oeste y destruye el Corazón de Hielo.',
+    description: 'Entra bajo el Glaciar del Oeste y destruye el Corazón de Hielo.',
     locationLabel: 'Cueva · Glaciar del Oeste',
   },
   m_island_relic: {
-    description: 'Navega en el rompehielos desde el Día 4 hacia la gran isla ancestral, vence a su Emperador y domina sus campamentos.',
+    description: 'Navega en el rompehielos hacia la gran isla ancestral, vence a su Emperador y domina sus campamentos.',
   },
 };
 
@@ -1524,12 +1521,12 @@ const CRATER_MISSION_CHANGES: Record<string, Partial<MissionDefinition>> = {
     locationLabel: 'Dominios Oscuros · Noreste del Volcán',
   },
   m_island_smuggler: {
-    description: 'Sube al saliente del volcán y planea (Día 2+) hasta la isla corsaria del este; conquista todos sus cofres.',
+    description: 'Sube al saliente del volcán y planea hasta la isla corsaria del este; conquista todos sus cofres.',
     locationLabel: 'Planeador · Isla del Contrabandista',
   },
   m_cave_deep: {
     title: 'Purga del Tubo de Lava del Oeste',
-    description: 'Desde el Día 3, baja al tubo de lava de la ladera oeste y derrota al Gólem de Basalto.',
+    description: 'Baja al tubo de lava de la ladera oeste y derrota al Gólem de Basalto.',
     locationLabel: 'Cueva · Ladera Oeste',
   },
   m_dark_citadel: {
@@ -1539,11 +1536,11 @@ const CRATER_MISSION_CHANGES: Record<string, Partial<MissionDefinition>> = {
   },
   m_cave_abyss: {
     title: 'El Río de Fuego',
-    description: 'Desde el Día 4, entra al tubo de lava del este, cruza el río de fuego y vence a la Serpiente de Fuego.',
+    description: 'Entra al tubo de lava del este, cruza el río de fuego y vence a la Serpiente de Fuego.',
     locationLabel: 'Cueva · Ladera Este',
   },
   m_island_relic: {
-    description: 'Planea desde el Día 4 hasta la gran isla ancestral del oeste, vence a su Emperador y domina sus campamentos.',
+    description: 'Planea hasta la gran isla ancestral del oeste, vence a su Emperador y domina sus campamentos.',
     locationLabel: 'Planeador · Isla de la Reliquia',
   },
 };
@@ -1552,8 +1549,8 @@ const CRATER_MISSION_CHANGES: Record<string, Partial<MissionDefinition>> = {
 const CRATER_ISLAND_MISSION: MissionDefinition = {
   id: 'm_island_ash',
   title: 'Conquista de la Isla de la Ceniza Negra',
-  description: 'Planea desde el Día 5 hasta la isla del norte, vence al Sumo Sacerdote del Culto y toma sus reliquias.',
-  unlockNight: 5,
+  description: 'Planea hasta la isla del norte, vence al Sumo Sacerdote del Culto y toma sus reliquias.',
+  unlockNight: 9,
   locationLabel: 'Planeador · Isla de la Ceniza Negra',
   targetKind: 'island_clear',
   targetId: 'island_ash',
@@ -1561,10 +1558,14 @@ const CRATER_ISLAND_MISSION: MissionDefinition = {
   rewardCrowns: 40,
 };
 
+// Una misión por día: la primera de la lista es la del Día 1, la segunda la del Día 2...
 export function getMissions(biomeId: BiomeId): MissionDefinition[] {
+  return listMissions(biomeId).map((m, i) => ({ ...m, unlockNight: i + 1 }));
+}
+
+function listMissions(biomeId: BiomeId): MissionDefinition[] {
   if (biomeId === 'fjord') return MISSIONS.map((m) => ({ ...m, ...FIORDO_MISSION_CHANGES[m.id] }));
   if (biomeId === 'crater') return [...MISSIONS.map((m) => ({ ...m, ...CRATER_MISSION_CHANGES[m.id] })), CRATER_ISLAND_MISSION];
-  if (biomeId !== 'emerald') return MISSIONS;
   return ESMERALDA_MISSION_ORDER.map((id) => {
     const m = MISSIONS.find((x) => x.id === id);
     if (!m) throw new Error(`Falta la misión ${id}`);
@@ -1572,9 +1573,27 @@ export function getMissions(biomeId: BiomeId): MissionDefinition[] {
   });
 }
 
+// Una cueva que no es misión se abre en un día cuya misión es un campamento.
+const EXTRA_CAVE_DAY = 6;
+
+// Cada cueva e isla se abre el día de su misión, sin importar el que traiga el mapa; las cuevas de una isla, junto con ella.
+function openPlacesOnMissionDay(biomeId: BiomeId, layout: BiomeMapLayout): BiomeMapLayout {
+  const days = new Map(getMissions(biomeId).map((m) => [m.targetId, m.unlockNight]));
+  const dayOf = (id: string) => days.get(id) ?? EXTRA_CAVE_DAY;
+  return {
+    ...layout,
+    caves: layout.caves.map((c) => ({ ...c, unlockNight: dayOf(c.id) })),
+    boatIslands: layout.boatIslands.map((isl) => ({
+      ...isl,
+      unlockNight: dayOf(isl.id),
+      caves: isl.caves.map((c) => ({ ...c, unlockNight: dayOf(isl.id) })),
+    })),
+  };
+}
+
 export function getBiomeMapLayout(biomeId: BiomeId): BiomeMapLayout {
   const normal = DIFFICULTIES.normal;
-  return applyGuardedLootRules(buildBiomeMapLayout(biomeId), {
+  return applyGuardedLootRules(openPlacesOnMissionDay(biomeId, buildBiomeMapLayout(biomeId)), {
     enemyMaxHp: (type) => ENEMIES[type].maxHp,
     dangerRings: getDangerRings(biomeId),
     baseGoldPerGuardianHp: (GUARDED_CHEST_GOLD_PER_1000_HP / 1000) * (normal.enemyHpMult / normal.killGoldMult),

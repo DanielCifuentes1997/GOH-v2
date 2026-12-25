@@ -114,6 +114,39 @@ async function run(page: Page): Promise<void> {
   await page.getByTestId('pause-modal').waitFor({ state: 'hidden', timeout: 5_000 });
   log('pausa y reanudar');
 
+  step = 'batalla bloqueada por la misión del día';
+  await page.getByTestId('start-night-btn').click();
+  await page.getByText(/Primero cumple la misión de hoy/).first().waitFor({ timeout: 5_000 });
+  await page.locator('[data-testid="mission-of-day"][data-completed="false"]').waitFor({ timeout: 5_000 });
+  log('la batalla no empieza sin cumplir la misión');
+
+  step = 'repetir el día';
+  await page.keyboard.press('Escape');
+  await page.getByTestId('pause-repeat-day-btn').click();
+  await page.getByTestId('pause-confirm-yes').click();
+  await page.getByTestId('pause-modal').waitFor({ state: 'hidden', timeout: 5_000 });
+  await page.waitForTimeout(600);
+  const repeatedGold = await goldValue(page);
+  if (repeatedGold !== startGold) {
+    throw new Error(`al repetir el día se esperaban ${startGold} de oro y hay ${repeatedGold}`);
+  }
+  log(`día repetido: el oro gastado en la granja volvió (${repeatedGold})`);
+
+  // Llegar al campamento y vencerlo tarda demasiado para esta prueba: se marca la misión en la partida guardada.
+  step = 'continuar con la misión cumplida';
+  await page.keyboard.press('Escape');
+  await page.getByTestId('pause-return-title-btn').click();
+  await page.getByText(/Continuar · Día 1/).first().waitFor({ timeout: 15_000 });
+  await page.evaluate(() => {
+    const run = JSON.parse(localStorage.getItem('goh_active_run_v1') ?? '{}');
+    run.completedMissionIds = ['m_outer_camp'];
+    run.dawn.completedMissionIds = ['m_outer_camp'];
+    localStorage.setItem('goh_active_run_v1', JSON.stringify(run));
+  });
+  await page.getByText(/Continuar · Día 1/).first().click();
+  await page.locator('[data-testid="mission-of-day"][data-completed="true"]').waitFor({ timeout: 30_000 });
+  log('partida continuada con la misión de hoy cumplida');
+
   step = 'empezar la batalla';
   await page.getByTestId('start-night-btn').click();
   await page.getByText(/BATALLA 1/).first().waitFor({ timeout: 15_000 });
