@@ -18,6 +18,7 @@ import {
   predictLeapTarget,
   getChestCycleScaling,
   getDistanceDangerMultiplier,
+  getFastMarchMultiplier,
   getGuardianPursuitRanges,
   getInfiniteEnemyScale,
   groundHeightAt,
@@ -829,7 +830,9 @@ export class EnemyManager {
         const mdx = moveX - e.pos.x;
         const mdz = moveZ - e.pos.z;
         const mDist = Math.hypot(mdx, mdz) || 1;
-        const moveStep = e.speed * e.slowFactor * this.weatherSpeedMult * dt;
+        // Marcha rápida solo mientras van hacia el castillo; si pelean con el héroe o los soldados, paso normal.
+        const march = !e.isFlying && target.kind === 'castle' ? getFastMarchMultiplier(e.pos.x, e.pos.z, this.biomeId) : 1;
+        const moveStep = e.speed * e.slowFactor * this.weatherSpeedMult * march * dt;
 
         e.pos.x += (mdx / mDist) * Math.min(moveStep, mDist);
         e.pos.z += (mdz / mDist) * Math.min(moveStep, mDist);

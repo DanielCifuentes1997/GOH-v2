@@ -408,7 +408,7 @@ export const BIOMES: Record<BiomeId, BiomeConfig> = {
       waterEmissive: 0xff540f,
       foliagePrimary: 0x302426,
       foliageSecondary: 0x4d2c24,
-      rockColor: 0x241d28,
+      rockColor: 0x3f3538,
       accentGlow: 0xff702b,
       minimapLand: '#44383a',
       minimapWater: '#cc4414',
@@ -1422,6 +1422,8 @@ export const MISSIONS: MissionDefinition[] = [
 // Oro que recibe el jugador en Normal por cada 1.000 de vida de los guardianes que protegen un cofre.
 export const GUARDED_CHEST_GOLD_PER_1000_HP = 28;
 export const ISLAND_GUARDIAN_MULT = 1.4;
+// La marcha de ataque va al doble de rápido mientras está cerca de la fortaleza (o bajando el volcán).
+export const FAST_MARCH_SPEED_MULT = 2;
 
 // Anillos de peligro medidos desde el castillo; cada mapa propio trae los suyos.
 export function getDangerRings(biomeId: BiomeId): DangerRingRadii {
@@ -1505,8 +1507,63 @@ const FIORDO_MISSION_CHANGES: Record<string, Partial<MissionDefinition>> = {
   },
 };
 
+const CRATER_MISSION_CHANGES: Record<string, Partial<MissionDefinition>> = {
+  m_outer_camp: {
+    title: 'Patrulla de la Aldea Quemada',
+    description: 'Limpia el campamento de la Aldea Quemada, al oeste del castillo, y abre su cofre.',
+    locationLabel: 'Frontera · Aldea Quemada',
+  },
+  m_cave_north: {
+    title: 'Incursión a la Grieta de Azufre',
+    description: 'Reúne un pequeño ejército, entra a la grieta de la costa oeste y vence al Señor del Azufre.',
+    locationLabel: 'Cueva · Costa Oeste',
+  },
+  m_main_boss_chest: {
+    title: 'Asalto al Fortín del Culto',
+    description: 'Cruza con escolta al noreste del volcán, vence al Coloso del Fortín y abre su Cofre de Jefe.',
+    locationLabel: 'Dominios Oscuros · Noreste del Volcán',
+  },
+  m_island_smuggler: {
+    description: 'Sube al saliente del volcán y planea (Noche 2+) hasta la isla corsaria del este; conquista todos sus cofres.',
+    locationLabel: 'Planeador · Isla del Contrabandista',
+  },
+  m_cave_deep: {
+    title: 'Purga del Tubo de Lava del Oeste',
+    description: 'Desde la Noche 3, baja al tubo de lava de la ladera oeste y derrota al Gólem de Basalto.',
+    locationLabel: 'Cueva · Ladera Oeste',
+  },
+  m_dark_citadel: {
+    title: 'Conquista del Altar de la Ceniza',
+    description: 'Lleva tu ejército completo al noroeste del volcán y derrota al Señor de Guerra del Altar.',
+    locationLabel: 'Dominios Oscuros · Noroeste del Volcán',
+  },
+  m_cave_abyss: {
+    title: 'El Río de Fuego',
+    description: 'Desde la Noche 4, entra al tubo de lava del este, cruza el río de fuego y vence a la Serpiente de Fuego.',
+    locationLabel: 'Cueva · Ladera Este',
+  },
+  m_island_relic: {
+    description: 'Planea desde la Noche 4 hasta la gran isla ancestral del oeste, vence a su Emperador y domina sus campamentos.',
+    locationLabel: 'Planeador · Isla de la Reliquia',
+  },
+};
+
+// Misión propia del Cráter: la tercera isla, al norte del volcán.
+const CRATER_ISLAND_MISSION: MissionDefinition = {
+  id: 'm_island_ash',
+  title: 'Conquista de la Isla de la Ceniza Negra',
+  description: 'Planea desde la Noche 5 hasta la isla del norte, vence al Sumo Sacerdote del Culto y toma sus reliquias.',
+  unlockNight: 5,
+  locationLabel: 'Planeador · Isla de la Ceniza Negra',
+  targetKind: 'island_clear',
+  targetId: 'island_ash',
+  rewardGold: 150,
+  rewardCrowns: 40,
+};
+
 export function getMissions(biomeId: BiomeId): MissionDefinition[] {
   if (biomeId === 'fjord') return MISSIONS.map((m) => ({ ...m, ...FIORDO_MISSION_CHANGES[m.id] }));
+  if (biomeId === 'crater') return [...MISSIONS.map((m) => ({ ...m, ...CRATER_MISSION_CHANGES[m.id] })), CRATER_ISLAND_MISSION];
   if (biomeId !== 'emerald') return MISSIONS;
   return ESMERALDA_MISSION_ORDER.map((id) => {
     const m = MISSIONS.find((x) => x.id === id);

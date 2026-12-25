@@ -120,6 +120,8 @@ export const FIORDO_SHAPE: WorldShape = {
     { x: 40, z: -285, yaw: 2.4, arch: false },
     { x: 60, z: 40, yaw: 1.1, arch: true },
   ],
+  // Marcha rápida al salir de la Fortaleza de la Legión.
+  fastMarch: { x: -70, z: -430, radius: 170 },
   logSpots: [
     { x: 110, z: -60, yaw: 0.4 },
     { x: 140, z: -95, yaw: 1.5 },

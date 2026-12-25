@@ -1,28 +1,37 @@
 import {
   Anchor,
+  Wind,
   X,
 } from 'lucide-react';
 import type { GameHUDProps } from './hudProps';
 
 type BoatTravelModalProps = Pick<GameHUDProps, 'hud' | 'onSailTo' | 'onCloseBoatMenu'>;
 
-// Ventana del barco: destinos disponibles y bloqueados por noche.
+// Ventana del barco (o del planeador y el portal en el Cráter): destinos disponibles y bloqueados por noche.
 export function BoatTravelModal({ hud, onSailTo, onCloseBoatMenu }: BoatTravelModalProps) {
+  const glide = hud.travelMode === 'glide';
+  const title = !glide
+    ? 'Puerto del Alba — Barco'
+    : hud.locationKind === 'island'
+      ? 'Portal del Culto'
+      : 'Saliente del Planeador';
+  const goLabel = !glide ? 'Zarpar' : hud.locationKind === 'island' ? 'Cruzar' : 'Planear';
+  const Icon = glide ? Wind : Anchor;
   return (
     <div
       data-modal-open="true"
       className="fixed inset-0 z-40 pointer-events-auto flex items-center justify-center bg-black/74 p-2 sm:p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Viaje en Barco"
+      aria-label={glide ? 'Viaje en Planeador' : 'Viaje en Barco'}
     >
       <div className="goh-panel w-full max-w-lg max-h-[92dvh] flex flex-col overflow-hidden rounded-xl text-[#f4eee1]">
         <div className="shrink-0 flex items-center justify-between gap-2 px-4 py-2.5 sm:px-5 sm:py-3.5 border-b border-[#d6b370]/25 bg-[#121720]">
           <div className="flex items-center gap-2 min-w-0">
-            <Anchor className="w-4 h-4 sm:w-5 sm:h-5 text-[#f0c76e] shrink-0" aria-hidden="true" />
+            <Icon className="w-4 h-4 sm:w-5 sm:h-5 text-[#f0c76e] shrink-0" aria-hidden="true" />
             <div className="min-w-0">
               <h2 className="font-display text-base sm:text-lg font-bold text-[#fbf5e8] truncate">
-                Puerto del Alba — Barco
+                {title}
               </h2>
               <p className="text-[11px] text-[#b8ae9c] truncate">
                 Viajan contigo: <span className="font-bold text-[#93c5fd]">{hud.squadCount} tropas</span>
@@ -32,7 +41,7 @@ export function BoatTravelModal({ hud, onSailTo, onCloseBoatMenu }: BoatTravelMo
           <button
             type="button"
             onClick={onCloseBoatMenu}
-            aria-label="Cerrar menú del barco"
+            aria-label={glide ? 'Cerrar menú del viaje' : 'Cerrar menú del barco'}
             className="goh-btn-secondary h-8 w-8 rounded-lg flex items-center justify-center cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
@@ -72,7 +81,7 @@ export function BoatTravelModal({ hud, onSailTo, onCloseBoatMenu }: BoatTravelMo
                         : 'bg-[#1a1f28] text-[#64748b] cursor-not-allowed'
                   }`}
                 >
-                  {isCurrent ? 'Aquí' : opt.unlocked ? 'Zarpar' : `Noche ${opt.unlockNight}`}
+                  {isCurrent ? 'Aquí' : opt.unlocked ? goLabel : `Noche ${opt.unlockNight}`}
                 </button>
               </div>
             );

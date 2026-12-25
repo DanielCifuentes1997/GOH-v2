@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getBiomeMapLayout, getMissions, MISSIONS } from '../config';
+import { DANGER_RING_RADII, getBiomeMapLayout, getMissions, MISSIONS } from '../config';
 import { clampToPlayableIsland, getDistanceDangerMultiplier, getTerrainRegionAt, groundHeightAt } from '../rules';
+import { distanceDangerMultiplier } from './guardedLoot';
 import type { Vec2 } from '../types';
 import { FIORDO_FORTRESS, FIORDO_SHAPE } from './fiordo';
 import { buildSharedIslandLayout } from './sharedIslandLayout';
@@ -29,7 +30,7 @@ test('Fiordo: el castillo queda en el sur con espacio para construir y la fortal
   const dist = Math.hypot(f.x, f.z);
   assert.ok(dist > 400 && dist < 450, `fortaleza a ${dist.toFixed(0)} m del castillo`);
   assertWalkable(f, 'fortaleza', 30);
-  assert.ok(ellipseNorm(shape.plateau, f.x, f.z) < 0.76, 'la fortaleza está en los montes');
+  assert.ok(ellipseNorm(shape.plateau!, f.x, f.z) < 0.76, 'la fortaleza está en los montes');
   assert.ok(groundHeightAt(f.x, f.z, 'fjord') > 5.5, 'los montes son altos');
   assert.equal(getTerrainRegionAt(f.x, f.z, 'main', 'fjord').id, 'mountains');
   assert.equal(getTerrainRegionAt(-40, -205, 'main', 'fjord').id, 'battlefield');
@@ -61,7 +62,7 @@ test('Fiordo: los 7 campamentos de siempre conservan su lugar en la lista y su p
       const before = legacy[i].guardians[j];
       assert.equal(
         getDistanceDangerMultiplier(g.pos.x, g.pos.z, 'main', 'fjord'),
-        getDistanceDangerMultiplier(before.pos.x, before.pos.z, 'main', 'crater'),
+        distanceDangerMultiplier(before.pos.x, before.pos.z, 'main', DANGER_RING_RADII),
         `${now.name}: cambió el multiplicador de peligro del guardián ${j}`,
       );
     });

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { caveBounds, caveDepth, caveWallSpots } from './maps/caveSystem';
 import { getSurfaceBumpTexture } from './ProceduralModels';
 import type { CaveSystemLayout, CaveTunnel, Vec2 } from './types';
+import { createLavaMaterial, type LavaClock } from './VolcanoScenery';
 
 const THEMES = {
   cenote: { floor: 0x5b5850, wall: 0x57534e, wallDark: 0x3a3733, chamberLight: 0xfff1c4 },
@@ -11,7 +12,18 @@ const THEMES = {
   crevasse: { floor: 0x9fb8cc, wall: 0x7fa6c4, wallDark: 0x4d7394, chamberLight: 0x9fdcff },
   glacier: { floor: 0xa9c4d8, wall: 0x8cb6d6, wallDark: 0x5584ab, chamberLight: 0xb8e6ff },
   mine: { floor: 0x4a4440, wall: 0x4d4741, wallDark: 0x2e2a27, chamberLight: 0xffa94d },
+  sulfur: { floor: 0x6b6340, wall: 0x5c5536, wallDark: 0x3b3622, chamberLight: 0xfde047 },
+  lavatube: { floor: 0x6e5c54, wall: 0x54453f, wallDark: 0x332a27, chamberLight: 0xff7a3d },
+  magma: { floor: 0x75503f, wall: 0x5c3b32, wallDark: 0x38231d, chamberLight: 0xff5a1f },
 } as const;
+
+// Cuevas con lava: usan la lava animada del Cráter y luces más fuertes, porque la roca es oscura.
+const LAVA_THEMES: ReadonlyArray<CaveSystemLayout['theme']> = ['lavatube', 'magma'];
+
+// Líquido de las pozas y del río: agua o aguas de azufre.
+const LIQUIDS: Partial<Record<CaveSystemLayout['theme'], { color: number; emissive: number; intensity: number; opacity: number }>> = {
+  sulfur: { color: 0xb5a332, emissive: 0x5c5208, intensity: 0.6, opacity: 0.85 },
+};
 
 const ICE_THEMES: ReadonlyArray<CaveSystemLayout['theme']> = ['seacave', 'crevasse', 'glacier'];
 
@@ -141,6 +153,24 @@ function buildPillar(theme: CaveSystemLayout['theme'], p: { x: number; z: number
     ice.position.y = h / 2;
     ice.rotation.y = hash(p.z, p.x) * Math.PI;
     g.add(ice);
+  } else if (theme === 'sulfur') {
+    // Racimo de cristales de azufre.
+    const crystal = mat(0xfacc15, 0.35, 0.1, 0xca8a04, 0.45);
+    for (let k = 0; k < 3; k++) {
+      const h = 3.5 + hash(p.x + k, p.z) * 3;
+      const c = new THREE.Mesh(new THREE.ConeGeometry(p.r * (0.55 - k * 0.1), h, 5), crystal);
+      c.position.set((k - 1) * p.r * 0.45, h / 2, (hash(p.z, k) - 0.5) * p.r * 0.6);
+      c.rotation.z = (k - 1) * 0.22;
+      g.add(c);
+    }
+  } else if (theme === 'lavatube' || theme === 'magma') {
+    // Columna de basalto con brasas en la base.
+    const h = 6 + hash(p.x, p.z) * 4;
+    const basalt = new THREE.Mesh(new THREE.CylinderGeometry(p.r * 0.85, p.r * 1.05, h, 6), stone);
+    basalt.position.y = h / 2;
+    const ember = new THREE.Mesh(new THREE.CylinderGeometry(p.r * 1.15, p.r * 1.2, 0.25, 6), mat(0xf97316, 0.5, 0.1, 0xea580c, 1.2));
+    ember.position.y = 0.12;
+    g.add(basalt, ember);
   } else if (theme === 'mine') {
     // Puntal de madera con su viga.
     const wood = mat(0x6b4528, 0.9, 0.04);
@@ -203,6 +233,7 @@ function buildExitArch(stone: THREE.Material, pos: Vec2, faceTo: Vec2): { group:
 export function createCaveSystemModel(
   sys: CaveSystemLayout,
   accentColor: number,
+  lavaClock: LavaClock,
 ): {
   group: THREE.Group;
   exitPortalPos: THREE.Vector3;
@@ -212,14 +243,16 @@ export function createCaveSystemModel(
   const theme = THEMES[sys.theme];
   const group = new THREE.Group();
   const stone = mat(theme.wall, 0.92, 0.06);
-  const water = new THREE.MeshStandardMaterial({
-    color: 0x2f6f9f,
-    emissive: 0x0b3a5c,
-    emissiveIntensity: 0.5,
+  const liquid = LIQUIDS[sys.theme];
+  const hasLava = LAVA_THEMES.includes(sys.theme);
+  const water: THREE.Material = hasLava ? createLavaMaterial(lavaClock, { scale: 0.32, speed: 0.4 }) : new THREE.MeshStandardMaterial({
+    color: liquid?.color ?? 0x2f6f9f,
+    emissive: liquid?.emissive ?? 0x0b3a5c,
+    emissiveIntensity: liquid?.intensity ?? 0.5,
     roughness: 0.18,
     metalness: 0.1,
-    transparent: true,
-    opacity: 0.82,
+    transparent: (liquid?.opacity ?? 0.82) < 1,
+    opacity: liquid?.opacity ?? 0.82,
     flatShading: true,
   });
 
@@ -242,7 +275,7 @@ export function createCaveSystemModel(
   sys.chambers.forEach((ch, i) => {
     const big = Math.max(ch.rx, ch.rz);
     const color = i === 0 ? theme.chamberLight : ch.kind === 'boss' ? 0xff6b5c : accentColor;
-    const light = new THREE.PointLight(color, i === 0 && sys.theme === 'cenote' ? 4.2 : 2.8, big * 2.4, 1.5);
+    const light = new THREE.PointLight(color, i === 0 && sys.theme === 'cenote' ? 4.2 : hasLava ? 12 : 2.8, big * 2.4, 1.5);
     light.position.set(ch.x, 9 + big * 0.08, ch.z);
     group.add(light);
   });

@@ -103,7 +103,7 @@ import type {
 } from './types';
 import { WeatherFX } from './WeatherFX';
 import { TOWER_WEAPONS, isTowerWeapon } from './towers';
-import { getCaveExitSpawn, getSailingPoseOnPath, getVoyageDuration, planVoyage } from './Voyage';
+import { getCaveExitSpawn, getGlideDuration, getGlidePose, getSailingPoseOnPath, getVoyageDuration, planVoyage } from './Voyage';
 import {
   WALL_HALF_THICKNESS,
   WALL_TURRET_COST,
@@ -137,6 +137,8 @@ interface SailingState {
   progress: number;
   duration: number;
   wakeTimer: number;
+  // En planeador (Cráter) en vez de barco.
+  glide: boolean;
 }
 
 export class GameEngine {
@@ -732,12 +734,17 @@ export class GameEngine {
       extraHint = `¡NUEVOS COFRES NV.${this.chestRespawnCycle + 1} con más botín y guardianes más duros en todo el mundo!`;
     } else if (this.currentWave.adaptation) {
       extraHint = `¡${faction.name} se adapta: ${this.currentWave.adaptation.counterLabel}!`;
-    } else if (nightNum === 2) {
-      extraHint = '¡Puerto listo! Zarpa a la gran Isla del Contrabandista (con 2 cavernas)';
-    } else if (nightNum === 3) {
-      extraHint = '¡Fosa Profunda (Cueva Este) desbloqueada! Lleva caballería y osos';
-    } else if (nightNum === 4) {
-      extraHint = '¡Isla de la Reliquia desbloqueada en el Muelle!';
+    } else {
+      // Lo que se abre hoy según el mapa: primero una isla, si no una cueva.
+      const island = this.world.layout.boatIslands.find((i) => i.unlockNight === nightNum);
+      const cave = this.world.layout.caves.find((c) => c.unlockNight === nightNum && nightNum > 1);
+      if (island) {
+        extraHint = this.world.layout.glide
+          ? `¡${island.name} desbloqueada! Planea desde el saliente del volcán`
+          : `¡${island.name} desbloqueada! Zarpa desde el puerto`;
+      } else if (cave) {
+        extraHint = `¡${cave.name} desbloqueada! Lleva un ejército`;
+      }
     }
 
     this.showBanner(
@@ -775,6 +782,7 @@ export class GameEngine {
     this.world.setActiveCaveRoom(null);
     this.buildings.root.visible = true;
     this.world.boatGroup.position.copy(this.world.mainBoatAnchorPos);
+    if (this.world.layout.glide) this.world.boatGroup.rotation.set(0, this.world.boatRestYaw, 0);
 
     // Clear night horde enemies and restore world state to exact Day N checkpoint
     this.enemies.clearNightEnemies();
@@ -2011,9 +2019,39 @@ export class GameEngine {
     this.placementGhost.group.visible = false;
 
     const fromIslandId = this.location.kind === 'island' ? this.location.islandId : null;
+    const glide = this.world.layout.glide;
+    if (glide) {
+      // Desde una isla solo se vuelve por el portal; a las islas se planea desde el saliente.
+      if (destId === 'main') {
+        if (fromIslandId) this.returnThroughCultPortal(glide.returnPoint);
+        return;
+      }
+      if (fromIslandId) return;
+    }
     const plan = planVoyage(destId, this.world, this.biomeId, fromIslandId);
     if (!plan) return;
     this.enemies.resetGuardiansAtHome(this.getCurrentLocationKey());
+    if (glide) {
+      const startPos = this.world.mainBoatAnchorPos.clone();
+      this.sailing = {
+        targetId: destId,
+        startPos,
+        endPos: plan.endPos,
+        path: [
+          { x: startPos.x, z: startPos.z },
+          { x: plan.endPos.x, z: plan.endPos.z },
+        ],
+        disembarkPos: plan.disembarkPos,
+        progress: 0,
+        duration: getGlideDuration(startPos, plan.endPos),
+        wakeTimer: 0,
+        glide: true,
+      };
+      this.audio.playDash();
+      this.showBanner(`Planeando hacia ${plan.destinationLabel}...`, 2.4);
+      this.emitHud();
+      return;
+    }
     const startPos = this.world.boatGroup.position.clone();
     const path: Vec2[] = [
       { x: startPos.x, z: startPos.z },
@@ -2029,6 +2067,7 @@ export class GameEngine {
       progress: 0,
       duration: getVoyageDuration(path),
       wakeTimer: 0,
+      glide: false,
     };
 
     this.audio.playDash();
@@ -2036,10 +2075,35 @@ export class GameEngine {
     this.emitHud();
   }
 
+  // Portal del Culto: de la isla al lado del castillo al instante, con el escuadrón; el planeador vuelve a su saliente.
+  private returnThroughCultPortal(returnPoint: Vec2): void {
+    this.enemies.resetGuardiansAtHome(this.getCurrentLocationKey());
+    this.combat.spawnBurst(this.hero.pos.clone(), 0xf97316, 16, 6, 1, 0.6, 2);
+    this.location = { kind: 'main' };
+    const key = this.getCurrentLocationKey();
+    this.enemies.setActiveLocation(key);
+    // Aparece 4 m delante del portal, del lado del castillo.
+    const len = Math.hypot(returnPoint.x, returnPoint.z) || 1;
+    const x = returnPoint.x - (returnPoint.x / len) * 4;
+    const z = returnPoint.z - (returnPoint.z / len) * 4;
+    this.hero.teleportTo(x, groundHeightAt(x, z, this.biomeId), z, Math.atan2(-x, -z));
+    this.buildings.clearHoldIfLocationMismatch(key);
+    this.buildings.relocateExpeditionSquad(this.hero.pos, key, this.getGroundYForLocation);
+    this.world.boatGroup.position.copy(this.world.mainBoatAnchorPos);
+    this.world.boatGroup.rotation.set(0, this.world.boatRestYaw, 0);
+    this.combat.spawnBurst(this.hero.pos.clone(), 0xf97316, 16, 6, 1, 0.6, 2);
+    this.audio.playDash();
+    this.showBanner('Cruzaste el Portal del Culto: estás junto al castillo', 2.8);
+    this.emitHud();
+    this.emitMinimap();
+  }
+
   private updateSailing(dt: number): void {
     if (!this.sailing) return;
     this.sailing.progress = Math.min(1, this.sailing.progress + dt / this.sailing.duration);
-    const pose = getSailingPoseOnPath(this.sailing.path, this.sailing.progress, this.elapsed);
+    const pose = this.sailing.glide
+      ? getGlidePose(this.sailing.startPos, this.sailing.endPos, this.sailing.progress, this.elapsed)
+      : getSailingPoseOnPath(this.sailing.path, this.sailing.progress, this.elapsed);
     const { boatX: bx, boatY: by, boatZ: bz, yaw } = pose;
 
     this.world.boatGroup.position.set(bx, by, bz);
@@ -2050,7 +2114,7 @@ export class GameEngine {
     this.buildings.positionSquadOnBoat(this.world.boatGroup.position, yaw);
 
     this.sailing.wakeTimer -= dt;
-    if (this.sailing.wakeTimer <= 0) {
+    if (!this.sailing.glide && this.sailing.wakeTimer <= 0) {
       this.sailing.wakeTimer = 0.09;
       this.combat.spawnBurst(
         new THREE.Vector3(bx - Math.sin(yaw) * 2.5, 0.1, bz - Math.cos(yaw) * 2.5),
@@ -2066,6 +2130,7 @@ export class GameEngine {
     if (this.sailing.progress >= 1) {
       const targetId = this.sailing.targetId;
       const land = this.sailing.disembarkPos;
+      if (this.sailing.glide) this.world.boatGroup.rotation.z = 0;
       this.sailing = null;
 
       this.location = targetId === 'main' ? { kind: 'main' } : { kind: 'island', islandId: targetId };
@@ -2124,7 +2189,7 @@ export class GameEngine {
     if (this.location.kind === 'island') return;
     if (target?.kind === 'mainDock') {
       if (this.phase !== 'day') {
-        this.showBanner('Solo puedes zarpar en barco durante el Día', 2.4);
+        this.showBanner(this.world.layout.glide ? 'Solo puedes planear durante el Día' : 'Solo puedes zarpar en barco durante el Día', 2.4);
       } else {
         this.boatMenuOpen = !this.boatMenuOpen;
       }
@@ -2218,6 +2283,7 @@ export class GameEngine {
       world: this.world,
       enemies: this.enemies,
       buildings: this.buildings,
+      glideTravel: !!this.world.layout.glide,
     });
   }
 
@@ -2263,7 +2329,7 @@ export class GameEngine {
   }
 
   private buildBoatOptions(): BoatTravelOption[] {
-    return buildBoatOptions(this.biomeId, this.night, this.world);
+    return buildBoatOptions(this.biomeId, this.night, this.world, this.location.kind === 'island');
   }
 
   // --------------------------------------------------------------------------
@@ -2937,6 +3003,7 @@ export class GameEngine {
       isSailing: this.sailing !== null,
       boatMenuOpen: this.boatMenuOpen,
       boatOptions: this.buildBoatOptions(),
+      travelMode: this.world.layout.glide ? 'glide' : 'boat',
       totalSoldiersAvailable: this.buildings.getAllAliveSoldiers().length,
       suppliesUsed: this.buildings.getSuppliesUsed(),
       suppliesMax: this.buildings.getSuppliesCapacity(),

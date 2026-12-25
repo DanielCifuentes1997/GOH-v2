@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getBiomeMapLayout, getMissions, MISSIONS } from '../config';
+import { DANGER_RING_RADII, getBiomeMapLayout, getMissions, MISSIONS } from '../config';
 import { clampToPlayableIsland, getDistanceDangerMultiplier, getTerrainRegionAt, groundHeightAt } from '../rules';
+import { distanceDangerMultiplier } from './guardedLoot';
 import type { Vec2 } from '../types';
 import { buildSharedIslandLayout } from './sharedIslandLayout';
 import { ESMERALDA_FORTRESS, ESMERALDA_SHAPE } from './esmeralda';
@@ -31,7 +32,7 @@ test('Esmeralda: el castillo queda en un borde con espacio para construir y la f
   const dist = Math.hypot(f.x, f.z);
   assert.ok(dist > 380 && dist < 410, `fortaleza a ${dist.toFixed(0)} m del castillo`);
   assertWalkable(f, 'fortaleza', 30);
-  assert.ok(ellipseNorm(shape.plateau, f.x, f.z) < 0.76, 'la fortaleza corona la meseta');
+  assert.ok(ellipseNorm(shape.plateau!, f.x, f.z) < 0.76, 'la fortaleza corona la meseta');
   assert.ok(groundHeightAt(f.x, f.z, 'emerald') > 5.5, 'la meseta es alta');
   assert.equal(getTerrainRegionAt(f.x, f.z, 'main', 'emerald').id, 'mountains');
   assert.equal(getTerrainRegionAt(-120, -140, 'main', 'emerald').id, 'battlefield');
@@ -50,7 +51,6 @@ test('Esmeralda: campamentos, cuevas y recursos quedan en tierra caminable', () 
 
 test('Esmeralda: los 7 campamentos de siempre conservan su peligro y su oro', () => {
   const legacy = buildSharedIslandLayout('crater').outerZones;
-  const legacyGold = getBiomeMapLayout('crater').outerZones;
   const oldEmerald = buildSharedIslandLayout('emerald').outerZones;
   for (let i = 0; i < 7; i++) {
     const now = layout.outerZones[i];
@@ -59,12 +59,11 @@ test('Esmeralda: los 7 campamentos de siempre conservan su peligro y su oro', ()
       const before = oldEmerald[i].guardians[j];
       assert.equal(
         getDistanceDangerMultiplier(g.pos.x, g.pos.z, 'main', 'emerald'),
-        getDistanceDangerMultiplier(before.pos.x, before.pos.z, 'main', 'crater'),
+        distanceDangerMultiplier(before.pos.x, before.pos.z, 'main', DANGER_RING_RADII),
         `${now.name}: cambió el multiplicador de peligro del guardián ${j}`,
       );
     });
   }
-  assert.ok(legacyGold.length === 7);
 });
 
 test('Esmeralda: las rutas salen de las puertas de la fortaleza, van por tierra y se pueden caminar', () => {
@@ -159,5 +158,28 @@ test('Esmeralda: misiones con el orden del mapa nuevo y cuevas que se abren la m
   const fosa = layout.caves.find((c) => c.id === 'cave_east');
   assert.equal(fosa?.name, 'Fosa Profunda');
   assert.equal(fosa?.unlockNight, 1);
-  assert.deepEqual(getMissions('crater'), MISSIONS);
+  assert.deepEqual(
+    getMissions('fjord').map((m) => m.id),
+    MISSIONS.map((m) => m.id),
+  );
+});
+
+test('Esmeralda: las rutas no atraviesan campamentos ni el lago de la emboscada', () => {
+  const lake = shape.ambushLake;
+  for (const r of layout.portals) {
+    for (let i = 0; i < r.waypoints.length - 1; i++) {
+      const a = r.waypoints[i];
+      const b = r.waypoints[i + 1];
+      const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 2);
+      for (let s = 0; s <= n; s++) {
+        const x = a.x + ((b.x - a.x) * s) / n;
+        const z = a.z + ((b.z - a.z) * s) / n;
+        assert.ok(Math.hypot(x - lake.x, z - lake.z) > lake.outerRadius + 6, `${r.id} pasa por el lago en ${x.toFixed(0)}, ${z.toFixed(0)}`);
+        for (const zone of layout.outerZones) {
+          const d = Math.hypot(x - zone.center.x, z - zone.center.z);
+          assert.ok(d > 24, `${r.id} pasa a ${d.toFixed(0)} m de ${zone.name}`);
+        }
+      }
+    }
+  }
 });

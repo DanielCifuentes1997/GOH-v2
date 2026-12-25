@@ -354,6 +354,7 @@ export type TerrainRegionId =
   | 'forest'
   | 'battlefield'
   | 'glacier'
+  | 'ash'
   | 'ruins'
   | 'cave'
   | 'remote_island';
@@ -575,7 +576,7 @@ export interface CaveTunnel {
 }
 
 export interface CaveSystemLayout {
-  theme: 'cenote' | 'crypt' | 'limestone' | 'seacave' | 'crevasse' | 'glacier' | 'mine';
+  theme: 'cenote' | 'crypt' | 'limestone' | 'seacave' | 'crevasse' | 'glacier' | 'mine' | 'sulfur' | 'lavatube' | 'magma';
   chambers: CaveChamber[];
   tunnels: CaveTunnel[];
   // Donde aparece el héroe al entrar; ahí mismo está la salida de regreso.
@@ -630,6 +631,8 @@ export interface BiomeMapLayout {
   // Rutas de ataque de la noche. Sin fortaleza son portales; con fortaleza son sus puertas.
   portals: PortalLayout[];
   fortress?: FortressLayout;
+  // Sin barco: se planea a las islas desde un saliente y se vuelve por un portal que deja junto al castillo.
+  glide?: { launch: Vec2; returnPoint: Vec2 };
 }
 
 export interface MissionDefinition {
@@ -828,6 +831,9 @@ export interface MinimapSnapshot {
   // Fiordos (agua que entra en la isla) y puentes que los cruzan.
   waterways?: Array<{ pts: Vec2[]; width: number }>;
   bridges?: Array<{ a: Vec2; b: Vec2; width: number }>;
+  // Ríos y lago de lava del volcán.
+  lavaways?: Array<{ pts: Vec2[]; width: number }>;
+  lavaLake?: { x: number; z: number; radius: number };
   // Solo en una cueva de varias salas: contorno de cada sala y pasillos.
   caveMap?: { chambers: Vec2[][]; tunnels: CaveTunnel[] };
 }
@@ -874,6 +880,8 @@ export interface HudSnapshot {
   isSailing: boolean;
   boatMenuOpen: boolean;
   boatOptions: BoatTravelOption[];
+  // Barco o planeador (el Cráter planea a las islas y vuelve por un portal).
+  travelMode?: 'boat' | 'glide';
   squadCount: number;
   totalSoldiersAvailable: number;
   suppliesUsed: number;

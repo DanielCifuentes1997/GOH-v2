@@ -137,6 +137,31 @@ export function getSailingPoseOnPath(points: readonly Vec2[], progress: number, 
   };
 }
 
+// Planeo: línea recta del saliente a la isla con un arco de altura; dura según la distancia.
+export const GLIDE_ARC_HEIGHT = 20;
+export function getGlideDuration(start: Vec2, end: Vec2): number {
+  return THREE.MathUtils.clamp(Math.hypot(end.x - start.x, end.z - start.z) / 95, 3, 5.5);
+}
+
+export function getGlidePose(start: THREE.Vector3, end: THREE.Vector3, progress: number, elapsed: number): SailingPose {
+  const t = progress;
+  const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  const boatX = start.x + (end.x - start.x) * eased;
+  const boatZ = start.z + (end.z - start.z) * eased;
+  // Gana altura rápido al despegar y la pierde rápido al aterrizar, para no rozar la ladera.
+  const boatY = start.y + (end.y - start.y) * eased + GLIDE_ARC_HEIGHT * Math.sqrt(Math.sin(Math.PI * eased));
+  const yaw = Math.atan2(end.x - start.x, end.z - start.z);
+  return {
+    boatX,
+    boatY,
+    boatZ,
+    yaw,
+    roll: Math.sin(elapsed * 1.3) * 0.08,
+    heroX: boatX + Math.sin(yaw) * 1.4,
+    heroZ: boatZ + Math.cos(yaw) * 1.4,
+  };
+}
+
 // Al salir de una cueva el héroe aparece 6,5 m frente a la entrada, mirando hacia el centro de la isla.
 export function getCaveExitSpawn(
   cave: WorldCave,

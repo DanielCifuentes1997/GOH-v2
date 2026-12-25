@@ -9,11 +9,23 @@ import { BIOMES, getBiomeMapLayout, getDangerRings } from './config';
 import { getWorldShape } from './maps';
 import { createCaveSystemModel } from './CaveModels';
 import {
+  buildBurntTrees,
+  buildLavaBodies,
+  buildRimCrags,
+  calderaRimCrags,
+  createLavaMaterial,
+  tintCraterGround,
+  VolcanoPlume,
+  type BurntTree,
+  type LavaClock,
+} from './VolcanoScenery';
+import {
   BRIDGE_RAMP,
   bridgeDeckY,
   coastDistance,
   coastRadiusAt,
   ellipseNorm,
+  lavaDistance,
   shapeBounds,
   shapeTerrainHeight,
   type ShapeBridge,
@@ -24,8 +36,11 @@ import {
   createCaveEntranceModel,
   createCaveRoomModel,
   createChestModel,
+  createCultPortalModel,
   createDockModel,
   createEnemyPortalModel,
+  createGlideLedgeModel,
+  createGliderModel,
   createResourceNodeModel,
   getSurfaceBumpTexture,
 } from './ProceduralModels';
@@ -135,12 +150,17 @@ export class WorldGenerator {
   public mainDockPos = new THREE.Vector3();
   public mainBoatAnchorPos = new THREE.Vector3();
   public boatGroup!: THREE.Group;
+  // Hacia dónde mira el barco (o el planeador) cuando está quieto en la isla principal.
+  public boatRestYaw = 0;
 
   private waterMesh!: THREE.Mesh;
   private waterBaseY!: Float32Array;
   private campfireFlames: THREE.Mesh[] = [];
   private fortressFlames: THREE.Mesh[] = [];
   private lakeRippleRings: THREE.Mesh[] = [];
+  private cultPortalVortices: THREE.Mesh[] = [];
+  private lavaClock: LavaClock = { value: 0 };
+  private volcanoPlume: VolcanoPlume | null = null;
   private foliageTrunkMesh: THREE.InstancedMesh | null = null;
   private foliageCrownMesh: THREE.InstancedMesh | null = null;
   private foliageCrownTopMesh: THREE.InstancedMesh | null = null;
@@ -163,7 +183,9 @@ export class WorldGenerator {
 
     this.buildTerrain();
     this.buildWaterOrLava();
-    this.buildHarborDockAndBoat();
+    this.buildVolcanoScenery();
+    if (this.layout.glide) this.buildGlideLedgeAndPortal(this.layout.glide);
+    else this.buildHarborDockAndBoat();
     this.buildCaves();
     this.buildOuterZones();
     if (this.layout.fortress) this.buildFortress(this.layout.fortress);
@@ -230,7 +252,9 @@ export class WorldGenerator {
         _color.copy(cPrimary).lerp(cSecondary, blend);
         const region = getTerrainRegionAt(x, z, 'main', this.biomeId);
 
-        if (region.id === 'village') {
+        if (shape?.volcano) {
+          tintCraterGround(shape, x, z, rings.wildsEnd, _color);
+        } else if (region.id === 'village') {
           _color.offsetHSL(0, 0.02, 0.03);
         } else if (region.id === 'mountains') {
           const rockFactor = Math.min(1, Math.max(0.24, (y - 2.2) / 3.2));
@@ -354,7 +378,7 @@ export class WorldGenerator {
       opacity: isIce ? 0.92 : isLava ? 1.0 : 0.88,
     });
 
-    this.waterMesh = new THREE.Mesh(geo, mat);
+    this.waterMesh = new THREE.Mesh(geo, this.shape?.volcano ? createLavaMaterial(this.lavaClock, { scale: 0.075, speed: 0.22 }) : mat);
     // En un mapa propio el agua se centra en la isla y lleva un fondo marino parejo debajo,
     // para que no se note dónde termina la malla del terreno. El clásico queda donde estaba.
     if (this.shape) {
@@ -372,6 +396,58 @@ export class WorldGenerator {
     }
     this.waterMesh.receiveShadow = true;
     this.surfaceGroup.add(this.waterMesh);
+  }
+
+  // Ríos y lago de lava, riscos de la cresta, humo y brasas del volcán.
+  private buildVolcanoScenery(): void {
+    const shape = this.shape;
+    if (!shape?.volcano) return;
+    this.surfaceGroup.add(buildLavaBodies(shape, this.lavaClock));
+    const crags = calderaRimCrags(shape, (x, z) => this.distanceToNearestPortalPath(x, z), this.layout.glide?.launch);
+    this.surfaceGroup.add(buildRimCrags(shape, crags));
+    for (const c of crags) {
+      this.obstacles.push({ x: c.x, z: c.z, radius: c.radius, kind: 'rock' });
+      this.addSolidObstacle('main', c.x, c.z, c.radius * 0.85);
+    }
+    this.volcanoPlume = new VolcanoPlume(shape);
+    this.surfaceGroup.add(this.volcanoPlume.group);
+  }
+
+  // Sin barco: saliente del planeador en la ladera del volcán y portal de llegada junto al castillo.
+  private buildGlideLedgeAndPortal(glide: { launch: Vec2; returnPoint: Vec2 }): void {
+    const lp = glide.launch;
+    const ledgeY = groundHeightAt(lp.x, lp.z, this.biomeId);
+    this.mainDockPos.set(lp.x, ledgeY, lp.z);
+    const v = this.shape?.volcano;
+    const yaw = this.layout.dockYaw ?? (v ? Math.atan2(lp.x - v.x, lp.z - v.z) : 0);
+    const ledge = createGlideLedgeModel();
+    ledge.position.set(lp.x, ledgeY - 0.75, lp.z);
+    ledge.rotation.y = yaw;
+    this.surfaceGroup.add(ledge);
+    this.obstacles.push({ x: lp.x, z: lp.z, radius: 5.5, kind: 'dock' });
+
+    this.mainBoatAnchorPos.set(lp.x + Math.sin(yaw) * 3, ledgeY + 0.1, lp.z + Math.cos(yaw) * 3);
+    this.boatGroup = createGliderModel();
+    this.boatGroup.position.copy(this.mainBoatAnchorPos);
+    this.boatGroup.rotation.y = yaw;
+    this.boatRestYaw = yaw;
+    this.surfaceGroup.add(this.boatGroup);
+
+    // El portal de las islas deja aquí, mirando al castillo.
+    const rp = glide.returnPoint;
+    this.addCultPortal(this.surfaceGroup, 'main', rp.x, groundHeightAt(rp.x, rp.z, this.biomeId), rp.z, Math.atan2(-rp.x, -rp.z));
+    this.obstacles.push({ x: rp.x, z: rp.z, radius: 4.5, kind: 'dock' });
+  }
+
+  private addCultPortal(parent: THREE.Group, locKey: string, x: number, y: number, z: number, yaw: number): void {
+    const portal = createCultPortalModel();
+    portal.group.position.set(x, y - 0.1, z);
+    portal.group.rotation.y = yaw;
+    parent.add(portal.group);
+    this.cultPortalVortices.push(portal.vortex);
+    for (const side of [-1, 1]) {
+      this.addSolidObstacle(locKey, x + Math.cos(yaw) * side * 2.3, z - Math.sin(yaw) * side * 2.3, 0.85);
+    }
   }
 
   private buildHarborDockAndBoat(): void {
@@ -402,6 +478,7 @@ export class WorldGenerator {
     this.boatGroup = createBoatModel();
     this.boatGroup.position.copy(this.mainBoatAnchorPos);
     this.boatGroup.rotation.y = outwardYaw + Math.PI * 0.42;
+    this.boatRestYaw = this.boatGroup.rotation.y;
     this.surfaceGroup.add(this.boatGroup);
   }
 
@@ -434,7 +511,7 @@ export class WorldGenerator {
     const room: ReturnType<typeof createCaveRoomModel> & {
       extraExits?: Array<{ pos: THREE.Vector3; vortex: THREE.Mesh }>;
     } = caveLayout.system
-      ? createCaveSystemModel(caveLayout.system, biome.palette.accentGlow)
+      ? createCaveSystemModel(caveLayout.system, biome.palette.accentGlow, this.lavaClock)
       : createCaveRoomModel(caveLayout.roomRadius, biome.palette.accentGlow);
     room.group.visible = false;
     this.cavesRoot.add(room.group);
@@ -792,8 +869,10 @@ export class WorldGenerator {
   private buildBridges(): void {
     const shape = this.shape;
     if (!shape?.bridges?.length) return;
-    const deckMat = new THREE.MeshStandardMaterial({ color: 0x7a5534, roughness: 0.9, flatShading: true });
-    const railMat = new THREE.MeshStandardMaterial({ color: 0x5b3d24, roughness: 0.92, flatShading: true });
+    // Sobre la lava, puentes de piedra; sobre el agua, de madera.
+    const stone = !!shape.lavaRivers?.length;
+    const deckMat = new THREE.MeshStandardMaterial({ color: stone ? 0x4a3f3c : 0x7a5534, roughness: 0.9, flatShading: true });
+    const railMat = new THREE.MeshStandardMaterial({ color: stone ? 0x2f2826 : 0x5b3d24, roughness: 0.92, flatShading: true });
     for (const br of shape.bridges) {
       this.surfaceGroup.add(this.createBridgeModel(shape, br, deckMat, railMat));
     }
@@ -871,15 +950,16 @@ export class WorldGenerator {
     return group;
   }
 
-  // Borde de hielo roto alrededor del hueco del lago congelado.
-  private buildIceHoleRim(lake: { x: number; z: number; outerRadius: number; waterY: number }): void {
+  // Borde del lago de la emboscada: hielo roto en el Fiordo, rocas de basalto en el Cráter.
+  private buildLakeRim(lake: { x: number; z: number; outerRadius: number; waterY: number }): void {
+    const basalt = !!this.shape?.volcano;
     const shardGeo = new THREE.CylinderGeometry(1, 1, 1, 5);
     const shardMat = new THREE.MeshStandardMaterial({
-      color: 0xdff1fb,
-      roughness: 0.25,
+      color: basalt ? 0x2b2422 : 0xdff1fb,
+      roughness: basalt ? 0.9 : 0.25,
       metalness: 0.05,
-      transparent: true,
-      opacity: 0.92,
+      transparent: !basalt,
+      opacity: basalt ? 1 : 0.92,
       flatShading: true,
     });
     const count = 34;
@@ -932,6 +1012,9 @@ export class WorldGenerator {
         const z = Math.sin(ang) * ring.radius;
         if (this.distanceToNearestPortalPath(x, z) < 4.5) continue;
         if (this.shape && coastDistance(this.shape, x, z) < this.shape.playableInset + 2) continue;
+        if (this.shape && lavaDistance(this.shape, x, z) < 4) continue;
+        const fort = this.layout.fortress;
+        if (fort && Math.abs(x - fort.pos.x) < fort.width / 2 + 8 && Math.abs(z - fort.pos.z) < fort.depth / 2 + 8) continue;
         if (this.obstacles.some((o) => Math.hypot(o.x - x, o.z - z) < o.radius + 3.2)) continue;
         const y = groundHeightAt(x, z, this.biomeId);
         if (y < 0.3) continue;
@@ -991,13 +1074,15 @@ export class WorldGenerator {
       ];
     }
     const crags: Array<{ x: number; z: number; radius: number; height: number; rot: number }> = [];
+    const plateau = shape.plateau;
+    if (!plateau) return crags;
     for (let i = 0; i < 90; i++) {
       const a = (i / 90) * Math.PI * 2;
       // Justo fuera de la zona caminable, sobre el acantilado.
       const r = coastRadiusAt(shape, a) - shape.playableInset + 5;
       const x = shape.coast.x + Math.cos(a) * r;
       const z = shape.coast.z + Math.sin(a) * r;
-      if (ellipseNorm(shape.plateau, x, z) > 1.25) continue;
+      if (ellipseNorm(plateau, x, z) > 1.25) continue;
       if (crags.some((c) => Math.hypot(c.x - x, c.z - z) < 20)) continue;
       const k = (Math.sin(i * 12.9898) * 43758.5453) % 1;
       const f = Math.abs(k);
@@ -1094,9 +1179,9 @@ export class WorldGenerator {
       this.lakeRippleRings.push(rMesh);
     }
 
-    // Lago congelado (mapa propio sin pantano): solo el hueco en el hielo con su borde roto.
+    // Mapa propio sin pantano: solo el lago con su borde (hielo roto o basalto).
     if (this.shape && !this.shape.swamp) {
-      this.buildIceHoleRim(lake);
+      this.buildLakeRim(lake);
       return;
     }
 
@@ -1202,7 +1287,7 @@ export class WorldGenerator {
       roughness: 0.9,
       flatShading: true,
     });
-    const logMat = new THREE.MeshStandardMaterial({ color: 0x5c3c22, roughness: 0.92, flatShading: true });
+    const logMat = new THREE.MeshStandardMaterial({ color: this.shape?.volcano ? 0x2e2321 : 0x5c3c22, roughness: 0.92, flatShading: true });
     const flameMat = new THREE.MeshStandardMaterial({
       color: 0xffb703,
       emissive: 0xf97316,
@@ -1344,6 +1429,9 @@ export class WorldGenerator {
           return false;
         }
         if (this.distanceToNearestPortalPath(x, z) < 5.4) return false;
+        if (lavaDistance(shape, x, z) < 5) return false;
+        const v = shape.volcano;
+        if (v && Math.hypot(x - v.x, z - v.z) < v.rimRadius + 4) return false;
         for (const obs of this.obstacles) {
           if (Math.hypot(x - obs.x, z - obs.z) < obs.radius + 3.4) return false;
         }
@@ -1384,15 +1472,19 @@ export class WorldGenerator {
 
     // Árboles low-poly (más densos en el Bosque Antiguo, escasos en el Campo de Batalla)
     this.treeBases = [];
-    for (let attempt = 0; attempt < treeAttempts && this.treeBases.length < treeTarget; attempt++) {
+    const burntTrees: BurntTree[] = [];
+    for (let attempt = 0; attempt < treeAttempts && this.treeBases.length + burntTrees.length < treeTarget; attempt++) {
       const { x, z } = samplePoint(33, biome.playableRadius - 38);
       if (!isSpotClear(x, z)) continue;
 
       const region = getTerrainRegionAt(x, z, 'main', this.biomeId);
-      if (region.id === 'battlefield' && rand() < 0.85) continue;
+      // El campo de batalla queda limpio: ahí será la batalla final.
+      if (region.id === 'battlefield') continue;
       if (region.id === 'glacier') continue;
+      if (shape?.volcano && region.id === 'mountains' && rand() < 0.8) continue;
       const minSpacing = region.id === 'forest' ? 3.5 : region.id === 'mountains' ? 6.2 : 4.7;
       if (this.treeBases.some((t) => Math.hypot(t.x - x, t.z - z) < minSpacing)) continue;
+      if (burntTrees.some((t) => Math.hypot(t.x - x, t.z - z) < minSpacing)) continue;
 
       const y = groundHeightAt(x, z, this.biomeId);
       // Keep deep swamp water open while letting mossy trees frame swamp banks
@@ -1406,17 +1498,19 @@ export class WorldGenerator {
           : region.id === 'swamp'
             ? 0.82 + rand() * 0.42
             : 0.85 + rand() * 0.48;
-      this.treeBases.push({
-        x,
-        y,
-        z,
-        scale,
-        phase: rand() * Math.PI * 2,
-        rotY: rand() * Math.PI * 2,
-      });
+      const phase = rand() * Math.PI * 2;
+      const rotY = rand() * Math.PI * 2;
+      // En el Bosque Calcinado, la ceniza y el volcán solo quedan troncos quemados.
+      if (shape?.volcano && (region.id === 'forest' || region.id === 'ash' || region.id === 'mountains')) {
+        burntTrees.push({ x, y, z, scale, rotY });
+      } else {
+        this.treeBases.push({ x, y, z, scale, phase, rotY });
+      }
       this.obstacles.push({ x, z, radius: 1.55 * scale, kind: 'tree' });
       this.addSolidObstacle('main', x, z, 0.56 * scale);
     }
+
+    if (burntTrees.length > 0) this.surfaceGroup.add(buildBurntTrees(burntTrees));
 
     const treeCount = this.treeBases.length;
     if (treeCount > 0) {
@@ -1495,10 +1589,12 @@ export class WorldGenerator {
       const { x, z } = samplePoint(31, biome.playableRadius - 36);
       if (!isSpotClear(x, z)) continue;
       if (this.treeBases.some((t) => Math.hypot(t.x - x, t.z - z) < 3.4)) continue;
+      if (burntTrees.some((t) => Math.hypot(t.x - x, t.z - z) < 3.4)) continue;
       const y = groundHeightAt(x, z, this.biomeId);
       if (y < 0.1) continue;
       // Pocas rocas sobre el hielo (morrenas sueltas), ninguna en el lago congelado.
       const rockRegion = getTerrainRegionAt(x, z, 'main', this.biomeId);
+      if (rockRegion.id === 'battlefield') continue;
       if (rockRegion.id === 'glacier' && (shape?.iceFields?.some((f) => f.flat && ellipseNorm(f, x, z) <= 1) || rand() < 0.7)) continue;
       const sx = 0.8 + rand() * 1.25;
       const sz = 0.8 + rand() * 1.25;
@@ -1522,8 +1618,8 @@ export class WorldGenerator {
           : new THREE.DodecahedronGeometry(1.0, 0);
       const rockMat = new THREE.MeshStandardMaterial({
         color: 0xffffff,
-        roughness: this.biomeId === 'crater' ? 0.35 : 0.88,
-        metalness: this.biomeId === 'crater' ? 0.42 : 0.06,
+        roughness: this.biomeId === 'crater' ? 0.55 : 0.88,
+        metalness: this.biomeId === 'crater' ? 0.1 : 0.06,
         flatShading: true,
       });
       const rockMesh = new THREE.InstancedMesh(rockGeo, rockMat, rocks.length);
@@ -1642,17 +1738,29 @@ export class WorldGenerator {
       const dockY = Math.max(0.3, remoteIslandGroundHeight(isl.dockPos.x, isl.dockPos.z, isl.radius));
       const dockPos = new THREE.Vector3(dockWorldX, dockY, dockWorldZ);
 
-      const dock = createDockModel();
       const towardMainYaw = Math.atan2(this.mainDockPos.x - dockWorldX, this.mainDockPos.z - dockWorldZ);
-      dock.position.set(dockWorldX, dockY - 0.55, dockWorldZ);
-      dock.rotation.y = towardMainYaw;
-      group.add(dock);
-
-      const boatAnchorPos = new THREE.Vector3(
-        dockWorldX + Math.sin(towardMainYaw) * 8.2,
-        -0.25,
-        dockWorldZ + Math.cos(towardMainYaw) * 8.2,
-      );
+      let boatAnchorPos: THREE.Vector3;
+      if (this.layout.glide) {
+        // Portal del Culto en el lugar del muelle; el planeador aterriza a un lado.
+        this.addCultPortal(group, isl.id, dockWorldX, dockY, dockWorldZ, towardMainYaw);
+        const sideX = dockWorldX + Math.cos(towardMainYaw) * 8;
+        const sideZ = dockWorldZ - Math.sin(towardMainYaw) * 8;
+        boatAnchorPos = new THREE.Vector3(
+          sideX,
+          remoteIslandGroundHeight(sideX - isl.center.x, sideZ - isl.center.z, isl.radius) + 0.1,
+          sideZ,
+        );
+      } else {
+        const dock = createDockModel();
+        dock.position.set(dockWorldX, dockY - 0.55, dockWorldZ);
+        dock.rotation.y = towardMainYaw;
+        group.add(dock);
+        boatAnchorPos = new THREE.Vector3(
+          dockWorldX + Math.sin(towardMainYaw) * 8.2,
+          -0.25,
+          dockWorldZ + Math.cos(towardMainYaw) * 8.2,
+        );
+      }
 
       // Build this Remote Island's 2 Large Subterranean Caverns!
       for (const caveLayout of isl.caves) {
@@ -1883,6 +1991,8 @@ export class WorldGenerator {
 
   public update(dt: number, elapsed: number, nightBlend: number, isSailing = false): void {
     const biome = BIOMES[this.biomeId];
+    this.lavaClock.value = elapsed;
+    if (this.surfaceGroup.visible) this.volcanoPlume?.update(elapsed);
     if (this.surfaceGroup.visible && biome.liquidType !== 'ice') {
       const pos = this.waterMesh.geometry.attributes.position as THREE.BufferAttribute;
       const amp = biome.liquidType === 'lava' ? 0.14 : 0.24;
@@ -1913,7 +2023,10 @@ export class WorldGenerator {
     }
 
     // Gentle boat bobbing when moored
-    if (this.boatGroup && !isSailing) {
+    for (let i = 0; i < this.cultPortalVortices.length; i++) {
+      this.cultPortalVortices[i].rotation.z = elapsed * 1.8 + i;
+    }
+    if (this.boatGroup && !isSailing && !this.layout.glide) {
       this.boatGroup.position.y = -0.22 + Math.sin(elapsed * 2.1) * 0.14;
       this.boatGroup.rotation.z = Math.sin(elapsed * 1.6) * 0.05;
     }

@@ -2447,6 +2447,120 @@ export function createBoatModel(): THREE.Group {
   return group;
 }
 
+// Saliente de piedra en la ladera del volcán desde donde se planea a las islas (+Z mira hacia el vacío).
+export function createGlideLedgeModel(): THREE.Group {
+  const group = new THREE.Group();
+  const stoneMat = makeMat(0x4a3f3c, 0.92, 0.04);
+  const darkMat = makeMat(0x2b2422, 0.95, 0.04);
+  const emberMat = makeMat(0xffb347, 0.3, 0.1, 0xf97316, 1.4);
+
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(6.4, 1.2, 9.5), stoneMat);
+  slab.position.set(0, 0.2, 1.4);
+  group.add(slab);
+  // Lengua de roca que sale sobre el vacío.
+  const lip = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.7, 3.2), darkMat);
+  lip.position.set(0, 0.45, 7.2);
+  lip.rotation.x = -0.08;
+  group.add(lip);
+  for (const side of [-1, 1]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 2.6, 6), darkMat);
+    post.position.set(side * 2.8, 1.9, -2.4);
+    group.add(post);
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.32, 0.55, 6), darkMat);
+    bowl.position.set(side * 2.8, 3.4, -2.4);
+    group.add(bowl);
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.1, 5), emberMat);
+    flame.position.set(side * 2.8, 4.1, -2.4);
+    group.add(flame);
+  }
+
+  setShadow(group, true, true);
+  return group;
+}
+
+// Planeador del Culto: armazón de madera con alas de tela; lleva al héroe y a su escuadrón (+Z es la proa).
+export function createGliderModel(): THREE.Group {
+  const group = new THREE.Group();
+  const frameMat = makeMat(0x4f2e17, 0.88, 0.04);
+  const deckMat = makeMat(0x6e4120, 0.84, 0.05);
+  const clothMat = makeMat(0x8b1e1e, 0.75, 0.02);
+  clothMat.side = THREE.DoubleSide;
+  const trimMat = makeMat(0xd99f3b, 0.35, 0.6);
+
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.28, 5.2), deckMat);
+  deck.position.y = 0.5;
+  group.add(deck);
+  const keel = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 7.2), frameMat);
+  keel.position.set(0, 0.35, 0.4);
+  group.add(keel);
+
+  // Mástil corto que sostiene las alas sobre la tabla.
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 3.2, 6), frameMat);
+  mast.position.set(0, 2.1, 0.3);
+  group.add(mast);
+  const spar = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 15, 5), frameMat);
+  spar.rotation.z = Math.PI / 2;
+  spar.position.set(0, 3.7, 0.9);
+  group.add(spar);
+
+  // Cada ala es un triángulo de tela del mástil a la punta.
+  for (const side of [-1, 1]) {
+    const shape = new THREE.Shape();
+    shape.moveTo(0, 1.6);
+    shape.lineTo(side * 7.5, 0);
+    shape.lineTo(0, -2.6);
+    shape.lineTo(0, 1.6);
+    const wing = new THREE.Mesh(new THREE.ShapeGeometry(shape), clothMat);
+    wing.rotation.x = -Math.PI / 2;
+    wing.rotation.y = side * 0.08;
+    wing.position.set(0, 3.65, 0.9);
+    group.add(wing);
+    const tip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 1.1), trimMat);
+    tip.position.set(side * 7.4, 3.72, 0.9);
+    group.add(tip);
+  }
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.1, 1.2), clothMat);
+  tail.position.set(0, 1.2, -3.6);
+  group.add(tail);
+
+  setShadow(group, true, true);
+  return group;
+}
+
+// Portal del Culto en cada isla: arco de piedra negra con un remolino de fuego que lleva junto al castillo.
+export function createCultPortalModel(): { group: THREE.Group; vortex: THREE.Mesh } {
+  const group = new THREE.Group();
+  const stoneMat = makeMat(0x2f2826, 0.9, 0.05);
+  const runeMat = makeMat(0xffb347, 0.3, 0.1, 0xf97316, 1.2);
+  const vortexMat = new THREE.MeshStandardMaterial({
+    color: 0xff7a3d,
+    emissive: 0xf97316,
+    emissiveIntensity: 1.3,
+    transparent: true,
+    opacity: 0.78,
+    side: THREE.DoubleSide,
+    flatShading: true,
+  });
+
+  for (const side of [-1, 1]) {
+    const pillar = new THREE.Mesh(new THREE.BoxGeometry(1.1, 5.4, 1.1), stoneMat);
+    pillar.position.set(side * 2.3, 2.7, 0);
+    group.add(pillar);
+    const rune = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), runeMat);
+    rune.position.set(side * 2.3, 3.6, 0.6);
+    group.add(rune);
+  }
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(6.0, 1.0, 1.3), stoneMat);
+  lintel.position.set(0, 5.7, 0);
+  group.add(lintel);
+  const vortex = new THREE.Mesh(new THREE.CircleGeometry(1.75, 16), vortexMat);
+  vortex.position.set(0, 2.6, 0);
+  group.add(vortex);
+
+  setShadow(group, true, false);
+  return { group, vortex };
+}
+
 export function createPlacementPreviewPad(): {
   group: THREE.Group;
   discMat: THREE.MeshStandardMaterial;

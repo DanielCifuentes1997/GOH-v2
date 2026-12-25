@@ -6,9 +6,10 @@ import { caveBounds, caveDepth, caveWallSpots, chamberRadiusAt, clampToCaveSyste
 
 const emeraldCaves = getBiomeMapLayout('emerald').caves;
 const fiordoCaves = getBiomeMapLayout('fjord').caves;
-const caves = [...emeraldCaves, ...fiordoCaves];
+const craterCaves = getBiomeMapLayout('crater').caves;
+const caves = [...emeraldCaves, ...fiordoCaves, ...craterCaves];
 // Cofres sin guardia: premio por explorar un rincón apartado.
-const UNGUARDED_CHESTS = ['Cofre tras la Cascada', 'Cofre del Depósito de Hierro'];
+const UNGUARDED_CHESTS = ['Cofre tras la Cascada', 'Cofre del Depósito de Hierro', 'Cofre de la Bolsa de Azufre'];
 const systemOf = (c: CaveEntranceLayout): CaveSystemLayout => {
   assert.ok(c.system, `${c.name} debería tener salas`);
   return c.system;
@@ -61,9 +62,10 @@ test('Esmeralda: tres cuevas de varias salas (3, 4 y 5 según la noche)', () => 
     ],
   );
   for (const c of byNight) assert.equal(systemOf(c).chambers.filter((ch) => ch.kind === 'boss').length, 1);
-  // Las cuevas del Cráter y de las islas siguen siendo la sala clásica.
-  assert.ok(getBiomeMapLayout('crater').caves.every((c) => !c.system));
-  assert.ok(getBiomeMapLayout('emerald').boatIslands.every((i) => i.caves.every((c) => !c.system)));
+  // Las cuevas de las islas siguen siendo la sala clásica.
+  for (const biome of ['emerald', 'fjord', 'crater'] as const) {
+    assert.ok(getBiomeMapLayout(biome).boatIslands.every((i) => i.caves.every((c) => !c.system)));
+  }
 });
 
 test('Fiordo: cuatro cuevas de varias salas (3, 4, 4 y 5 según la noche)', () => {
@@ -79,6 +81,21 @@ test('Fiordo: cuatro cuevas de varias salas (3, 4, 4 y 5 según la noche)', () =
   );
   for (const c of byNight) assert.equal(systemOf(c).chambers.filter((ch) => ch.kind === 'boss').length, 1);
   assert.ok(getBiomeMapLayout('fjord').boatIslands.every((i) => i.caves.every((c) => !c.system)));
+});
+
+test('Cráter: cuatro cuevas de varias salas (3, 4, 4 y 5 según la noche)', () => {
+  const byNight = [...craterCaves].sort((a, b) => a.unlockNight - b.unlockNight);
+  assert.deepEqual(
+    byNight.map((c) => [c.name, c.unlockNight, systemOf(c).theme, systemOf(c).chambers.length]),
+    [
+      ['Grieta de Azufre', 1, 'sulfur', 3],
+      ['Tubo de Lava del Oeste', 3, 'lavatube', 4],
+      ['Tubo de Lava del Este', 4, 'lavatube', 4],
+      ['Cámara de Magma', 5, 'magma', 5],
+    ],
+  );
+  for (const c of byNight) assert.equal(systemOf(c).chambers.filter((ch) => ch.kind === 'boss').length, 1);
+  assert.ok(systemOf(byNight[2]).river, 'el Tubo de Lava del Este tiene su río de lava');
 });
 
 test('las salas son grandes, alargadas e irregulares: ni redondas ni cuadradas', () => {
@@ -124,6 +141,10 @@ test('se llega caminando de la entrada a cada sala, cofre y salida; el recorrido
     'Grieta Azul': 230,
     'Cueva del Glaciar': 230,
     'Mina de la Legión': 300,
+    'Grieta de Azufre': 200,
+    'Tubo de Lava del Oeste': 230,
+    'Tubo de Lava del Este': 230,
+    'Cámara de Magma': 300,
   };
   for (const c of caves) {
     const sys = systemOf(c);

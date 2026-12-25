@@ -14,6 +14,7 @@ import {
   DIFFICULTIES,
   ENEMIES,
   FACTIONS,
+  FAST_MARCH_SPEED_MULT,
   PERMANENT_UPGRADES,
   WEAPONS,
   getBiomeMapLayout,
@@ -124,6 +125,11 @@ export function getTerrainRegionAt(
     };
   }
 
+  return roundIslandRegionAt(x, z, biomeId);
+}
+
+// Regiones de la isla redonda de antes de los mapas propios.
+export function roundIslandRegionAt(x: number, z: number, biomeId: BiomeId): TerrainRegionInfo {
   // North & Northwest: Highland Mountain Ridges
   if (z < -18 && x < 42) {
     return {
@@ -191,6 +197,11 @@ const SHAPE_REGION_STYLE: Record<string, Omit<TerrainRegionInfo, 'id' | 'name'>>
     accentColor: '#7dd3fc',
     moveSpeedMult: 1,
     description: 'Hielo azul que baja de los montes.',
+  },
+  ash: {
+    accentColor: '#a8a29e',
+    moveSpeedMult: 0.96,
+    description: 'Tierra gris cubierta por la ceniza del volcán.',
   },
 };
 
@@ -283,7 +294,11 @@ export function isInsideSwampLakeAmbush(
  */
 export function groundHeightAt(x: number, z: number, biomeId: BiomeId): number {
   const shape = getWorldShape(biomeId);
-  if (shape) return shapeGroundHeight(shape, x, z);
+  return shape ? shapeGroundHeight(shape, x, z) : roundIslandGroundHeight(x, z, biomeId);
+}
+
+// Isla redonda de antes de los mapas propios (ningún bioma la usa hoy; queda probada por si se vuelve a usar).
+export function roundIslandGroundHeight(x: number, z: number, biomeId: BiomeId): number {
   const biome = BIOMES[biomeId];
   const r = Math.hypot(x, z);
   const angle = Math.atan2(z, x);
@@ -600,6 +615,13 @@ export function getDangerZoneAt(
     recommendedSquad: 8,
     accentColor: '#f87171',
   };
+}
+
+// Velocidad de la marcha de ataque hacia el castillo: rápida dentro de la zona de salida del mapa.
+export function getFastMarchMultiplier(x: number, z: number, biomeId: BiomeId): number {
+  const zone = getWorldShape(biomeId)?.fastMarch;
+  if (!zone) return 1;
+  return Math.hypot(x - zone.x, z - zone.z) <= zone.radius ? FAST_MARCH_SPEED_MULT : 1;
 }
 
 export function getDistanceDangerMultiplier(

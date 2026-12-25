@@ -34,6 +34,8 @@ interface ShapedMinimapStatic {
   fortress?: { x: number; z: number; width: number; depth: number };
   waterways?: MinimapSnapshot['waterways'];
   bridges?: MinimapSnapshot['bridges'];
+  lavaways?: MinimapSnapshot['lavaways'];
+  lavaLake?: MinimapSnapshot['lavaLake'];
 }
 const shapedMinimapCache = new Map<BiomeId, ShapedMinimapStatic | null>();
 
@@ -49,6 +51,8 @@ function getShapedMinimapStatic(biomeId: BiomeId): ShapedMinimapStatic | null {
         fortress: f ? { x: f.pos.x, z: f.pos.z, width: f.width, depth: f.depth } : undefined,
         waterways: shape.channels,
         bridges: shape.bridges?.map((b) => ({ a: b.a, b: b.b, width: b.width })),
+        lavaways: shape.lavaRivers,
+        lavaLake: shape.volcano?.lavaLake,
       });
     }
   }
@@ -141,6 +145,8 @@ export interface InteractHintContext {
   world: WorldView;
   enemies: EnemiesView;
   buildings: Pick<BuildingSystem, 'foundations' | 'castleLevel' | 'getNearestFoundation' | 'wall'>;
+  // Cráter: se planea a las islas y se vuelve por el Portal del Culto.
+  glideTravel?: boolean;
 }
 
 // Texto de la acción disponible cerca del héroe (abrir cofre, entrar a cueva, zarpar, construir...).
@@ -187,9 +193,11 @@ export function getNearbyInteractHint(ctx: InteractHintContext): string | null {
       return `[${ik}] Entrar a ${layout.name} (${layout.difficultyLabel})`;
     }
     case 'islandDock':
-      return `[${ik}] Subir al Barco (Volver o cambiar isla)`;
+      return ctx.glideTravel
+        ? `[${ik}] Portal del Culto — Volver junto al castillo`
+        : `[${ik}] Subir al Barco (Volver o cambiar isla)`;
     case 'mainDock':
-      return `[${ik}] Puerto del Alba — Zarpar en Barco`;
+      return ctx.glideTravel ? `[${ik}] Saliente del Planeador — Planear a las islas` : `[${ik}] Puerto del Alba — Zarpar en Barco`;
     case 'castle':
       return ctx.buildings.castleLevel < 3 ? `[${ik}] Mejorar Castillo` : null;
     case 'foundation':
@@ -244,22 +252,28 @@ export function buildMissionSnapshot(
 }
 
 // Destinos del menú del barco: la isla principal y las islas remotas con sus cofres restantes.
+// Con planeador, desde una isla solo se ofrece volver por el portal.
 export function buildBoatOptions(
   biomeId: BiomeId,
   night: number,
   world: Pick<WorldView, 'boatIslands' | 'chests'>,
+  onIsland = false,
 ): BoatTravelOption[] {
+  const glide = !!getBiomeMapLayout(biomeId).glide;
   const opts: BoatTravelOption[] = [
     {
       id: 'main',
       name: `${BIOMES[biomeId].name} (Castillo)`,
       difficultyLabel: 'Base',
-      description: 'Regresa al bastión principal para fortificar antes de la noche.',
+      description: glide
+        ? 'El Portal del Culto te deja junto al castillo, con tu escuadrón.'
+        : 'Regresa al bastión principal para fortificar antes de la noche.',
       unlockNight: 1,
       unlocked: true,
       isHome: true,
     },
   ];
+  if (glide && onIsland) return opts;
 
   for (const isl of world.boatIslands) {
     const chestsLeft = world.chests.filter((c) => c.locationKey === isl.layout.id && !c.opened).length;
@@ -416,6 +430,8 @@ export function buildMinimapSnapshot(ctx: MinimapContext): MinimapSnapshot {
     fortress: shaped?.fortress,
     waterways: location.kind === 'main' ? shaped?.waterways : undefined,
     bridges: location.kind === 'main' ? shaped?.bridges : undefined,
+    lavaways: location.kind === 'main' ? shaped?.lavaways : undefined,
+    lavaLake: location.kind === 'main' ? shaped?.lavaLake : undefined,
     caveMap,
   };
 }

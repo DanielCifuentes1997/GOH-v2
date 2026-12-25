@@ -108,7 +108,7 @@ export function MinimapCanvas({ data, compact = false }: MinimapCanvasProps) {
       ctx.fillStyle = biome.palette.minimapLand;
       ctx.fill();
 
-      // Fiordos que entran en la isla y los puentes que los cruzan
+      // Fiordos y ríos de lava que entran en la isla, y los puentes que los cruzan
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       for (const w of data.waterways ?? []) {
@@ -120,6 +120,22 @@ export function MinimapCanvas({ data, compact = false }: MinimapCanvasProps) {
         ctx.strokeStyle = biome.palette.minimapWater;
         ctx.lineWidth = w.width * scale;
         ctx.stroke();
+      }
+      for (const w of data.lavaways ?? []) {
+        ctx.beginPath();
+        w.pts.forEach((pt, idx) => {
+          if (idx === 0) ctx.moveTo(toPx(pt.x), toPy(pt.z));
+          else ctx.lineTo(toPx(pt.x), toPy(pt.z));
+        });
+        ctx.strokeStyle = '#f97316';
+        ctx.lineWidth = w.width * scale;
+        ctx.stroke();
+      }
+      if (data.lavaLake) {
+        ctx.beginPath();
+        ctx.arc(toPx(data.lavaLake.x), toPy(data.lavaLake.z), data.lavaLake.radius * scale, 0, Math.PI * 2);
+        ctx.fillStyle = '#f97316';
+        ctx.fill();
       }
       for (const b of data.bridges ?? []) {
         ctx.beginPath();
@@ -381,7 +397,7 @@ export function MinimapCanvas({ data, compact = false }: MinimapCanvasProps) {
           <>
             <span className="text-[#2dd4bf]">Cuevas</span>
             <span aria-hidden="true">·</span>
-            <span className="text-[#f59e0b]">Barco</span>
+            <span className="text-[#f59e0b]">{data?.biomeId === 'crater' ? 'Portal' : 'Barco'}</span>
             <span aria-hidden="true">·</span>
             <span className="text-[#f87171]">Cofre Jefe</span>
           </>
@@ -389,7 +405,7 @@ export function MinimapCanvas({ data, compact = false }: MinimapCanvasProps) {
           <>
             <span className="text-[#2dd4bf]">Cuevas</span>
             <span aria-hidden="true">·</span>
-            <span className="text-[#f59e0b]">Muelle</span>
+            <span className="text-[#f59e0b]">{data?.biomeId === 'crater' ? 'Saliente' : 'Muelle'}</span>
             <span aria-hidden="true">·</span>
             <span className="text-[#f87171]">Cofre Jefe</span>
           </>

@@ -350,7 +350,7 @@
           "waterEmissive": 16733199,
           "foliagePrimary": 3154982,
           "foliageSecondary": 5057572,
-          "rockColor": 2366760,
+          "rockColor": 4142392,
           "accentGlow": 16740395,
           "minimapLand": "#44383a",
           "minimapWater": "#cc4414",
@@ -4893,25 +4893,29 @@
           "id": "r_west",
           "index": 1,
           "pos": {
-            "x": -245,
-            "z": -297
+            "x": -243,
+            "z": -296
           },
           "waypoints": [
             {
-              "x": -245,
-              "z": -297
+              "x": -243,
+              "z": -296
             },
             {
-              "x": -320,
-              "z": -180
+              "x": -262,
+              "z": -260
             },
             {
-              "x": -290,
-              "z": -60
+              "x": -262,
+              "z": -130
             },
             {
-              "x": -180,
-              "z": 50
+              "x": -250,
+              "z": -40
+            },
+            {
+              "x": -200,
+              "z": 20
             },
             {
               "x": -40,
@@ -4940,12 +4944,20 @@
               "z": -335
             },
             {
-              "x": 30,
-              "z": -270
+              "x": -40,
+              "z": -320
             },
             {
-              "x": 90,
-              "z": -120
+              "x": -40,
+              "z": -230
+            },
+            {
+              "x": 80,
+              "z": -200
+            },
+            {
+              "x": 50,
+              "z": -110
             },
             {
               "x": 34,
@@ -8212,21 +8224,22 @@
     },
     "crater": {
       "dockPos": {
-        "x": 24,
-        "z": 118
+        "x": 0,
+        "z": -478
       },
+      "dockYaw": 3.141592653589793,
       "outerZones": [
         {
           "id": "zone_forest",
-          "name": "Claro de la Frontera",
+          "name": "Aldea Quemada",
           "tier": "low",
           "center": {
-            "x": -54,
-            "z": -24
+            "x": -100,
+            "z": 20
           },
           "chestPos": {
-            "x": -60,
-            "z": -28
+            "x": -106,
+            "z": 16
           },
           "chestGold": 23,
           "chestCrowns": 3,
@@ -8234,8 +8247,8 @@
           "resourceNodes": [
             {
               "pos": {
-                "x": -48,
-                "z": -18
+                "x": -94,
+                "z": 26
               },
               "kind": "gold",
               "hits": 3,
@@ -8243,8 +8256,8 @@
             },
             {
               "pos": {
-                "x": -56,
-                "z": -16
+                "x": -102,
+                "z": 28
               },
               "kind": "gold",
               "hits": 3,
@@ -8255,24 +8268,24 @@
             {
               "type": "goblin",
               "pos": {
-                "x": -56,
-                "z": -25
+                "x": -102,
+                "z": 19
               },
               "scaleMult": 1.326
             },
             {
               "type": "pyromancer",
               "pos": {
-                "x": -61,
-                "z": -22
+                "x": -107,
+                "z": 22
               },
               "scaleMult": 1.326
             },
             {
               "type": "berserker",
               "pos": {
-                "x": -58,
-                "z": -30
+                "x": -104,
+                "z": 14
               },
               "scaleMult": 1.3650000000000002
             }
@@ -8280,15 +8293,15 @@
         },
         {
           "id": "zone_quarry",
-          "name": "Cantera Fronteriza",
+          "name": "Pozo de Azufre",
           "tier": "mid",
           "center": {
-            "x": 58,
-            "z": -18
+            "x": 105,
+            "z": 35
           },
           "chestPos": {
-            "x": 64,
-            "z": -22
+            "x": 111,
+            "z": 31
           },
           "chestGold": 38,
           "chestCrowns": 5,
@@ -8296,8 +8309,8 @@
           "resourceNodes": [
             {
               "pos": {
-                "x": 50,
-                "z": -14
+                "x": 97,
+                "z": 39
               },
               "kind": "crystal",
               "hits": 3,
@@ -8305,8 +8318,8 @@
             },
             {
               "pos": {
-                "x": 60,
-                "z": -10
+                "x": 107,
+                "z": 43
               },
               "kind": "gold",
               "hits": 3,
@@ -8317,32 +8330,32 @@
             {
               "type": "berserker",
               "pos": {
-                "x": 60,
-                "z": -20
+                "x": 107,
+                "z": 33
               },
               "scaleMult": 1.4949999999999999
             },
             {
               "type": "pyromancer",
               "pos": {
-                "x": 65,
-                "z": -17
+                "x": 112,
+                "z": 36
               },
               "scaleMult": 1.4949999999999999
             },
             {
               "type": "shaman",
               "pos": {
-                "x": 67,
-                "z": -24
+                "x": 114,
+                "z": 29
               },
               "scaleMult": 1.4560000000000002
             },
             {
               "type": "pyromancer",
               "pos": {
-                "x": 59,
-                "z": -25
+                "x": 106,
+                "z": 28
               },
               "scaleMult": 1.4560000000000002
             }
@@ -8350,15 +8363,15 @@
         },
         {
           "id": "zone_ravine",
-          "name": "Campamento del Barranco",
+          "name": "Campamento de Cenizas",
           "tier": "high",
           "center": {
-            "x": 34,
-            "z": -84
+            "x": -160,
+            "z": -60
           },
           "chestPos": {
-            "x": 38,
-            "z": -90
+            "x": -156,
+            "z": -66
           },
           "chestGold": 64,
           "chestCrowns": 8,
@@ -8366,8 +8379,8 @@
           "resourceNodes": [
             {
               "pos": {
-                "x": 28,
-                "z": -78
+                "x": -166,
+                "z": -54
               },
               "kind": "gold",
               "hits": 4,
@@ -8375,8 +8388,8 @@
             },
             {
               "pos": {
-                "x": 44,
-                "z": -80
+                "x": -150,
+                "z": -56
               },
               "kind": "crystal",
               "hits": 4,
@@ -8387,32 +8400,32 @@
             {
               "type": "shieldbearer",
               "pos": {
-                "x": 36,
-                "z": -86
+                "x": -158,
+                "z": -62
               },
               "scaleMult": 1.612
             },
             {
               "type": "pyromancer",
               "pos": {
-                "x": 42,
-                "z": -88
+                "x": -152,
+                "z": -64
               },
               "scaleMult": 1.625
             },
             {
               "type": "pyromancer",
               "pos": {
-                "x": 33,
-                "z": -92
+                "x": -161,
+                "z": -68
               },
               "scaleMult": 1.625
             },
             {
               "type": "shaman",
               "pos": {
-                "x": 40,
-                "z": -94
+                "x": -154,
+                "z": -70
               },
               "scaleMult": 1.625
             }
@@ -8420,15 +8433,15 @@
         },
         {
           "id": "zone_ruins",
-          "name": "Ruinas Malditas",
+          "name": "Cantera de Basalto",
           "tier": "high",
           "center": {
-            "x": -46,
-            "z": 76
+            "x": 175,
+            "z": -65
           },
           "chestPos": {
-            "x": -50,
-            "z": 82
+            "x": 171,
+            "z": -59
           },
           "chestGold": 92,
           "chestCrowns": 10,
@@ -8436,8 +8449,8 @@
           "resourceNodes": [
             {
               "pos": {
-                "x": -38,
-                "z": 72
+                "x": 183,
+                "z": -69
               },
               "kind": "crystal",
               "hits": 4,
@@ -8445,8 +8458,8 @@
             },
             {
               "pos": {
-                "x": -54,
-                "z": 74
+                "x": 167,
+                "z": -67
               },
               "kind": "gold",
               "hits": 4,
@@ -8457,40 +8470,40 @@
             {
               "type": "brute",
               "pos": {
-                "x": -48,
-                "z": 78
+                "x": 173,
+                "z": -63
               },
               "scaleMult": 1.6640000000000001
             },
             {
               "type": "berserker",
               "pos": {
-                "x": -53,
-                "z": 79
+                "x": 168,
+                "z": -62
               },
               "scaleMult": 1.6900000000000002
             },
             {
               "type": "pyromancer",
               "pos": {
-                "x": -50,
-                "z": 86
+                "x": 171,
+                "z": -55
               },
               "scaleMult": 1.7160000000000002
             },
             {
               "type": "wraith",
               "pos": {
-                "x": -44,
-                "z": 83
+                "x": 177,
+                "z": -58
               },
               "scaleMult": 1.6380000000000001
             },
             {
               "type": "shaman",
               "pos": {
-                "x": -54,
-                "z": 84
+                "x": 167,
+                "z": -57
               },
               "scaleMult": 1.625
             }
@@ -8498,15 +8511,15 @@
         },
         {
           "id": "zone_shadow_woods",
-          "name": "Bosque de Sombras",
+          "name": "Hogueras del Culto",
           "tier": "high",
           "center": {
-            "x": -88,
-            "z": -18
+            "x": -275,
+            "z": -205
           },
           "chestPos": {
-            "x": -94,
-            "z": -20
+            "x": -281,
+            "z": -207
           },
           "chestGold": 67,
           "chestCrowns": 12,
@@ -8514,8 +8527,8 @@
           "resourceNodes": [
             {
               "pos": {
-                "x": -82,
-                "z": -12
+                "x": -269,
+                "z": -199
               },
               "kind": "crystal",
               "hits": 4,
@@ -8523,8 +8536,8 @@
             },
             {
               "pos": {
-                "x": -86,
-                "z": -28
+                "x": -273,
+                "z": -215
               },
               "kind": "gold",
               "hits": 4,
@@ -8535,32 +8548,32 @@
             {
               "type": "shieldbearer",
               "pos": {
-                "x": -90,
-                "z": -18
+                "x": -277,
+                "z": -205
               },
               "scaleMult": 1.7420000000000002
             },
             {
               "type": "crossbowman",
               "pos": {
-                "x": -95,
-                "z": -24
+                "x": -282,
+                "z": -211
               },
               "scaleMult": 1.7160000000000002
             },
             {
               "type": "mage",
               "pos": {
-                "x": -96,
-                "z": -16
+                "x": -283,
+                "z": -203
               },
               "scaleMult": 1.7550000000000001
             },
             {
               "type": "shaman",
               "pos": {
-                "x": -88,
-                "z": -24
+                "x": -275,
+                "z": -211
               },
               "scaleMult": 1.7160000000000002
             }
@@ -8568,15 +8581,15 @@
         },
         {
           "id": "zone_colossus",
-          "name": "Bastión del Coloso",
+          "name": "Fortín del Culto",
           "tier": "boss",
           "center": {
-            "x": 82,
-            "z": 76
+            "x": 195,
+            "z": -455
           },
           "chestPos": {
-            "x": 88,
-            "z": 82
+            "x": 201,
+            "z": -449
           },
           "chestGold": 356,
           "chestCrowns": 24,
@@ -8584,8 +8597,8 @@
           "resourceNodes": [
             {
               "pos": {
-                "x": 74,
-                "z": 70
+                "x": 187,
+                "z": -461
               },
               "kind": "crystal",
               "hits": 4,
@@ -8593,8 +8606,8 @@
             },
             {
               "pos": {
-                "x": 92,
-                "z": 72
+                "x": 205,
+                "z": -459
               },
               "kind": "gold",
               "hits": 4,
@@ -8605,8 +8618,8 @@
             {
               "type": "boss_obsidian",
               "pos": {
-                "x": 84,
-                "z": 79
+                "x": 197,
+                "z": -452
               },
               "scaleMult": 0.9359999999999999,
               "customName": "Coloso Guardián"
@@ -8614,24 +8627,24 @@
             {
               "type": "shieldbearer",
               "pos": {
-                "x": 90,
-                "z": 76
+                "x": 203,
+                "z": -455
               },
               "scaleMult": 1.7680000000000002
             },
             {
               "type": "pyromancer",
               "pos": {
-                "x": 86,
-                "z": 86
+                "x": 199,
+                "z": -445
               },
               "scaleMult": 1.7939999999999998
             },
             {
               "type": "shaman",
               "pos": {
-                "x": 80,
-                "z": 84
+                "x": 193,
+                "z": -447
               },
               "scaleMult": 1.7160000000000002
             }
@@ -8639,15 +8652,15 @@
         },
         {
           "id": "zone_dark_citadel",
-          "name": "Ciudadela del Abismo",
+          "name": "Altar de la Ceniza",
           "tier": "boss",
           "center": {
-            "x": -86,
-            "z": -78
+            "x": -180,
+            "z": -455
           },
           "chestPos": {
-            "x": -92,
-            "z": -84
+            "x": -186,
+            "z": -461
           },
           "chestGold": 428,
           "chestCrowns": 32,
@@ -8655,8 +8668,8 @@
           "resourceNodes": [
             {
               "pos": {
-                "x": -78,
-                "z": -72
+                "x": -172,
+                "z": -449
               },
               "kind": "crystal",
               "hits": 5,
@@ -8664,8 +8677,8 @@
             },
             {
               "pos": {
-                "x": -96,
-                "z": -72
+                "x": -190,
+                "z": -449
               },
               "kind": "crystal",
               "hits": 5,
@@ -8676,8 +8689,8 @@
             {
               "type": "boss_obsidian",
               "pos": {
-                "x": -88,
-                "z": -80
+                "x": -182,
+                "z": -457
               },
               "scaleMult": 1.105,
               "customName": "Señor de Guerra del Abismo"
@@ -8685,34 +8698,462 @@
             {
               "type": "shieldbearer",
               "pos": {
-                "x": -94,
-                "z": -77
+                "x": -188,
+                "z": -454
               },
               "scaleMult": 1.885
             },
             {
               "type": "crossbowman",
               "pos": {
-                "x": -84,
-                "z": -86
+                "x": -178,
+                "z": -463
               },
               "scaleMult": 1.885
             },
             {
               "type": "pyromancer",
               "pos": {
-                "x": -95,
-                "z": -88
+                "x": -189,
+                "z": -465
               },
               "scaleMult": 1.924
             },
             {
               "type": "shaman",
               "pos": {
-                "x": -88,
-                "z": -74
+                "x": -182,
+                "z": -451
               },
               "scaleMult": 1.8459999999999999
+            }
+          ]
+        },
+        {
+          "id": "zone_flame_temple",
+          "name": "Templo de la Llama",
+          "tier": "mid",
+          "center": {
+            "x": 270,
+            "z": -250
+          },
+          "chestPos": {
+            "x": 276,
+            "z": -254
+          },
+          "chestGold": 45,
+          "chestCrowns": 5,
+          "chestTier": "hard",
+          "resourceNodes": [
+            {
+              "pos": {
+                "x": 262,
+                "z": -246
+              },
+              "kind": "crystal",
+              "hits": 3,
+              "goldPerHit": 4
+            },
+            {
+              "pos": {
+                "x": 272,
+                "z": -242
+              },
+              "kind": "gold",
+              "hits": 3,
+              "goldPerHit": 4
+            }
+          ],
+          "guardians": [
+            {
+              "type": "berserker",
+              "pos": {
+                "x": 272,
+                "z": -252
+              },
+              "scaleMult": 1.4949999999999999
+            },
+            {
+              "type": "pyromancer",
+              "pos": {
+                "x": 277,
+                "z": -249
+              },
+              "scaleMult": 1.4949999999999999
+            },
+            {
+              "type": "shaman",
+              "pos": {
+                "x": 279,
+                "z": -256
+              },
+              "scaleMult": 1.4560000000000002
+            },
+            {
+              "type": "pyromancer",
+              "pos": {
+                "x": 271,
+                "z": -257
+              },
+              "scaleMult": 1.4560000000000002
+            }
+          ]
+        },
+        {
+          "id": "zone_foundry",
+          "name": "Fundición",
+          "tier": "high",
+          "center": {
+            "x": 205,
+            "z": -335
+          },
+          "chestPos": {
+            "x": 209,
+            "z": -341
+          },
+          "chestGold": 64,
+          "chestCrowns": 8,
+          "chestTier": "epic",
+          "resourceNodes": [
+            {
+              "pos": {
+                "x": 199,
+                "z": -329
+              },
+              "kind": "gold",
+              "hits": 4,
+              "goldPerHit": 5
+            },
+            {
+              "pos": {
+                "x": 215,
+                "z": -331
+              },
+              "kind": "crystal",
+              "hits": 4,
+              "goldPerHit": 5
+            }
+          ],
+          "guardians": [
+            {
+              "type": "shieldbearer",
+              "pos": {
+                "x": 207,
+                "z": -337
+              },
+              "scaleMult": 1.612
+            },
+            {
+              "type": "pyromancer",
+              "pos": {
+                "x": 213,
+                "z": -339
+              },
+              "scaleMult": 1.625
+            },
+            {
+              "type": "pyromancer",
+              "pos": {
+                "x": 204,
+                "z": -343
+              },
+              "scaleMult": 1.625
+            },
+            {
+              "type": "shaman",
+              "pos": {
+                "x": 211,
+                "z": -345
+              },
+              "scaleMult": 1.625
+            }
+          ]
+        },
+        {
+          "id": "zone_black_sanctuary",
+          "name": "Santuario Negro",
+          "tier": "high",
+          "center": {
+            "x": -235,
+            "z": -320
+          },
+          "chestPos": {
+            "x": -241,
+            "z": -322
+          },
+          "chestGold": 67,
+          "chestCrowns": 12,
+          "chestTier": "epic",
+          "resourceNodes": [
+            {
+              "pos": {
+                "x": -229,
+                "z": -314
+              },
+              "kind": "crystal",
+              "hits": 4,
+              "goldPerHit": 6
+            },
+            {
+              "pos": {
+                "x": -233,
+                "z": -330
+              },
+              "kind": "gold",
+              "hits": 4,
+              "goldPerHit": 6
+            }
+          ],
+          "guardians": [
+            {
+              "type": "shieldbearer",
+              "pos": {
+                "x": -237,
+                "z": -320
+              },
+              "scaleMult": 1.7420000000000002
+            },
+            {
+              "type": "crossbowman",
+              "pos": {
+                "x": -242,
+                "z": -326
+              },
+              "scaleMult": 1.7160000000000002
+            },
+            {
+              "type": "mage",
+              "pos": {
+                "x": -243,
+                "z": -318
+              },
+              "scaleMult": 1.7550000000000001
+            },
+            {
+              "type": "shaman",
+              "pos": {
+                "x": -235,
+                "z": -326
+              },
+              "scaleMult": 1.7160000000000002
+            }
+          ]
+        },
+        {
+          "id": "zone_volcano_slopes",
+          "name": "Laderas del Volcán",
+          "tier": "high",
+          "center": {
+            "x": -125,
+            "z": -255
+          },
+          "chestPos": {
+            "x": -121,
+            "z": -261
+          },
+          "chestGold": 64,
+          "chestCrowns": 8,
+          "chestTier": "epic",
+          "resourceNodes": [
+            {
+              "pos": {
+                "x": -131,
+                "z": -249
+              },
+              "kind": "gold",
+              "hits": 4,
+              "goldPerHit": 5
+            },
+            {
+              "pos": {
+                "x": -115,
+                "z": -251
+              },
+              "kind": "crystal",
+              "hits": 4,
+              "goldPerHit": 5
+            }
+          ],
+          "guardians": [
+            {
+              "type": "shieldbearer",
+              "pos": {
+                "x": -123,
+                "z": -257
+              },
+              "scaleMult": 1.612
+            },
+            {
+              "type": "pyromancer",
+              "pos": {
+                "x": -117,
+                "z": -259
+              },
+              "scaleMult": 1.625
+            },
+            {
+              "type": "pyromancer",
+              "pos": {
+                "x": -126,
+                "z": -263
+              },
+              "scaleMult": 1.625
+            },
+            {
+              "type": "shaman",
+              "pos": {
+                "x": -119,
+                "z": -265
+              },
+              "scaleMult": 1.625
+            }
+          ]
+        },
+        {
+          "id": "zone_cult_post",
+          "name": "Puesto del Culto",
+          "tier": "high",
+          "center": {
+            "x": 120,
+            "z": -255
+          },
+          "chestPos": {
+            "x": 116,
+            "z": -249
+          },
+          "chestGold": 92,
+          "chestCrowns": 10,
+          "chestTier": "epic",
+          "resourceNodes": [
+            {
+              "pos": {
+                "x": 128,
+                "z": -259
+              },
+              "kind": "crystal",
+              "hits": 4,
+              "goldPerHit": 5
+            },
+            {
+              "pos": {
+                "x": 112,
+                "z": -257
+              },
+              "kind": "gold",
+              "hits": 4,
+              "goldPerHit": 5
+            }
+          ],
+          "guardians": [
+            {
+              "type": "brute",
+              "pos": {
+                "x": 118,
+                "z": -253
+              },
+              "scaleMult": 1.6640000000000001
+            },
+            {
+              "type": "berserker",
+              "pos": {
+                "x": 113,
+                "z": -252
+              },
+              "scaleMult": 1.6900000000000002
+            },
+            {
+              "type": "pyromancer",
+              "pos": {
+                "x": 116,
+                "z": -245
+              },
+              "scaleMult": 1.7160000000000002
+            },
+            {
+              "type": "wraith",
+              "pos": {
+                "x": 122,
+                "z": -248
+              },
+              "scaleMult": 1.6380000000000001
+            },
+            {
+              "type": "shaman",
+              "pos": {
+                "x": 112,
+                "z": -247
+              },
+              "scaleMult": 1.625
+            }
+          ]
+        },
+        {
+          "id": "zone_caldera_guard",
+          "name": "Guardia de la Caldera",
+          "tier": "high",
+          "center": {
+            "x": 0,
+            "z": -318
+          },
+          "chestPos": {
+            "x": -6,
+            "z": -320
+          },
+          "chestGold": 67,
+          "chestCrowns": 12,
+          "chestTier": "epic",
+          "resourceNodes": [
+            {
+              "pos": {
+                "x": 6,
+                "z": -312
+              },
+              "kind": "crystal",
+              "hits": 4,
+              "goldPerHit": 6
+            },
+            {
+              "pos": {
+                "x": 2,
+                "z": -328
+              },
+              "kind": "gold",
+              "hits": 4,
+              "goldPerHit": 6
+            }
+          ],
+          "guardians": [
+            {
+              "type": "shieldbearer",
+              "pos": {
+                "x": -2,
+                "z": -318
+              },
+              "scaleMult": 1.7420000000000002
+            },
+            {
+              "type": "crossbowman",
+              "pos": {
+                "x": -7,
+                "z": -324
+              },
+              "scaleMult": 1.7160000000000002
+            },
+            {
+              "type": "mage",
+              "pos": {
+                "x": -8,
+                "z": -316
+              },
+              "scaleMult": 1.7550000000000001
+            },
+            {
+              "type": "shaman",
+              "pos": {
+                "x": 0,
+                "z": -324
+              },
+              "scaleMult": 1.7160000000000002
             }
           ]
         }
@@ -8720,12 +9161,12 @@
       "caves": [
         {
           "id": "cave_north",
-          "name": "Gran Gruta del Eco",
+          "name": "Grieta de Azufre",
           "parentLocation": "main",
           "unlockNight": 1,
           "entrancePos": {
-            "x": -46,
-            "z": -76
+            "x": -160,
+            "z": 20
           },
           "difficultyLabel": "Caverna Peligrosa (Ejército 3+)",
           "roomRadius": 38,
@@ -8733,42 +9174,42 @@
             {
               "id": "cave_north_c1",
               "localPos": {
-                "x": -18,
-                "z": 5
+                "x": -7.671798629638454,
+                "z": -16.151441945219112
               },
               "gold": 48,
               "crowns": 6,
               "tier": "hard",
-              "label": "Cofre de la Galería Oeste"
+              "label": "Cofre de los Vapores"
             },
             {
               "id": "cave_north_c2",
               "localPos": {
-                "x": 18,
-                "z": -5
+                "x": -51.16409107122788,
+                "z": -102.87183232764023
               },
               "gold": 68,
               "crowns": 9,
               "tier": "epic",
-              "label": "Cofre de Cristal"
+              "label": "Cofre de los Cristales de Azufre"
             },
             {
               "id": "cave_north_boss",
               "localPos": {
-                "x": 0,
-                "z": -26
+                "x": -21.04377996216044,
+                "z": -204.405459294038
               },
               "gold": 149,
               "crowns": 19,
               "tier": "boss",
-              "label": "Cofre del Señor de la Gruta"
+              "label": "Tesoro de la Caldera de Vapor"
             }
           ],
           "resourceNodes": [
             {
               "localPos": {
-                "x": -22,
-                "z": 16
+                "x": 11.595893937566567,
+                "z": 9.153427980199929
               },
               "kind": "crystal",
               "hits": 3,
@@ -8776,8 +9217,8 @@
             },
             {
               "localPos": {
-                "x": 22,
-                "z": 14
+                "x": -32.55894355571384,
+                "z": -113.39794499729412
               },
               "kind": "gold",
               "hits": 3,
@@ -8785,8 +9226,8 @@
             },
             {
               "localPos": {
-                "x": -15,
-                "z": -16
+                "x": 15.595172483245644,
+                "z": -192.26903398753507
               },
               "kind": "crystal",
               "hits": 3,
@@ -8797,95 +9238,222 @@
             {
               "type": "berserker",
               "localPos": {
-                "x": -15,
-                "z": 7
+                "x": -10.671798629638454,
+                "z": -6.15144194521911
               },
               "scaleMult": 1.534,
-              "leashRadius": 16
+              "leashRadius": 22
             },
             {
               "type": "pyromancer",
               "localPos": {
-                "x": -20,
-                "z": 2
+                "x": -4.671798629638454,
+                "z": -6.15144194521911
               },
               "scaleMult": 1.534,
-              "leashRadius": 16
+              "leashRadius": 22
             },
             {
               "type": "shaman",
               "localPos": {
-                "x": -13,
-                "z": 1
+                "x": -7.671798629638454,
+                "z": -11.15144194521911
               },
               "scaleMult": 1.56,
-              "leashRadius": 16
+              "leashRadius": 22
             },
             {
               "type": "shieldbearer",
               "localPos": {
-                "x": 15,
-                "z": -2
+                "x": -52.16409107122788,
+                "z": -91.87183232764023
               },
               "scaleMult": 1.56,
-              "leashRadius": 17
+              "leashRadius": 22
             },
             {
               "type": "pyromancer",
               "localPos": {
-                "x": 20,
-                "z": -8
+                "x": -46.16409107122788,
+                "z": -91.87183232764023
               },
               "scaleMult": 1.586,
-              "leashRadius": 17
+              "leashRadius": 22
             },
             {
               "type": "pyromancer",
               "localPos": {
-                "x": 13,
-                "z": -8
+                "x": -49.16409107122788,
+                "z": -96.87183232764023
               },
               "scaleMult": 1.586,
-              "leashRadius": 17
+              "leashRadius": 22
             },
             {
               "type": "boss_obsidian",
               "localPos": {
-                "x": 0,
-                "z": -22
+                "x": -21.04377996216044,
+                "z": -195.405459294038
               },
               "scaleMult": 0.8580000000000001,
-              "leashRadius": 19,
-              "customName": "Guardián de la Gruta"
+              "leashRadius": 26,
+              "customName": "Señor del Azufre"
             },
             {
               "type": "shaman",
               "localPos": {
-                "x": -5,
-                "z": -24
+                "x": -26.04377996216044,
+                "z": -192.405459294038
               },
               "scaleMult": 1.625,
-              "leashRadius": 19
+              "leashRadius": 26
             },
             {
               "type": "pyromancer",
               "localPos": {
-                "x": 5,
-                "z": -24
+                "x": -16.04377996216044,
+                "z": -192.405459294038
               },
               "scaleMult": 1.6640000000000001,
-              "leashRadius": 19
+              "leashRadius": 26
             }
-          ]
+          ],
+          "system": {
+            "theme": "sulfur",
+            "chambers": [
+              {
+                "name": "Boca de los vapores",
+                "x": 0,
+                "z": 0,
+                "rx": 27,
+                "rz": 20,
+                "rot": 0.25,
+                "seed": 1.4
+              },
+              {
+                "name": "Galería de cristales",
+                "x": -50,
+                "z": -92,
+                "rx": 24,
+                "rz": 41,
+                "rot": 0.42,
+                "seed": 2.7
+              },
+              {
+                "name": "Caldera de vapor",
+                "x": -8,
+                "z": -200,
+                "rx": 45,
+                "rz": 30,
+                "rot": -0.12,
+                "seed": 0.6,
+                "kind": "boss"
+              }
+            ],
+            "tunnels": [
+              {
+                "pts": [
+                  {
+                    "x": 0,
+                    "z": 0
+                  },
+                  {
+                    "x": -14,
+                    "z": -32
+                  },
+                  {
+                    "x": -34,
+                    "z": -60
+                  },
+                  {
+                    "x": -50,
+                    "z": -92
+                  }
+                ],
+                "width": 8
+              },
+              {
+                "pts": [
+                  {
+                    "x": -50,
+                    "z": -92
+                  },
+                  {
+                    "x": -46,
+                    "z": -138
+                  },
+                  {
+                    "x": -26,
+                    "z": -165
+                  },
+                  {
+                    "x": -8,
+                    "z": -200
+                  }
+                ],
+                "width": 7
+              }
+            ],
+            "spawn": {
+              "x": -2.078193257737993,
+              "z": 8.138864342369416
+            },
+            "entranceExit": {
+              "x": -2.968847511054275,
+              "z": 11.626949060527737
+            },
+            "exit": {
+              "x": -25.611987434965563,
+              "z": -214.4958752267883
+            },
+            "pillars": [
+              {
+                "x": -31.519752357303233,
+                "z": -103.95336551204724,
+                "r": 1.7
+              },
+              {
+                "x": -56.51772484028445,
+                "z": -103.89114220360428,
+                "r": 1.7
+              },
+              {
+                "x": -42.64636623094343,
+                "z": -81.98069012403596,
+                "r": 1.7
+              },
+              {
+                "x": -67.38454091432199,
+                "z": -79.55732194428127,
+                "r": 1.7
+              }
+            ],
+            "pools": [
+              {
+                "x": 12.26709384229338,
+                "z": 1.0681332615211645,
+                "rx": 6,
+                "rz": 4,
+                "rot": -0.3
+              },
+              {
+                "x": 11.565669943240653,
+                "z": -206.89181105894303,
+                "rx": 13,
+                "rz": 9,
+                "rot": -0.15
+              }
+            ]
+          }
         },
         {
           "id": "cave_east",
-          "name": "Fosa Profunda",
+          "name": "Tubo de Lava del Oeste",
           "parentLocation": "main",
           "unlockNight": 3,
           "entrancePos": {
-            "x": 84,
-            "z": -48
+            "x": -150,
+            "z": -400
           },
           "difficultyLabel": "Caverna Letal (Ejército 6+)",
           "roomRadius": 42,
@@ -8893,42 +9461,42 @@
             {
               "id": "cave_east_c1",
               "localPos": {
-                "x": -21,
-                "z": 3
+                "x": -77.73320479131033,
+                "z": -53.18574919412958
               },
               "gold": 73,
               "crowns": 10,
               "tier": "epic",
-              "label": "Arca de las Sombras"
+              "label": "Cofre de la Burbuja de Basalto"
             },
             {
               "id": "cave_east_c2",
               "localPos": {
-                "x": 21,
-                "z": -4
+                "x": 20,
+                "z": -129
               },
               "gold": 89,
               "crowns": 13,
               "tier": "epic",
-              "label": "Tesoro del Abismo"
+              "label": "Cofre del Tubo Largo"
             },
             {
               "id": "cave_east_boss",
               "localPos": {
-                "x": 0,
-                "z": -30
+                "x": -24.57130598639284,
+                "z": -237.5540436613902
               },
               "gold": 202,
               "crowns": 28,
               "tier": "boss",
-              "label": "Reliquia del Titán Subterráneo"
+              "label": "Tesoro de la Cámara del Tubo"
             }
           ],
           "resourceNodes": [
             {
               "localPos": {
-                "x": -24,
-                "z": 18
+                "x": -9.001172042466003,
+                "z": 5.924643606321682
               },
               "kind": "crystal",
               "hits": 4,
@@ -8936,8 +9504,8 @@
             },
             {
               "localPos": {
-                "x": 24,
-                "z": 16
+                "x": -77.77746470705488,
+                "z": -39.29539227191525
               },
               "kind": "gold",
               "hits": 4,
@@ -8945,8 +9513,8 @@
             },
             {
               "localPos": {
-                "x": 15,
-                "z": -19
+                "x": 8.952176643988068,
+                "z": -248.40992723101635
               },
               "kind": "crystal",
               "hits": 4,
@@ -8957,104 +9525,255 @@
             {
               "type": "shieldbearer",
               "localPos": {
-                "x": -18,
-                "z": 5
+                "x": -86.73320479131033,
+                "z": -47.18574919412958
               },
               "scaleMult": 1.7160000000000002,
-              "leashRadius": 17
+              "leashRadius": 22
             },
             {
               "type": "crossbowman",
               "localPos": {
-                "x": -23,
-                "z": -1
+                "x": -80.73320479131033,
+                "z": -47.18574919412958
               },
               "scaleMult": 1.7160000000000002,
-              "leashRadius": 17
+              "leashRadius": 22
             },
             {
               "type": "shaman",
               "localPos": {
-                "x": -16,
-                "z": -2
+                "x": -83.73320479131033,
+                "z": -52.18574919412958
               },
               "scaleMult": 1.6640000000000001,
-              "leashRadius": 17
+              "leashRadius": 22
             },
             {
               "type": "brute",
               "localPos": {
-                "x": 18,
-                "z": -2
+                "x": 17,
+                "z": -118
               },
               "scaleMult": 1.7680000000000002,
-              "leashRadius": 17
+              "leashRadius": 22
             },
             {
               "type": "pyromancer",
               "localPos": {
                 "x": 23,
-                "z": -8
+                "z": -118
               },
               "scaleMult": 1.7160000000000002,
-              "leashRadius": 17
+              "leashRadius": 22
             },
             {
               "type": "berserker",
               "localPos": {
-                "x": 16,
-                "z": -9
+                "x": 20,
+                "z": -123
               },
               "scaleMult": 1.7680000000000002,
-              "leashRadius": 17
+              "leashRadius": 22
             },
             {
               "type": "boss_obsidian",
               "localPos": {
-                "x": 0,
-                "z": -25
+                "x": -24.57130598639284,
+                "z": -228.5540436613902
               },
               "scaleMult": 1.066,
-              "leashRadius": 20,
-              "customName": "Señor de la Fosa"
+              "leashRadius": 26,
+              "customName": "Gólem de Basalto"
             },
             {
               "type": "shieldbearer",
               "localPos": {
-                "x": -7,
-                "z": -26
+                "x": -29.57130598639284,
+                "z": -225.5540436613902
               },
               "scaleMult": 1.7420000000000002,
-              "leashRadius": 20
+              "leashRadius": 26
             },
             {
               "type": "shaman",
               "localPos": {
-                "x": 7,
-                "z": -26
+                "x": -19.57130598639284,
+                "z": -225.5540436613902
               },
               "scaleMult": 1.7550000000000001,
-              "leashRadius": 20
+              "leashRadius": 26
             },
             {
               "type": "wraith",
               "localPos": {
-                "x": 0,
-                "z": -20
+                "x": -24.57130598639284,
+                "z": -222.5540436613902
               },
               "scaleMult": 1.7160000000000002,
-              "leashRadius": 20
+              "leashRadius": 26
             }
-          ]
+          ],
+          "system": {
+            "theme": "lavatube",
+            "chambers": [
+              {
+                "name": "Boca del tubo",
+                "x": 0,
+                "z": 0,
+                "rx": 23,
+                "rz": 30,
+                "rot": -0.3,
+                "seed": 2.1
+              },
+              {
+                "name": "Burbuja de basalto",
+                "x": -82,
+                "z": -48,
+                "rx": 21,
+                "rz": 16,
+                "rot": 0.6,
+                "seed": 0.9,
+                "kind": "side"
+              },
+              {
+                "name": "Tubo largo",
+                "x": 20,
+                "z": -120,
+                "rx": 22,
+                "rz": 50,
+                "rot": 0.15,
+                "seed": 1.8
+              },
+              {
+                "name": "Cámara del tubo",
+                "x": -12,
+                "z": -236,
+                "rx": 46,
+                "rz": 32,
+                "rot": -0.2,
+                "seed": 2.5,
+                "kind": "boss"
+              }
+            ],
+            "tunnels": [
+              {
+                "pts": [
+                  {
+                    "x": 0,
+                    "z": 0
+                  },
+                  {
+                    "x": -30,
+                    "z": -18
+                  },
+                  {
+                    "x": -56,
+                    "z": -36
+                  },
+                  {
+                    "x": -82,
+                    "z": -48
+                  }
+                ],
+                "width": 6
+              },
+              {
+                "pts": [
+                  {
+                    "x": 0,
+                    "z": 0
+                  },
+                  {
+                    "x": 6,
+                    "z": -36
+                  },
+                  {
+                    "x": 18,
+                    "z": -66
+                  },
+                  {
+                    "x": 20,
+                    "z": -120
+                  }
+                ],
+                "width": 7
+              },
+              {
+                "pts": [
+                  {
+                    "x": 20,
+                    "z": -120
+                  },
+                  {
+                    "x": 14,
+                    "z": -175
+                  },
+                  {
+                    "x": -4,
+                    "z": -200
+                  },
+                  {
+                    "x": -12,
+                    "z": -236
+                  }
+                ],
+                "width": 8
+              }
+            ],
+            "spawn": {
+              "x": 3.723554603932878,
+              "z": 12.037239762982635
+            },
+            "entranceExit": {
+              "x": 5.3193637199041115,
+              "z": 17.19605680426091
+            },
+            "exit": {
+              "x": -31.275652125237066,
+              "z": -250.05059554420538
+            },
+            "pillars": [
+              {
+                "x": 32.37567485456929,
+                "z": -145.94190185576187,
+                "r": 1.8
+              },
+              {
+                "x": 13.975445775558676,
+                "z": -136.08086895651994,
+                "r": 1.8
+              },
+              {
+                "x": 26.024554224441324,
+                "z": -103.91913104348006,
+                "r": 1.8
+              },
+              {
+                "x": 10.335910103676538,
+                "z": -100.22209903766887,
+                "r": 1.8
+              }
+            ],
+            "pools": [
+              {
+                "x": 7.304708749367242,
+                "z": -233.38308958844516,
+                "rx": 10,
+                "rz": 6,
+                "rot": -0.2
+              }
+            ]
+          }
         },
         {
           "id": "cave_abyss",
-          "name": "Cámara del Soberano Oscuro",
+          "name": "Tubo de Lava del Este",
           "parentLocation": "main",
           "unlockNight": 4,
           "entrancePos": {
-            "x": -82,
-            "z": 76
+            "x": 150,
+            "z": -385
           },
           "difficultyLabel": "Caverna Suprema (Ejército 8+)",
           "roomRadius": 46,
@@ -9062,42 +9781,42 @@
             {
               "id": "cave_abyss_c1",
               "localPos": {
-                "x": -24,
-                "z": 2
+                "x": 56.05473618492925,
+                "z": -97.06931836384118
               },
               "gold": 86,
               "crowns": 14,
               "tier": "epic",
-              "label": "Cofre de Guerra Antiguo"
+              "label": "Cofre del Tubo del Río"
             },
             {
               "id": "cave_abyss_c2",
               "localPos": {
-                "x": 24,
-                "z": 2
+                "x": 143.89825972392367,
+                "z": -113.34985554534505
               },
               "gold": 86,
               "crowns": 14,
               "tier": "epic",
-              "label": "Arca del Centinela"
+              "label": "Cofre de la Obsidiana"
             },
             {
               "id": "cave_abyss_boss",
               "localPos": {
-                "x": 0,
-                "z": -33
+                "x": 12.18265710221798,
+                "z": -222.4870062728164
               },
               "gold": 244,
               "crowns": 40,
               "tier": "boss",
-              "label": "Corona del Soberano Oscuro"
+              "label": "Tesoro del Río de Fuego"
             }
           ],
           "resourceNodes": [
             {
               "localPos": {
-                "x": -24,
-                "z": 20
+                "x": -14.17155898254651,
+                "z": 0.08316251682890385
               },
               "kind": "crystal",
               "hits": 5,
@@ -9105,8 +9824,8 @@
             },
             {
               "localPos": {
-                "x": 24,
-                "z": 20
+                "x": 150.16530633394032,
+                "z": -106.91632570832243
               },
               "kind": "gold",
               "hits": 5,
@@ -9114,8 +9833,8 @@
             },
             {
               "localPos": {
-                "x": -16,
-                "z": -22
+                "x": 58.177305440074136,
+                "z": -64.16001683165263
               },
               "kind": "crystal",
               "hits": 5,
@@ -9123,8 +9842,8 @@
             },
             {
               "localPos": {
-                "x": 16,
-                "z": -22
+                "x": -0.7303777366593409,
+                "z": -230.82060172355713
               },
               "kind": "crystal",
               "hits": 5,
@@ -9135,81 +9854,372 @@
             {
               "type": "shieldbearer",
               "localPos": {
-                "x": -21,
-                "z": 5
+                "x": 53.05473618492925,
+                "z": -86.06931836384118
               },
               "scaleMult": 1.924,
-              "leashRadius": 18
+              "leashRadius": 22
             },
             {
               "type": "pyromancer",
               "localPos": {
-                "x": -26,
-                "z": -2
+                "x": 59.05473618492925,
+                "z": -86.06931836384118
               },
               "scaleMult": 1.9500000000000002,
-              "leashRadius": 18
+              "leashRadius": 22
             },
             {
               "type": "shaman",
               "localPos": {
-                "x": -19,
-                "z": -3
+                "x": 56.05473618492925,
+                "z": -91.06931836384118
               },
               "scaleMult": 1.885,
-              "leashRadius": 18
+              "leashRadius": 22
             },
             {
               "type": "brute",
               "localPos": {
-                "x": 21,
-                "z": 5
+                "x": 134.89825972392367,
+                "z": -107.34985554534505
               },
               "scaleMult": 1.924,
-              "leashRadius": 18
+              "leashRadius": 22
             },
             {
               "type": "crossbowman",
               "localPos": {
-                "x": 26,
-                "z": -2
-              },
-              "scaleMult": 1.9500000000000002,
-              "leashRadius": 18
-            },
-            {
-              "type": "wraith",
-              "localPos": {
-                "x": 19,
-                "z": -3
-              },
-              "scaleMult": 1.885,
-              "leashRadius": 18
-            },
-            {
-              "type": "boss_obsidian",
-              "localPos": {
-                "x": 0,
-                "z": -28
-              },
-              "scaleMult": 1.248,
-              "leashRadius": 22,
-              "customName": "Soberano Oscuro"
-            },
-            {
-              "type": "shieldbearer",
-              "localPos": {
-                "x": -8,
-                "z": -29
+                "x": 140.89825972392367,
+                "z": -107.34985554534505
               },
               "scaleMult": 1.9500000000000002,
               "leashRadius": 22
             },
             {
+              "type": "wraith",
+              "localPos": {
+                "x": 137.89825972392367,
+                "z": -112.34985554534505
+              },
+              "scaleMult": 1.885,
+              "leashRadius": 22
+            },
+            {
+              "type": "boss_obsidian",
+              "localPos": {
+                "x": 12.18265710221798,
+                "z": -213.4870062728164
+              },
+              "scaleMult": 1.248,
+              "leashRadius": 26,
+              "customName": "Serpiente de Fuego"
+            },
+            {
+              "type": "shieldbearer",
+              "localPos": {
+                "x": 7.182657102217981,
+                "z": -210.4870062728164
+              },
+              "scaleMult": 1.9500000000000002,
+              "leashRadius": 26
+            },
+            {
               "type": "pyromancer",
               "localPos": {
-                "x": 8,
-                "z": -29
+                "x": 17.18265710221798,
+                "z": -210.4870062728164
+              },
+              "scaleMult": 1.9500000000000002,
+              "leashRadius": 26
+            },
+            {
+              "type": "shaman",
+              "localPos": {
+                "x": 12.18265710221798,
+                "z": -207.4870062728164
+              },
+              "scaleMult": 1.9760000000000002,
+              "leashRadius": 26
+            }
+          ],
+          "system": {
+            "theme": "lavatube",
+            "chambers": [
+              {
+                "name": "Boca ardiente",
+                "x": 0,
+                "z": 0,
+                "rx": 28,
+                "rz": 22,
+                "rot": 0.15,
+                "seed": 3.2
+              },
+              {
+                "name": "Tubo del río",
+                "x": 55,
+                "z": -90,
+                "rx": 24,
+                "rz": 44,
+                "rot": -0.5,
+                "seed": 1.1
+              },
+              {
+                "name": "Galería de obsidiana",
+                "x": 140,
+                "z": -110,
+                "rx": 22,
+                "rz": 17,
+                "rot": -0.3,
+                "seed": 2.4,
+                "kind": "side"
+              },
+              {
+                "name": "Río de fuego",
+                "x": 20,
+                "z": -215,
+                "rx": 48,
+                "rz": 34,
+                "rot": 0.25,
+                "seed": 0.7,
+                "kind": "boss"
+              }
+            ],
+            "tunnels": [
+              {
+                "pts": [
+                  {
+                    "x": 0,
+                    "z": 0
+                  },
+                  {
+                    "x": 14,
+                    "z": -34
+                  },
+                  {
+                    "x": 36,
+                    "z": -60
+                  },
+                  {
+                    "x": 55,
+                    "z": -90
+                  }
+                ],
+                "width": 8
+              },
+              {
+                "pts": [
+                  {
+                    "x": 55,
+                    "z": -90
+                  },
+                  {
+                    "x": 85,
+                    "z": -100
+                  },
+                  {
+                    "x": 115,
+                    "z": -106
+                  },
+                  {
+                    "x": 140,
+                    "z": -110
+                  }
+                ],
+                "width": 6
+              },
+              {
+                "pts": [
+                  {
+                    "x": 55,
+                    "z": -90
+                  },
+                  {
+                    "x": 50,
+                    "z": -140
+                  },
+                  {
+                    "x": 34,
+                    "z": -175
+                  },
+                  {
+                    "x": 20,
+                    "z": -215
+                  }
+                ],
+                "width": 9
+              }
+            ],
+            "spawn": {
+              "x": -1.3808083440560568,
+              "z": 9.136244760129031
+            },
+            "entranceExit": {
+              "x": -1.9725833486515096,
+              "z": 13.051778228755756
+            },
+            "exit": {
+              "x": 8.34872535332075,
+              "z": -237.27504880146506
+            },
+            "pillars": [
+              {
+                "x": 56.03836507832126,
+                "z": -113.12924118867981,
+                "r": 1.8
+              },
+              {
+                "x": 41.304800702527785,
+                "z": -90.03893844522602,
+                "r": 1.8
+              },
+              {
+                "x": 72.91578114785,
+                "z": -79.73234272765484,
+                "r": 1.8
+              },
+              {
+                "x": 43.05576754876489,
+                "z": -198.58562877423202,
+                "r": 1.8
+              },
+              {
+                "x": -7.063504283801186,
+                "z": -225.41953626034643,
+                "r": 1.8
+              }
+            ],
+            "pools": [
+              {
+                "x": 34.57105617565656,
+                "z": -223.56121030730242,
+                "rx": 10,
+                "rz": 7,
+                "rot": 0.25
+              }
+            ],
+            "river": {
+              "pts": [
+                {
+                  "x": -24.15808084385388,
+                  "z": -206.9754192515955
+                },
+                {
+                  "x": 5.483165290492466,
+                  "z": -196.95040415918302
+                },
+                {
+                  "x": 38.20685735226321,
+                  "z": -189.2964915749943
+                },
+                {
+                  "x": 55.32575949846741,
+                  "z": -188.4344072933345
+                }
+              ],
+              "width": 4
+            }
+          }
+        },
+        {
+          "id": "cave_magma",
+          "name": "Cámara de Magma",
+          "parentLocation": "main",
+          "unlockNight": 5,
+          "entrancePos": {
+            "x": 45,
+            "z": -338
+          },
+          "difficultyLabel": "Caverna Suprema (Ejército 8+)",
+          "roomRadius": 46,
+          "chests": [
+            {
+              "id": "cave_magma_c1",
+              "localPos": {
+                "x": 40,
+                "z": -159
+              },
+              "gold": 86,
+              "crowns": 14,
+              "tier": "epic",
+              "label": "Cofre de las Brasas"
+            },
+            {
+              "id": "cave_magma_c2",
+              "localPos": {
+                "x": -115.74797097355794,
+                "z": -169.3285614792586
+              },
+              "gold": 86,
+              "crowns": 14,
+              "tier": "epic",
+              "label": "Cofre de la Bolsa de Azufre"
+            },
+            {
+              "id": "cave_magma_boss",
+              "localPos": {
+                "x": -28.069692947511754,
+                "z": -275.4320796347341
+              },
+              "gold": 244,
+              "crowns": 40,
+              "tier": "boss",
+              "label": "Tesoro del Corazón del Volcán"
+            }
+          ],
+          "resourceNodes": [
+            {
+              "localPos": {
+                "x": -13.710424797269338,
+                "z": 3.5866769966672507
+              },
+              "kind": "crystal",
+              "hits": 5,
+              "goldPerHit": 8
+            },
+            {
+              "localPos": {
+                "x": -103.70510413463133,
+                "z": -162.2958267124782
+              },
+              "kind": "gold",
+              "hits": 5,
+              "goldPerHit": 8
+            },
+            {
+              "localPos": {
+                "x": 23.82547734375861,
+                "z": -159.6511562438256
+              },
+              "kind": "crystal",
+              "hits": 5,
+              "goldPerHit": 8
+            },
+            {
+              "localPos": {
+                "x": -45.88576290465103,
+                "z": -263.1052716627707
+              },
+              "kind": "crystal",
+              "hits": 5,
+              "goldPerHit": 8
+            }
+          ],
+          "monsters": [
+            {
+              "type": "shieldbearer",
+              "localPos": {
+                "x": -73,
+                "z": -78
+              },
+              "scaleMult": 1.924,
+              "leashRadius": 22
+            },
+            {
+              "type": "pyromancer",
+              "localPos": {
+                "x": -67,
+                "z": -78
               },
               "scaleMult": 1.9500000000000002,
               "leashRadius": 22
@@ -9217,13 +10227,282 @@
             {
               "type": "shaman",
               "localPos": {
-                "x": 0,
-                "z": -22
+                "x": -70,
+                "z": -83
+              },
+              "scaleMult": 1.885,
+              "leashRadius": 22
+            },
+            {
+              "type": "brute",
+              "localPos": {
+                "x": 37,
+                "z": -148
+              },
+              "scaleMult": 1.924,
+              "leashRadius": 22
+            },
+            {
+              "type": "crossbowman",
+              "localPos": {
+                "x": 43,
+                "z": -148
+              },
+              "scaleMult": 1.9500000000000002,
+              "leashRadius": 22
+            },
+            {
+              "type": "wraith",
+              "localPos": {
+                "x": 40,
+                "z": -153
+              },
+              "scaleMult": 1.885,
+              "leashRadius": 22
+            },
+            {
+              "type": "boss_obsidian",
+              "localPos": {
+                "x": -28.069692947511754,
+                "z": -266.4320796347341
+              },
+              "scaleMult": 1.248,
+              "leashRadius": 26,
+              "customName": "Corazón del Volcán"
+            },
+            {
+              "type": "shieldbearer",
+              "localPos": {
+                "x": -33.069692947511754,
+                "z": -263.4320796347341
+              },
+              "scaleMult": 1.9500000000000002,
+              "leashRadius": 26
+            },
+            {
+              "type": "pyromancer",
+              "localPos": {
+                "x": -23.069692947511754,
+                "z": -263.4320796347341
+              },
+              "scaleMult": 1.9500000000000002,
+              "leashRadius": 26
+            },
+            {
+              "type": "shaman",
+              "localPos": {
+                "x": -28.069692947511754,
+                "z": -260.4320796347341
               },
               "scaleMult": 1.9760000000000002,
-              "leashRadius": 22
+              "leashRadius": 26
             }
-          ]
+          ],
+          "system": {
+            "theme": "magma",
+            "chambers": [
+              {
+                "name": "Garganta del volcán",
+                "x": 0,
+                "z": 0,
+                "rx": 28,
+                "rz": 22,
+                "rot": -0.1,
+                "seed": 1.2
+              },
+              {
+                "name": "Galería de las fumarolas",
+                "x": -70,
+                "z": -80,
+                "rx": 40,
+                "rz": 22,
+                "rot": 0.6,
+                "seed": 2.9
+              },
+              {
+                "name": "Cámara de las brasas",
+                "x": 40,
+                "z": -150,
+                "rx": 36,
+                "rz": 28,
+                "rot": -0.3,
+                "seed": 0.4
+              },
+              {
+                "name": "Bolsa de azufre",
+                "x": -110,
+                "z": -170,
+                "rx": 22,
+                "rz": 18,
+                "rot": 0.2,
+                "seed": 1.7,
+                "kind": "side"
+              },
+              {
+                "name": "Corazón del volcán",
+                "x": -20,
+                "z": -270,
+                "rx": 48,
+                "rz": 34,
+                "rot": 0.2,
+                "seed": 3.4,
+                "kind": "boss"
+              }
+            ],
+            "tunnels": [
+              {
+                "pts": [
+                  {
+                    "x": 0,
+                    "z": 0
+                  },
+                  {
+                    "x": -24,
+                    "z": -26
+                  },
+                  {
+                    "x": -46,
+                    "z": -52
+                  },
+                  {
+                    "x": -70,
+                    "z": -80
+                  }
+                ],
+                "width": 7
+              },
+              {
+                "pts": [
+                  {
+                    "x": -70,
+                    "z": -80
+                  },
+                  {
+                    "x": -36,
+                    "z": -104
+                  },
+                  {
+                    "x": 0,
+                    "z": -126
+                  },
+                  {
+                    "x": 40,
+                    "z": -150
+                  }
+                ],
+                "width": 8
+              },
+              {
+                "pts": [
+                  {
+                    "x": -70,
+                    "z": -80
+                  },
+                  {
+                    "x": -90,
+                    "z": -110
+                  },
+                  {
+                    "x": -104,
+                    "z": -140
+                  },
+                  {
+                    "x": -110,
+                    "z": -170
+                  }
+                ],
+                "width": 6
+              },
+              {
+                "pts": [
+                  {
+                    "x": 40,
+                    "z": -150
+                  },
+                  {
+                    "x": 30,
+                    "z": -195
+                  },
+                  {
+                    "x": 0,
+                    "z": -235
+                  },
+                  {
+                    "x": -20,
+                    "z": -270
+                  }
+                ],
+                "width": 9
+              }
+            ],
+            "spawn": {
+              "x": 0.9224607698166921,
+              "z": 9.193838487168957
+            },
+            "entranceExit": {
+              "x": 1.3178010997381315,
+              "z": 13.134054981669939
+            },
+            "exit": {
+              "x": -32.75000202186521,
+              "z": -291.66488976298825
+            },
+            "pillars": [
+              {
+                "x": -48.11597614757984,
+                "z": -73.0250806437131,
+                "r": 1.6
+              },
+              {
+                "x": -68.98727556733343,
+                "z": -67.3120376252339,
+                "r": 1.6
+              },
+              {
+                "x": -72.66339566248594,
+                "z": -93.81724732155617,
+                "r": 1.6
+              },
+              {
+                "x": -93.53469508223951,
+                "z": -88.10420430307698,
+                "r": 1.6
+              },
+              {
+                "x": 53.886230489653904,
+                "z": -166.0191323981109,
+                "r": 1.6
+              },
+              {
+                "x": 26.52749779967197,
+                "z": -132.64339651711325,
+                "r": 1.6
+              }
+            ],
+            "pools": [
+              {
+                "x": -0.5192512303871997,
+                "z": -257.3781765431761,
+                "rx": 9,
+                "rz": 6,
+                "rot": 0.2
+              },
+              {
+                "x": -42.170646418783384,
+                "z": -281.4325166684019,
+                "rx": 8,
+                "rz": 5,
+                "rot": -0.4
+              },
+              {
+                "x": 47.57649425411094,
+                "z": -137.68916189622234,
+                "rx": 6,
+                "rz": 4,
+                "rot": 0
+              }
+            ]
+          }
         }
       ],
       "boatIslands": [
@@ -9234,8 +10513,8 @@
           "difficultyLabel": "Gran Isla · Riesgo Alto (Ejército 5+)",
           "description": "Inmensa isla corsaria con 5 campamentos de botín, Jefe Coloso y 2 cavernas subterráneas.",
           "center": {
-            "x": 320,
-            "z": 210
+            "x": 490,
+            "z": -355
           },
           "radius": 104,
           "dockPos": {
@@ -9702,8 +10981,8 @@
           "difficultyLabel": "Gran Isla · Riesgo Extremo (Ejército 8+)",
           "description": "Colosal fortaleza ancestral sin castillo. Repleta de jefes guardianes, 5 cofres épicos/legendarios y 2 cavernas abisales.",
           "center": {
-            "x": -325,
-            "z": 220
+            "x": -502,
+            "z": -335
           },
           "radius": 110,
           "dockPos": {
@@ -10200,70 +11479,776 @@
               ]
             }
           ]
+        },
+        {
+          "id": "island_ash",
+          "name": "Isla de la Ceniza Negra",
+          "unlockNight": 5,
+          "difficultyLabel": "Gran Isla · Riesgo Extremo (Ejército 10+)",
+          "description": "Isla de roca negra al norte del volcán, en medio del mar de lava. El Culto guarda ahí sus reliquias y dos cavernas.",
+          "center": {
+            "x": 0,
+            "z": -731
+          },
+          "radius": 110,
+          "dockPos": {
+            "x": 24,
+            "z": 86
+          },
+          "chests": [
+            {
+              "id": "isl_ash_c1",
+              "localPos": {
+                "x": -32,
+                "z": 38
+              },
+              "gold": 84,
+              "crowns": 13,
+              "tier": "epic",
+              "label": "Cofre del Peregrino"
+            },
+            {
+              "id": "isl_ash_c2",
+              "localPos": {
+                "x": 48,
+                "z": -12
+              },
+              "gold": 108,
+              "crowns": 17,
+              "tier": "epic",
+              "label": "Cámara de las Cenizas"
+            },
+            {
+              "id": "isl_ash_c3",
+              "localPos": {
+                "x": -42,
+                "z": -46
+              },
+              "gold": 129,
+              "crowns": 19,
+              "tier": "epic",
+              "label": "Altar del Culto"
+            },
+            {
+              "id": "isl_ash_c4",
+              "localPos": {
+                "x": -58,
+                "z": 6
+              },
+              "gold": 142,
+              "crowns": 21,
+              "tier": "epic",
+              "label": "Pabellón de Obsidiana"
+            },
+            {
+              "id": "isl_ash_boss",
+              "localPos": {
+                "x": 24,
+                "z": -66
+              },
+              "gold": 283,
+              "crowns": 40,
+              "tier": "boss",
+              "label": "Cofre del Sumo Sacerdote"
+            }
+          ],
+          "resourceNodes": [
+            {
+              "localPos": {
+                "x": -2,
+                "z": 52
+              },
+              "kind": "crystal",
+              "hits": 4,
+              "goldPerHit": 7
+            },
+            {
+              "localPos": {
+                "x": -42,
+                "z": 8
+              },
+              "kind": "gold",
+              "hits": 4,
+              "goldPerHit": 7
+            },
+            {
+              "localPos": {
+                "x": 10,
+                "z": -34
+              },
+              "kind": "crystal",
+              "hits": 4,
+              "goldPerHit": 8
+            },
+            {
+              "localPos": {
+                "x": -58,
+                "z": -24
+              },
+              "kind": "crystal",
+              "hits": 4,
+              "goldPerHit": 8
+            },
+            {
+              "localPos": {
+                "x": -12,
+                "z": -58
+              },
+              "kind": "crystal",
+              "hits": 5,
+              "goldPerHit": 8
+            }
+          ],
+          "guardians": [
+            {
+              "type": "shieldbearer",
+              "localPos": {
+                "x": -28,
+                "z": 35
+              },
+              "scaleMult": 2.6207999999999996,
+              "leashRadius": 20
+            },
+            {
+              "type": "crossbowman",
+              "localPos": {
+                "x": -35,
+                "z": 42
+              },
+              "scaleMult": 2.6207999999999996,
+              "leashRadius": 20
+            },
+            {
+              "type": "shaman",
+              "localPos": {
+                "x": -35,
+                "z": 33
+              },
+              "scaleMult": 2.5843999999999996,
+              "leashRadius": 20
+            },
+            {
+              "type": "brute",
+              "localPos": {
+                "x": 44,
+                "z": -10
+              },
+              "scaleMult": 2.6935999999999996,
+              "leashRadius": 21
+            },
+            {
+              "type": "pyromancer",
+              "localPos": {
+                "x": 51,
+                "z": -16
+              },
+              "scaleMult": 2.6207999999999996,
+              "leashRadius": 21
+            },
+            {
+              "type": "berserker",
+              "localPos": {
+                "x": 53,
+                "z": -8
+              },
+              "scaleMult": 2.6935999999999996,
+              "leashRadius": 21
+            },
+            {
+              "type": "shieldbearer",
+              "localPos": {
+                "x": -39,
+                "z": -42
+              },
+              "scaleMult": 2.8028,
+              "leashRadius": 21
+            },
+            {
+              "type": "brute",
+              "localPos": {
+                "x": -46,
+                "z": -49
+              },
+              "scaleMult": 2.73,
+              "leashRadius": 21
+            },
+            {
+              "type": "wraith",
+              "localPos": {
+                "x": -35,
+                "z": -44
+              },
+              "scaleMult": 2.6935999999999996,
+              "leashRadius": 21
+            },
+            {
+              "type": "shieldbearer",
+              "localPos": {
+                "x": -54,
+                "z": 4
+              },
+              "scaleMult": 2.7664,
+              "leashRadius": 21
+            },
+            {
+              "type": "pyromancer",
+              "localPos": {
+                "x": -61,
+                "z": 10
+              },
+              "scaleMult": 2.7664,
+              "leashRadius": 21
+            },
+            {
+              "type": "shaman",
+              "localPos": {
+                "x": -62,
+                "z": 1
+              },
+              "scaleMult": 2.6935999999999996,
+              "leashRadius": 21
+            },
+            {
+              "type": "boss_obsidian",
+              "localPos": {
+                "x": 22,
+                "z": -60
+              },
+              "scaleMult": 1.6744,
+              "leashRadius": 25,
+              "customName": "Emperador de la Reliquia"
+            },
+            {
+              "type": "shieldbearer",
+              "localPos": {
+                "x": 18,
+                "z": -68
+              },
+              "scaleMult": 2.73,
+              "leashRadius": 25
+            },
+            {
+              "type": "pyromancer",
+              "localPos": {
+                "x": 29,
+                "z": -68
+              },
+              "scaleMult": 2.8028,
+              "leashRadius": 25
+            },
+            {
+              "type": "shaman",
+              "localPos": {
+                "x": 30,
+                "z": -61
+              },
+              "scaleMult": 2.6935999999999996,
+              "leashRadius": 25
+            }
+          ],
+          "caves": [
+            {
+              "id": "cave_ash_1",
+              "name": "Cripta del Culto",
+              "parentLocation": "island_ash",
+              "unlockNight": 4,
+              "entrancePos": {
+                "x": 72,
+                "z": 24
+              },
+              "difficultyLabel": "Caverna Abisal · Extrema",
+              "roomRadius": 42,
+              "chests": [
+                {
+                  "id": "cave_ash1_c1",
+                  "localPos": {
+                    "x": -20,
+                    "z": -4
+                  },
+                  "gold": 103,
+                  "crowns": 15,
+                  "tier": "epic",
+                  "label": "Urna de Ceniza"
+                },
+                {
+                  "id": "cave_ash1_boss",
+                  "localPos": {
+                    "x": 0,
+                    "z": -29
+                  },
+                  "gold": 245,
+                  "crowns": 34,
+                  "tier": "boss",
+                  "label": "Trono del Culto"
+                }
+              ],
+              "resourceNodes": [
+                {
+                  "localPos": {
+                    "x": -22,
+                    "z": 16
+                  },
+                  "kind": "crystal",
+                  "hits": 4,
+                  "goldPerHit": 8
+                },
+                {
+                  "localPos": {
+                    "x": 22,
+                    "z": 16
+                  },
+                  "kind": "crystal",
+                  "hits": 4,
+                  "goldPerHit": 8
+                }
+              ],
+              "monsters": [
+                {
+                  "type": "shieldbearer",
+                  "localPos": {
+                    "x": -18,
+                    "z": 0
+                  },
+                  "scaleMult": 2.6935999999999996,
+                  "leashRadius": 18
+                },
+                {
+                  "type": "pyromancer",
+                  "localPos": {
+                    "x": -22,
+                    "z": -8
+                  },
+                  "scaleMult": 2.6935999999999996,
+                  "leashRadius": 18
+                },
+                {
+                  "type": "boss_titan",
+                  "localPos": {
+                    "x": 0,
+                    "z": -24
+                  },
+                  "scaleMult": 1.6744,
+                  "leashRadius": 21,
+                  "customName": "Guardián de la Cripta"
+                },
+                {
+                  "type": "crossbowman",
+                  "localPos": {
+                    "x": -7,
+                    "z": -26
+                  },
+                  "scaleMult": 2.6935999999999996,
+                  "leashRadius": 21
+                },
+                {
+                  "type": "shaman",
+                  "localPos": {
+                    "x": 7,
+                    "z": -26
+                  },
+                  "scaleMult": 2.6571999999999996,
+                  "leashRadius": 21
+                }
+              ]
+            },
+            {
+              "id": "cave_ash_2",
+              "name": "Abismo de la Ceniza",
+              "parentLocation": "island_ash",
+              "unlockNight": 5,
+              "entrancePos": {
+                "x": -74,
+                "z": -34
+              },
+              "difficultyLabel": "Caverna Suprema · Ejército 10+",
+              "roomRadius": 46,
+              "chests": [
+                {
+                  "id": "cave_ash2_c1",
+                  "localPos": {
+                    "x": -22,
+                    "z": -4
+                  },
+                  "gold": 122,
+                  "crowns": 17,
+                  "tier": "epic",
+                  "label": "Cámara del Fuego Negro"
+                },
+                {
+                  "id": "cave_ash2_c2",
+                  "localPos": {
+                    "x": 22,
+                    "z": -4
+                  },
+                  "gold": 122,
+                  "crowns": 17,
+                  "tier": "epic",
+                  "label": "Altar de la Brasa"
+                },
+                {
+                  "id": "cave_ash2_boss",
+                  "localPos": {
+                    "x": 0,
+                    "z": -33
+                  },
+                  "gold": 311,
+                  "crowns": 46,
+                  "tier": "boss",
+                  "label": "Tesoro del Sumo Sacerdote"
+                }
+              ],
+              "resourceNodes": [
+                {
+                  "localPos": {
+                    "x": -24,
+                    "z": 18
+                  },
+                  "kind": "crystal",
+                  "hits": 5,
+                  "goldPerHit": 8
+                },
+                {
+                  "localPos": {
+                    "x": 24,
+                    "z": 18
+                  },
+                  "kind": "crystal",
+                  "hits": 5,
+                  "goldPerHit": 8
+                }
+              ],
+              "monsters": [
+                {
+                  "type": "shieldbearer",
+                  "localPos": {
+                    "x": -20,
+                    "z": -1
+                  },
+                  "scaleMult": 2.8756000000000004,
+                  "leashRadius": 19
+                },
+                {
+                  "type": "pyromancer",
+                  "localPos": {
+                    "x": -24,
+                    "z": -8
+                  },
+                  "scaleMult": 2.8756000000000004,
+                  "leashRadius": 19
+                },
+                {
+                  "type": "brute",
+                  "localPos": {
+                    "x": 20,
+                    "z": -1
+                  },
+                  "scaleMult": 2.8756000000000004,
+                  "leashRadius": 19
+                },
+                {
+                  "type": "wraith",
+                  "localPos": {
+                    "x": 24,
+                    "z": -8
+                  },
+                  "scaleMult": 2.8756000000000004,
+                  "leashRadius": 19
+                },
+                {
+                  "type": "boss_obsidian",
+                  "localPos": {
+                    "x": 0,
+                    "z": -28
+                  },
+                  "scaleMult": 1.9110000000000003,
+                  "leashRadius": 22,
+                  "customName": "Sumo Sacerdote del Culto"
+                },
+                {
+                  "type": "crossbowman",
+                  "localPos": {
+                    "x": -8,
+                    "z": -30
+                  },
+                  "scaleMult": 2.8028,
+                  "leashRadius": 22
+                },
+                {
+                  "type": "shaman",
+                  "localPos": {
+                    "x": 8,
+                    "z": -30
+                  },
+                  "scaleMult": 2.8392,
+                  "leashRadius": 22
+                }
+              ]
+            }
+          ]
         }
       ],
       "portals": [
         {
-          "id": "p_north",
+          "id": "r_center",
           "index": 0,
           "pos": {
-            "x": 6,
-            "z": -102
+            "x": 0,
+            "z": -373
           },
           "waypoints": [
             {
-              "x": 6,
-              "z": -102
-            },
-            {
-              "x": 4,
-              "z": -74
-            },
-            {
-              "x": 2,
-              "z": -48
+              "x": 0,
+              "z": -373
             },
             {
               "x": 0,
+              "z": -350
+            },
+            {
+              "x": -8,
+              "z": -349.2
+            },
+            {
+              "x": -16.2,
+              "z": -349.4
+            },
+            {
+              "x": -24.5,
+              "z": -350.8
+            },
+            {
+              "x": -32.7,
+              "z": -353.3
+            },
+            {
+              "x": -40.6,
+              "z": -357
+            },
+            {
+              "x": -48.2,
+              "z": -361.8
+            },
+            {
+              "x": -55.1,
+              "z": -367.7
+            },
+            {
+              "x": -61.3,
+              "z": -374.6
+            },
+            {
+              "x": -66.7,
+              "z": -382.4
+            },
+            {
+              "x": -71,
+              "z": -391
+            },
+            {
+              "x": -74.3,
+              "z": -400.2
+            },
+            {
+              "x": -76.2,
+              "z": -410
+            },
+            {
+              "x": -76.9,
+              "z": -420.1
+            },
+            {
+              "x": -76.3,
+              "z": -430.4
+            },
+            {
+              "x": -74.2,
+              "z": -440.7
+            },
+            {
+              "x": -70.7,
+              "z": -450.8
+            },
+            {
+              "x": -65.9,
+              "z": -460.5
+            },
+            {
+              "x": -59.7,
+              "z": -469.7
+            },
+            {
+              "x": -52.2,
+              "z": -478
+            },
+            {
+              "x": -43.5,
+              "z": -485.4
+            },
+            {
+              "x": -33.8,
+              "z": -491.7
+            },
+            {
+              "x": -23.2,
+              "z": -496.7
+            },
+            {
+              "x": -11.9,
+              "z": -500.4
+            },
+            {
+              "x": 0,
+              "z": -502.5
+            },
+            {
+              "x": 12.3,
+              "z": -503.1
+            },
+            {
+              "x": 24.6,
+              "z": -502
+            },
+            {
+              "x": 37,
+              "z": -499.2
+            },
+            {
+              "x": 49,
+              "z": -494.8
+            },
+            {
+              "x": 60.4,
+              "z": -488.8
+            },
+            {
+              "x": 71.2,
+              "z": -481.2
+            },
+            {
+              "x": 80.9,
+              "z": -472.1
+            },
+            {
+              "x": 89.5,
+              "z": -461.7
+            },
+            {
+              "x": 96.7,
+              "z": -450.1
+            },
+            {
+              "x": 102.4,
+              "z": -437.4
+            },
+            {
+              "x": 106.5,
+              "z": -424
+            },
+            {
+              "x": 108.8,
+              "z": -410
+            },
+            {
+              "x": 109.2,
+              "z": -395.6
+            },
+            {
+              "x": 107.7,
+              "z": -381.2
+            },
+            {
+              "x": 104.2,
+              "z": -366.8
+            },
+            {
+              "x": 98.9,
+              "z": -352.9
+            },
+            {
+              "x": 91.6,
+              "z": -339.7
+            },
+            {
+              "x": 82.6,
+              "z": -327.4
+            },
+            {
+              "x": 72,
+              "z": -316.2
+            },
+            {
+              "x": 59.8,
+              "z": -306.4
+            },
+            {
+              "x": 46.3,
+              "z": -298.3
+            },
+            {
+              "x": 31.7,
+              "z": -291.9
+            },
+            {
+              "x": 16.1,
+              "z": -287.4
+            },
+            {
+              "x": 0,
+              "z": -285
+            },
+            {
+              "x": 0,
+              "z": -205
+            },
+            {
+              "x": 0,
+              "z": -100
+            },
+            {
+              "x": -4,
               "z": -24
             },
             {
               "x": 0,
-              "z": -10
-            },
-            {
-              "x": 0,
               "z": 0
             }
           ]
         },
         {
-          "id": "p_east",
+          "id": "r_west",
           "index": 1,
           "pos": {
-            "x": 102,
-            "z": 14
+            "x": -27,
+            "z": -399
           },
           "waypoints": [
             {
-              "x": 102,
-              "z": 14
+              "x": -27,
+              "z": -399
             },
             {
-              "x": 74,
-              "z": 10
+              "x": -100,
+              "z": -395
             },
             {
-              "x": 46,
-              "z": 6
+              "x": -150,
+              "z": -330
             },
             {
-              "x": 24,
-              "z": 2
+              "x": -195,
+              "z": -255
             },
             {
-              "x": 11,
-              "z": 0
+              "x": -150,
+              "z": -150
+            },
+            {
+              "x": -95,
+              "z": -60
+            },
+            {
+              "x": -30,
+              "z": -14
             },
             {
               "x": 0,
@@ -10272,66 +12257,40 @@
           ]
         },
         {
-          "id": "p_west",
+          "id": "r_east",
           "index": 2,
           "pos": {
-            "x": -102,
-            "z": 18
+            "x": 27,
+            "z": -399
           },
           "waypoints": [
             {
-              "x": -102,
-              "z": 18
+              "x": 27,
+              "z": -399
             },
             {
-              "x": -74,
-              "z": 12
+              "x": 100,
+              "z": -395
             },
             {
-              "x": -46,
-              "z": 7
+              "x": 150,
+              "z": -330
             },
             {
-              "x": -24,
-              "z": 2
+              "x": 195,
+              "z": -255
             },
             {
-              "x": -11,
-              "z": 0
+              "x": 150,
+              "z": -150
             },
             {
-              "x": 0,
-              "z": 0
-            }
-          ]
-        },
-        {
-          "id": "p_south",
-          "index": 3,
-          "pos": {
-            "x": -16,
-            "z": 98
-          },
-          "waypoints": [
-            {
-              "x": -16,
-              "z": 98
+              "x": 95,
+              "z": -60
             },
             {
-              "x": -12,
-              "z": 70
-            },
-            {
-              "x": -8,
-              "z": 44
-            },
-            {
-              "x": -3,
-              "z": 24
-            },
-            {
-              "x": 0,
-              "z": 11
+              "x": 26,
+              "z": -14
             },
             {
               "x": 0,
@@ -10339,7 +12298,26 @@
             }
           ]
         }
-      ]
+      ],
+      "fortress": {
+        "name": "Fortaleza del Culto",
+        "pos": {
+          "x": 0,
+          "z": -400
+        },
+        "width": 48,
+        "depth": 36
+      },
+      "glide": {
+        "launch": {
+          "x": 0,
+          "z": -478
+        },
+        "returnPoint": {
+          "x": 0,
+          "z": 46
+        }
+      }
     }
   },
   "allyStatsByStar": {
@@ -14569,7 +16547,7 @@
               {
                 "type": "wraith",
                 "count": 2,
-                "portalIndex": 0,
+                "portalIndex": 1,
                 "delayBetween": 0.95
               }
             ],
@@ -14590,25 +16568,25 @@
               {
                 "type": "pyromancer",
                 "count": 6,
-                "portalIndex": 3,
+                "portalIndex": 0,
                 "delayBetween": 1.05
               },
               {
                 "type": "mage",
                 "count": 6,
-                "portalIndex": 0,
+                "portalIndex": 1,
                 "delayBetween": 1.05
               },
               {
                 "type": "shaman",
                 "count": 3,
-                "portalIndex": 3,
+                "portalIndex": 0,
                 "delayBetween": 1.4
               },
               {
                 "type": "wraith",
                 "count": 3,
-                "portalIndex": 1,
+                "portalIndex": 2,
                 "delayBetween": 0.95
               },
               {
@@ -14629,37 +16607,37 @@
               {
                 "type": "berserker",
                 "count": 8,
-                "portalIndex": 3,
+                "portalIndex": 0,
                 "delayBetween": 0.78
               },
               {
                 "type": "pyromancer",
                 "count": 7,
-                "portalIndex": 0,
+                "portalIndex": 1,
                 "delayBetween": 1.05
               },
               {
                 "type": "mage",
                 "count": 7,
-                "portalIndex": 1,
+                "portalIndex": 2,
                 "delayBetween": 1.05
               },
               {
                 "type": "shaman",
                 "count": 3,
-                "portalIndex": 0,
+                "portalIndex": 1,
                 "delayBetween": 1.4
               },
               {
                 "type": "wraith",
                 "count": 4,
-                "portalIndex": 2,
+                "portalIndex": 0,
                 "delayBetween": 0.95
               },
               {
                 "type": "brute",
                 "count": 3,
-                "portalIndex": 3,
+                "portalIndex": 0,
                 "delayBetween": 1.55
               }
             ],
@@ -14674,37 +16652,37 @@
               {
                 "type": "berserker",
                 "count": 9,
-                "portalIndex": 0,
+                "portalIndex": 1,
                 "delayBetween": 0.78
               },
               {
                 "type": "pyromancer",
                 "count": 8,
-                "portalIndex": 1,
+                "portalIndex": 2,
                 "delayBetween": 1.05
               },
               {
                 "type": "mage",
                 "count": 7,
-                "portalIndex": 2,
+                "portalIndex": 0,
                 "delayBetween": 1.05
               },
               {
                 "type": "shaman",
                 "count": 4,
-                "portalIndex": 1,
+                "portalIndex": 2,
                 "delayBetween": 1.4
               },
               {
                 "type": "wraith",
                 "count": 5,
-                "portalIndex": 3,
+                "portalIndex": 1,
                 "delayBetween": 0.95
               },
               {
                 "type": "brute",
                 "count": 4,
-                "portalIndex": 0,
+                "portalIndex": 1,
                 "delayBetween": 1.55
               }
             ],
@@ -14719,37 +16697,37 @@
               {
                 "type": "berserker",
                 "count": 10,
-                "portalIndex": 1,
+                "portalIndex": 2,
                 "delayBetween": 0.78
               },
               {
                 "type": "pyromancer",
                 "count": 9,
-                "portalIndex": 2,
+                "portalIndex": 0,
                 "delayBetween": 1.05
               },
               {
                 "type": "mage",
                 "count": 8,
-                "portalIndex": 3,
+                "portalIndex": 1,
                 "delayBetween": 1.05
               },
               {
                 "type": "shaman",
                 "count": 4,
-                "portalIndex": 2,
+                "portalIndex": 0,
                 "delayBetween": 1.4
               },
               {
                 "type": "wraith",
                 "count": 6,
-                "portalIndex": 0,
+                "portalIndex": 2,
                 "delayBetween": 0.95
               },
               {
                 "type": "brute",
                 "count": 4,
-                "portalIndex": 1,
+                "portalIndex": 2,
                 "delayBetween": 1.55
               }
             ],
@@ -14764,37 +16742,37 @@
               {
                 "type": "berserker",
                 "count": 11,
-                "portalIndex": 2,
+                "portalIndex": 0,
                 "delayBetween": 0.78
               },
               {
                 "type": "pyromancer",
                 "count": 10,
-                "portalIndex": 3,
+                "portalIndex": 1,
                 "delayBetween": 1.05
               },
               {
                 "type": "mage",
                 "count": 9,
-                "portalIndex": 0,
+                "portalIndex": 2,
                 "delayBetween": 1.05
               },
               {
                 "type": "shaman",
                 "count": 5,
-                "portalIndex": 3,
+                "portalIndex": 1,
                 "delayBetween": 1.4
               },
               {
                 "type": "wraith",
                 "count": 7,
-                "portalIndex": 1,
+                "portalIndex": 0,
                 "delayBetween": 0.95
               },
               {
                 "type": "brute",
                 "count": 5,
-                "portalIndex": 2,
+                "portalIndex": 0,
                 "delayBetween": 1.55
               },
               {
@@ -14868,7 +16846,7 @@
               {
                 "type": "wraith",
                 "count": 2,
-                "portalIndex": 0,
+                "portalIndex": 1,
                 "delayBetween": 0.95
               }
             ],
@@ -14889,25 +16867,25 @@
               {
                 "type": "pyromancer",
                 "count": 6,
-                "portalIndex": 3,
+                "portalIndex": 0,
                 "delayBetween": 1.05
               },
               {
                 "type": "mage",
                 "count": 6,
-                "portalIndex": 0,
+                "portalIndex": 1,
                 "delayBetween": 1.05
               },
               {
                 "type": "shaman",
                 "count": 3,
-                "portalIndex": 3,
+                "portalIndex": 0,
                 "delayBetween": 1.4
               },
               {
                 "type": "wraith",
                 "count": 3,
-                "portalIndex": 1,
+                "portalIndex": 2,
                 "delayBetween": 0.95
               },
               {
@@ -14928,37 +16906,37 @@
               {
                 "type": "berserker",
                 "count": 8,
-                "portalIndex": 3,
+                "portalIndex": 0,
                 "delayBetween": 0.78
               },
               {
                 "type": "pyromancer",
                 "count": 7,
-                "portalIndex": 0,
+                "portalIndex": 1,
                 "delayBetween": 1.05
               },
               {
                 "type": "mage",
                 "count": 7,
-                "portalIndex": 1,
+                "portalIndex": 2,
                 "delayBetween": 1.05
               },
               {
                 "type": "shaman",
                 "count": 3,
-                "portalIndex": 0,
+                "portalIndex": 1,
                 "delayBetween": 1.4
               },
               {
                 "type": "wraith",
                 "count": 4,
-                "portalIndex": 2,
+                "portalIndex": 0,
                 "delayBetween": 0.95
               },
               {
                 "type": "brute",
                 "count": 3,
-                "portalIndex": 3,
+                "portalIndex": 0,
                 "delayBetween": 1.55
               }
             ],
@@ -14973,37 +16951,37 @@
               {
                 "type": "berserker",
                 "count": 9,
-                "portalIndex": 0,
+                "portalIndex": 1,
                 "delayBetween": 0.78
               },
               {
                 "type": "pyromancer",
                 "count": 8,
-                "portalIndex": 1,
+                "portalIndex": 2,
                 "delayBetween": 1.05
               },
               {
                 "type": "mage",
                 "count": 7,
-                "portalIndex": 2,
+                "portalIndex": 0,
                 "delayBetween": 1.05
               },
               {
                 "type": "shaman",
                 "count": 4,
-                "portalIndex": 1,
+                "portalIndex": 2,
                 "delayBetween": 1.4
               },
               {
                 "type": "wraith",
                 "count": 5,
-                "portalIndex": 3,
+                "portalIndex": 1,
                 "delayBetween": 0.95
               },
               {
                 "type": "brute",
                 "count": 4,
-                "portalIndex": 0,
+                "portalIndex": 1,
                 "delayBetween": 1.55
               },
               {
@@ -15024,37 +17002,37 @@
               {
                 "type": "berserker",
                 "count": 10,
-                "portalIndex": 1,
+                "portalIndex": 2,
                 "delayBetween": 0.78
               },
               {
                 "type": "pyromancer",
                 "count": 9,
-                "portalIndex": 2,
+                "portalIndex": 0,
                 "delayBetween": 1.05
               },
               {
                 "type": "mage",
                 "count": 8,
-                "portalIndex": 3,
+                "portalIndex": 1,
                 "delayBetween": 1.05
               },
               {
                 "type": "shaman",
                 "count": 4,
-                "portalIndex": 2,
+                "portalIndex": 0,
                 "delayBetween": 1.4
               },
               {
                 "type": "wraith",
                 "count": 6,
-                "portalIndex": 0,
+                "portalIndex": 2,
                 "delayBetween": 0.95
               },
               {
                 "type": "brute",
                 "count": 4,
-                "portalIndex": 1,
+                "portalIndex": 2,
                 "delayBetween": 1.55
               }
             ],
@@ -15069,37 +17047,37 @@
               {
                 "type": "berserker",
                 "count": 11,
-                "portalIndex": 2,
+                "portalIndex": 0,
                 "delayBetween": 0.78
               },
               {
                 "type": "pyromancer",
                 "count": 10,
-                "portalIndex": 3,
+                "portalIndex": 1,
                 "delayBetween": 1.05
               },
               {
                 "type": "mage",
                 "count": 9,
-                "portalIndex": 0,
+                "portalIndex": 2,
                 "delayBetween": 1.05
               },
               {
                 "type": "shaman",
                 "count": 5,
-                "portalIndex": 3,
+                "portalIndex": 1,
                 "delayBetween": 1.4
               },
               {
                 "type": "wraith",
                 "count": 7,
-                "portalIndex": 1,
+                "portalIndex": 0,
                 "delayBetween": 0.95
               },
               {
                 "type": "brute",
                 "count": 5,
-                "portalIndex": 2,
+                "portalIndex": 0,
                 "delayBetween": 1.55
               }
             ],
@@ -15114,37 +17092,37 @@
               {
                 "type": "berserker",
                 "count": 12,
-                "portalIndex": 3,
+                "portalIndex": 1,
                 "delayBetween": 0.78
               },
               {
                 "type": "pyromancer",
                 "count": 11,
-                "portalIndex": 0,
+                "portalIndex": 2,
                 "delayBetween": 1.05
               },
               {
                 "type": "mage",
                 "count": 10,
-                "portalIndex": 1,
+                "portalIndex": 0,
                 "delayBetween": 1.05
               },
               {
                 "type": "shaman",
                 "count": 6,
-                "portalIndex": 0,
+                "portalIndex": 2,
                 "delayBetween": 1.4
               },
               {
                 "type": "wraith",
                 "count": 8,
-                "portalIndex": 2,
+                "portalIndex": 1,
                 "delayBetween": 0.95
               },
               {
                 "type": "brute",
                 "count": 6,
-                "portalIndex": 3,
+                "portalIndex": 1,
                 "delayBetween": 1.55
               }
             ],
@@ -15159,37 +17137,37 @@
               {
                 "type": "berserker",
                 "count": 13,
-                "portalIndex": 0,
+                "portalIndex": 2,
                 "delayBetween": 0.78
               },
               {
                 "type": "pyromancer",
                 "count": 11,
-                "portalIndex": 1,
+                "portalIndex": 0,
                 "delayBetween": 1.05
               },
               {
                 "type": "mage",
                 "count": 11,
-                "portalIndex": 2,
+                "portalIndex": 1,
                 "delayBetween": 1.05
               },
               {
                 "type": "shaman",
                 "count": 6,
-                "portalIndex": 1,
+                "portalIndex": 0,
                 "delayBetween": 1.4
               },
               {
                 "type": "wraith",
                 "count": 9,
-                "portalIndex": 3,
+                "portalIndex": 2,
                 "delayBetween": 0.95
               },
               {
                 "type": "brute",
                 "count": 7,
-                "portalIndex": 0,
+                "portalIndex": 2,
                 "delayBetween": 1.55
               }
             ],
@@ -15204,25 +17182,25 @@
               {
                 "type": "berserker",
                 "count": 14,
-                "portalIndex": 1,
+                "portalIndex": 0,
                 "delayBetween": 0.78
               },
               {
                 "type": "pyromancer",
                 "count": 12,
-                "portalIndex": 2,
+                "portalIndex": 1,
                 "delayBetween": 1.05
               },
               {
                 "type": "mage",
                 "count": 12,
-                "portalIndex": 3,
+                "portalIndex": 2,
                 "delayBetween": 1.05
               },
               {
                 "type": "shaman",
                 "count": 7,
-                "portalIndex": 2,
+                "portalIndex": 1,
                 "delayBetween": 1.4
               },
               {
@@ -15234,7 +17212,7 @@
               {
                 "type": "brute",
                 "count": 8,
-                "portalIndex": 1,
+                "portalIndex": 0,
                 "delayBetween": 1.55
               },
               {
@@ -15281,7 +17259,7 @@
               {
                 "type": "wraith",
                 "count": 2,
-                "portalIndex": 0,
+                "portalIndex": 1,
                 "delayBetween": 0.95
               },
               {
@@ -15316,49 +17294,49 @@
               {
                 "type": "berserker",
                 "count": 8,
-                "portalIndex": 3,
+                "portalIndex": 0,
                 "delayBetween": 0.78
               },
               {
                 "type": "pyromancer",
                 "count": 7,
-                "portalIndex": 0,
+                "portalIndex": 1,
                 "delayBetween": 1.05
               },
               {
                 "type": "mage",
                 "count": 7,
-                "portalIndex": 1,
+                "portalIndex": 2,
                 "delayBetween": 1.05
               },
               {
                 "type": "shaman",
                 "count": 3,
-                "portalIndex": 0,
+                "portalIndex": 1,
                 "delayBetween": 1.4
               },
               {
                 "type": "wraith",
                 "count": 4,
-                "portalIndex": 2,
+                "portalIndex": 0,
                 "delayBetween": 0.95
               },
               {
                 "type": "brute",
                 "count": 3,
-                "portalIndex": 3,
+                "portalIndex": 0,
                 "delayBetween": 1.55
               },
               {
                 "type": "shieldbearer",
                 "count": 5,
-                "portalIndex": 0,
+                "portalIndex": 1,
                 "delayBetween": 0.95
               },
               {
                 "type": "berserker",
                 "count": 5,
-                "portalIndex": 1,
+                "portalIndex": 2,
                 "delayBetween": 0.95
               }
             ],
@@ -15436,7 +17414,7 @@
               {
                 "type": "wraith",
                 "count": 3,
-                "portalIndex": 0,
+                "portalIndex": 1,
                 "delayBetween": 0.95
               }
             ],
@@ -15457,25 +17435,25 @@
               {
                 "type": "pyromancer",
                 "count": 7,
-                "portalIndex": 3,
+                "portalIndex": 0,
                 "delayBetween": 1.05
               },
               {
                 "type": "mage",
                 "count": 7,
-                "portalIndex": 0,
+                "portalIndex": 1,
                 "delayBetween": 1.05
               },
               {
                 "type": "shaman",
                 "count": 4,
-                "portalIndex": 3,
+                "portalIndex": 0,
                 "delayBetween": 1.4
               },
               {
                 "type": "wraith",
                 "count": 4,
-                "portalIndex": 1,
+                "portalIndex": 2,
                 "delayBetween": 0.95
               },
               {
@@ -15496,37 +17474,37 @@
               {
                 "type": "berserker",
                 "count": 9,
-                "portalIndex": 3,
+                "portalIndex": 0,
                 "delayBetween": 0.78
               },
               {
                 "type": "pyromancer",
                 "count": 8,
-                "portalIndex": 0,
+                "portalIndex": 1,
                 "delayBetween": 1.05
               },
               {
                 "type": "mage",
                 "count": 8,
-                "portalIndex": 1,
+                "portalIndex": 2,
                 "delayBetween": 1.05
               },
               {
                 "type": "shaman",
                 "count": 4,
-                "portalIndex": 0,
+                "portalIndex": 1,
                 "delayBetween": 1.4
               },
               {
                 "type": "wraith",
                 "count": 5,
-                "portalIndex": 2,
+                "portalIndex": 0,
                 "delayBetween": 0.95
               },
               {
                 "type": "brute",
                 "count": 4,
-                "portalIndex": 3,
+                "portalIndex": 0,
                 "delayBetween": 1.55
               }
             ],
@@ -15541,37 +17519,37 @@
               {
                 "type": "berserker",
                 "count": 10,
-                "portalIndex": 0,
+                "portalIndex": 1,
                 "delayBetween": 0.78
               },
               {
                 "type": "pyromancer",
                 "count": 9,
-                "portalIndex": 1,
+                "portalIndex": 2,
                 "delayBetween": 1.05
               },
               {
                 "type": "mage",
                 "count": 8,
-                "portalIndex": 2,
+                "portalIndex": 0,
                 "delayBetween": 1.05
               },
               {
                 "type": "shaman",
                 "count": 5,
-                "portalIndex": 1,
+                "portalIndex": 2,
                 "delayBetween": 1.4
               },
               {
                 "type": "wraith",
                 "count": 6,
-                "portalIndex": 3,
+                "portalIndex": 1,
                 "delayBetween": 0.95
               },
               {
                 "type": "brute",
                 "count": 5,
-                "portalIndex": 0,
+                "portalIndex": 1,
                 "delayBetween": 1.55
               }
             ],
@@ -15586,37 +17564,37 @@
               {
                 "type": "berserker",
                 "count": 11,
-                "portalIndex": 1,
+                "portalIndex": 2,
                 "delayBetween": 0.78
               },
               {
                 "type": "pyromancer",
                 "count": 10,
-                "portalIndex": 2,
+                "portalIndex": 0,
                 "delayBetween": 1.05
               },
               {
                 "type": "mage",
                 "count": 9,
-                "portalIndex": 3,
+                "portalIndex": 1,
                 "delayBetween": 1.05
               },
               {
                 "type": "shaman",
                 "count": 5,
-                "portalIndex": 2,
+                "portalIndex": 0,
                 "delayBetween": 1.4
               },
               {
                 "type": "wraith",
                 "count": 7,
-                "portalIndex": 0,
+                "portalIndex": 2,
                 "delayBetween": 0.95
               },
               {
                 "type": "brute",
                 "count": 5,
-                "portalIndex": 1,
+                "portalIndex": 2,
                 "delayBetween": 1.55
               }
             ],
@@ -15631,37 +17609,37 @@
               {
                 "type": "berserker",
                 "count": 12,
-                "portalIndex": 2,
+                "portalIndex": 0,
                 "delayBetween": 0.78
               },
               {
                 "type": "pyromancer",
                 "count": 11,
-                "portalIndex": 3,
+                "portalIndex": 1,
                 "delayBetween": 1.05
               },
               {
                 "type": "mage",
                 "count": 10,
-                "portalIndex": 0,
+                "portalIndex": 2,
                 "delayBetween": 1.05
               },
               {
                 "type": "shaman",
                 "count": 6,
-                "portalIndex": 3,
+                "portalIndex": 1,
                 "delayBetween": 1.4
               },
               {
                 "type": "wraith",
                 "count": 8,
-                "portalIndex": 1,
+                "portalIndex": 0,
                 "delayBetween": 0.95
               },
               {
                 "type": "brute",
                 "count": 6,
-                "portalIndex": 2,
+                "portalIndex": 0,
                 "delayBetween": 1.55
               },
               {
@@ -15735,7 +17713,7 @@
               {
                 "type": "wraith",
                 "count": 3,
-                "portalIndex": 0,
+                "portalIndex": 1,
                 "delayBetween": 0.95
               }
             ],
@@ -15756,25 +17734,25 @@
               {
                 "type": "pyromancer",
                 "count": 7,
-                "portalIndex": 3,
+                "portalIndex": 0,
                 "delayBetween": 1.05
               },
               {
                 "type": "mage",
                 "count": 7,
-                "portalIndex": 0,
+                "portalIndex": 1,
                 "delayBetween": 1.05
               },
               {
                 "type": "shaman",
                 "count": 4,
-                "portalIndex": 3,
+                "portalIndex": 0,
                 "delayBetween": 1.4
               },
               {
                 "type": "wraith",
                 "count": 4,
-                "portalIndex": 1,
+                "portalIndex": 2,
                 "delayBetween": 0.95
               },
               {
@@ -15795,37 +17773,37 @@
               {
                 "type": "berserker",
                 "count": 9,
-                "portalIndex": 3,
+                "portalIndex": 0,
                 "delayBetween": 0.78
               },
               {
                 "type": "pyromancer",
                 "count": 8,
-                "portalIndex": 0,
+                "portalIndex": 1,
                 "delayBetween": 1.05
               },
               {
                 "type": "mage",
                 "count": 8,
-                "portalIndex": 1,
+                "portalIndex": 2,
                 "delayBetween": 1.05
               },
               {
                 "type": "shaman",
                 "count": 4,
-                "portalIndex": 0,
+                "portalIndex": 1,
                 "delayBetween": 1.4
               },
               {
                 "type": "wraith",
                 "count": 5,
-                "portalIndex": 2,
+                "portalIndex": 0,
                 "delayBetween": 0.95
               },
               {
                 "type": "brute",
                 "count": 4,
-                "portalIndex": 3,
+                "portalIndex": 0,
                 "delayBetween": 1.55
               }
             ],
@@ -15840,37 +17818,37 @@
               {
                 "type": "berserker",
                 "count": 10,
-                "portalIndex": 0,
+                "portalIndex": 1,
                 "delayBetween": 0.78
               },
               {
                 "type": "pyromancer",
                 "count": 9,
-                "portalIndex": 1,
+                "portalIndex": 2,
                 "delayBetween": 1.05
               },
               {
                 "type": "mage",
                 "count": 8,
-                "portalIndex": 2,
+                "portalIndex": 0,
                 "delayBetween": 1.05
               },
               {
                 "type": "shaman",
                 "count": 5,
-                "portalIndex": 1,
+                "portalIndex": 2,
                 "delayBetween": 1.4
               },
               {
                 "type": "wraith",
                 "count": 6,
-                "portalIndex": 3,
+                "portalIndex": 1,
                 "delayBetween": 0.95
               },
               {
                 "type": "brute",
                 "count": 5,
-                "portalIndex": 0,
+                "portalIndex": 1,
                 "delayBetween": 1.55
               },
               {
@@ -15891,37 +17869,37 @@
               {
                 "type": "berserker",
                 "count": 11,
-                "portalIndex": 1,
+                "portalIndex": 2,
                 "delayBetween": 0.78
               },
               {
                 "type": "pyromancer",
                 "count": 10,
-                "portalIndex": 2,
+                "portalIndex": 0,
                 "delayBetween": 1.05
               },
               {
                 "type": "mage",
                 "count": 9,
-                "portalIndex": 3,
+                "portalIndex": 1,
                 "delayBetween": 1.05
               },
               {
                 "type": "shaman",
                 "count": 5,
-                "portalIndex": 2,
+                "portalIndex": 0,
                 "delayBetween": 1.4
               },
               {
                 "type": "wraith",
                 "count": 7,
-                "portalIndex": 0,
+                "portalIndex": 2,
                 "delayBetween": 0.95
               },
               {
                 "type": "brute",
                 "count": 5,
-                "portalIndex": 1,
+                "portalIndex": 2,
                 "delayBetween": 1.55
               }
             ],
@@ -15936,37 +17914,37 @@
               {
                 "type": "berserker",
                 "count": 12,
-                "portalIndex": 2,
+                "portalIndex": 0,
                 "delayBetween": 0.78
               },
               {
                 "type": "pyromancer",
                 "count": 11,
-                "portalIndex": 3,
+                "portalIndex": 1,
                 "delayBetween": 1.05
               },
               {
                 "type": "mage",
                 "count": 10,
-                "portalIndex": 0,
+                "portalIndex": 2,
                 "delayBetween": 1.05
               },
               {
                 "type": "shaman",
                 "count": 6,
-                "portalIndex": 3,
+                "portalIndex": 1,
                 "delayBetween": 1.4
               },
               {
                 "type": "wraith",
                 "count": 8,
-                "portalIndex": 1,
+                "portalIndex": 0,
                 "delayBetween": 0.95
               },
               {
                 "type": "brute",
                 "count": 6,
-                "portalIndex": 2,
+                "portalIndex": 0,
                 "delayBetween": 1.55
               }
             ],
@@ -15981,37 +17959,37 @@
               {
                 "type": "berserker",
                 "count": 13,
-                "portalIndex": 3,
+                "portalIndex": 1,
                 "delayBetween": 0.78
               },
               {
                 "type": "pyromancer",
                 "count": 12,
-                "portalIndex": 0,
+                "portalIndex": 2,
                 "delayBetween": 1.05
               },
               {
                 "type": "mage",
                 "count": 11,
-                "portalIndex": 1,
+                "portalIndex": 0,
                 "delayBetween": 1.05
               },
               {
                 "type": "shaman",
                 "count": 7,
-                "portalIndex": 0,
+                "portalIndex": 2,
                 "delayBetween": 1.4
               },
               {
                 "type": "wraith",
                 "count": 9,
-                "portalIndex": 2,
+                "portalIndex": 1,
                 "delayBetween": 0.95
               },
               {
                 "type": "brute",
                 "count": 7,
-                "portalIndex": 3,
+                "portalIndex": 1,
                 "delayBetween": 1.55
               }
             ],
@@ -16026,37 +18004,37 @@
               {
                 "type": "berserker",
                 "count": 14,
-                "portalIndex": 0,
+                "portalIndex": 2,
                 "delayBetween": 0.78
               },
               {
                 "type": "pyromancer",
                 "count": 12,
-                "portalIndex": 1,
+                "portalIndex": 0,
                 "delayBetween": 1.05
               },
               {
                 "type": "mage",
                 "count": 12,
-                "portalIndex": 2,
+                "portalIndex": 1,
                 "delayBetween": 1.05
               },
               {
                 "type": "shaman",
                 "count": 7,
-                "portalIndex": 1,
+                "portalIndex": 0,
                 "delayBetween": 1.4
               },
               {
                 "type": "wraith",
                 "count": 10,
-                "portalIndex": 3,
+                "portalIndex": 2,
                 "delayBetween": 0.95
               },
               {
                 "type": "brute",
                 "count": 8,
-                "portalIndex": 0,
+                "portalIndex": 2,
                 "delayBetween": 1.55
               }
             ],
@@ -16071,25 +18049,25 @@
               {
                 "type": "berserker",
                 "count": 15,
-                "portalIndex": 1,
+                "portalIndex": 0,
                 "delayBetween": 0.78
               },
               {
                 "type": "pyromancer",
                 "count": 13,
-                "portalIndex": 2,
+                "portalIndex": 1,
                 "delayBetween": 1.05
               },
               {
                 "type": "mage",
                 "count": 13,
-                "portalIndex": 3,
+                "portalIndex": 2,
                 "delayBetween": 1.05
               },
               {
                 "type": "shaman",
                 "count": 8,
-                "portalIndex": 2,
+                "portalIndex": 1,
                 "delayBetween": 1.4
               },
               {
@@ -16101,7 +18079,7 @@
               {
                 "type": "brute",
                 "count": 9,
-                "portalIndex": 1,
+                "portalIndex": 0,
                 "delayBetween": 1.55
               },
               {
@@ -16148,7 +18126,7 @@
               {
                 "type": "wraith",
                 "count": 3,
-                "portalIndex": 0,
+                "portalIndex": 1,
                 "delayBetween": 0.95
               },
               {
@@ -16183,49 +18161,49 @@
               {
                 "type": "berserker",
                 "count": 9,
-                "portalIndex": 3,
+                "portalIndex": 0,
                 "delayBetween": 0.78
               },
               {
                 "type": "pyromancer",
                 "count": 8,
-                "portalIndex": 0,
+                "portalIndex": 1,
                 "delayBetween": 1.05
               },
               {
                 "type": "mage",
                 "count": 8,
-                "portalIndex": 1,
+                "portalIndex": 2,
                 "delayBetween": 1.05
               },
               {
                 "type": "shaman",
                 "count": 4,
-                "portalIndex": 0,
+                "portalIndex": 1,
                 "delayBetween": 1.4
               },
               {
                 "type": "wraith",
                 "count": 5,
-                "portalIndex": 2,
+                "portalIndex": 0,
                 "delayBetween": 0.95
               },
               {
                 "type": "brute",
                 "count": 4,
-                "portalIndex": 3,
+                "portalIndex": 0,
                 "delayBetween": 1.55
               },
               {
                 "type": "shieldbearer",
                 "count": 6,
-                "portalIndex": 0,
+                "portalIndex": 1,
                 "delayBetween": 0.95
               },
               {
                 "type": "berserker",
                 "count": 6,
-                "portalIndex": 1,
+                "portalIndex": 2,
                 "delayBetween": 0.95
               }
             ],

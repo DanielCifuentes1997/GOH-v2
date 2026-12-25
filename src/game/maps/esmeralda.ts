@@ -40,6 +40,8 @@ export const ESMERALDA_SHAPE: WorldShape = {
     { x: 60, z: -50, yaw: 1.4, arch: true },
     { x: -175, z: -255, yaw: 0.2, arch: true },
   ],
+  // Marcha rápida al salir de la Fortaleza del Colmillo.
+  fastMarch: { x: -230, z: -320, radius: 170 },
   logSpots: [
     { x: 36, z: -140, yaw: 0.4 },
     { x: 74, z: -196, yaw: 1.5 },
@@ -66,16 +68,21 @@ const ROUTES: PortalLayout[] = [
     { x: -60, z: -60 },
     { x: -24, z: -22 },
   ]),
+  // El oeste baja por el lado de adentro de los campamentos del oeste y pasa al norte del Vado del Sur;
+  // el este pasa entre el Paso de la Meseta y el Campamento del Barranco, y entre las Colinas del Este y la Cantera.
   route('r_west', 1, [
-    { x: -320, z: -180 },
-    { x: -290, z: -60 },
-    { x: -180, z: 50 },
+    { x: -262, z: -260 },
+    { x: -262, z: -130 },
+    { x: -250, z: -40 },
+    { x: -200, z: 20 },
     { x: -40, z: 24 },
   ]),
   route('r_east', 2, [
     { x: -120, z: -335 },
-    { x: 30, z: -270 },
-    { x: 90, z: -120 },
+    { x: -40, z: -320 },
+    { x: -40, z: -230 },
+    { x: 80, z: -200 },
+    { x: 50, z: -110 },
     { x: 34, z: -24 },
   ]),
 ];
