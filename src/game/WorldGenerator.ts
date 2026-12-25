@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { BIOMES, getBiomeMapLayout, getDangerRings } from './config';
 import { getWorldShape } from './maps';
 import { createCaveSystemModel } from './CaveModels';
+import { FINAL_BATTLE } from './FinalBattle';
 import { fortressGateOnWall, fortressGates } from './FortressArchers';
 import {
   buildBurntTrees,
@@ -163,6 +164,16 @@ export class WorldGenerator {
   private fortressFlames: THREE.Mesh[] = [];
   private fortressPortcullis: THREE.Group[] = [];
   private fortressGatesOpen = false;
+  // Piezas de la fortaleza que caen en la batalla final, en coordenadas locales.
+  private fortressBlocks: { mesh: THREE.InstancedMesh; spots: Array<{ x: number; y: number; z: number; yaw: number }> } | null = null;
+  private fortressTowers: Array<{ parts: THREE.Mesh[]; x: number; z: number; obstacle: { x: number; z: number; radius: number } }> = [];
+  private fortressBlockObstacles: Array<{ x: number; z: number; radius: number }> = [];
+  private fortressBanners: THREE.Mesh[] = [];
+  private fortressKeep: THREE.Group | null = null;
+  private fortressSolids: Array<{ x: number; z: number; radius: number }> | null = null;
+  private fortressBreaches: Array<{ gate: number; t: number }> = [];
+  private keepFall = 0;
+  private keepFalling = false;
   private lakeRippleRings: THREE.Mesh[] = [];
   private cultPortalVortices: THREE.Mesh[] = [];
   private lavaClock: LavaClock = { value: 0 };
@@ -172,11 +183,13 @@ export class WorldGenerator {
   private foliageCrownTopMesh: THREE.InstancedMesh | null = null;
   private treeBases: Array<{ x: number; y: number; z: number; scale: number; phase: number; rotY: number }> = [];
 
-  private addSolidObstacle(locKey: string, x: number, z: number, radius: number): void {
+  private addSolidObstacle(locKey: string, x: number, z: number, radius: number): { x: number; z: number; radius: number } {
     if (!this.solidObstaclesByLocation[locKey]) {
       this.solidObstaclesByLocation[locKey] = [];
     }
-    this.solidObstaclesByLocation[locKey].push({ x, z, radius });
+    const obstacle = { x, z, radius };
+    this.solidObstaclesByLocation[locKey].push(obstacle);
+    return obstacle;
   }
 
   constructor(biomeId: BiomeId) {
@@ -742,6 +755,91 @@ export class WorldGenerator {
     this.fortressGatesOpen = open;
   }
 
+  // La puerta cae con la muralla de los lados: se puede entrar por la brecha.
+  public breakFortressGate(gate: number): void {
+    if (this.fortressBreaches.some((b) => b.gate === gate)) return;
+    const f = this.layout.fortress;
+    const g = f && fortressGates(this.layout)[gate];
+    if (!f || !g) return;
+    this.fortressSolids ??= [...(this.solidObstaclesByLocation.main ?? [])];
+    this.fortressBreaches.push({ gate, t: 0 });
+    const fallen = new Set<object>();
+    this.fortressBlocks?.spots.forEach((s, i) => {
+      if (Math.hypot(s.x - g.x, s.z - g.z) < FINAL_BATTLE.breachHalfWidth) fallen.add(this.fortressBlockObstacles[i]);
+    });
+    for (const t of this.fortressTowers) if (Math.hypot(t.x - g.x, t.z - g.z) < FINAL_BATTLE.breachHalfWidth) fallen.add(t.obstacle);
+    this.solidObstaclesByLocation.main = this.solidObstaclesByLocation.main.filter((o) => !fallen.has(o));
+  }
+
+  public collapseFortressKeep(): void {
+    this.keepFalling = true;
+  }
+
+  // Deja la fortaleza entera otra vez (al reintentar el día).
+  public restoreFortress(): void {
+    if (this.fortressSolids) this.solidObstaclesByLocation.main = this.fortressSolids;
+    this.fortressSolids = null;
+    this.fortressBreaches = [];
+    this.keepFalling = false;
+    this.keepFall = 0;
+    if (this.fortressKeep) {
+      this.fortressKeep.position.y = 0;
+      this.fortressKeep.rotation.z = 0;
+    }
+    this.fortressPortcullis.forEach((d) => (d.rotation.x = 0));
+    this.writeFortressDamage();
+  }
+
+  // Los tramos caídos quedan como escombros bajos; las torres y el estandarte se hunden.
+  private writeFortressDamage(): void {
+    const gates = fortressGates(this.layout);
+    const fallAt = (x: number, z: number): number => {
+      let fall = 0;
+      for (const b of this.fortressBreaches) {
+        const g = gates[b.gate];
+        if (Math.hypot(x - g.x, z - g.z) < FINAL_BATTLE.breachHalfWidth) fall = Math.max(fall, b.t);
+      }
+      return fall;
+    };
+    const blocks = this.fortressBlocks;
+    if (blocks) {
+      blocks.spots.forEach((s, i) => {
+        const fall = fallAt(s.x, s.z);
+        _dummy.position.set(s.x, s.y, s.z);
+        _dummy.rotation.set(0, s.yaw + fall * ((i % 5) - 2) * 0.25, fall * ((i % 3) - 1) * 0.12);
+        _dummy.scale.set(1, 1 - fall * (0.82 + (i % 3) * 0.05), 1 + fall * 0.5);
+        _dummy.updateMatrix();
+        blocks.mesh.setMatrixAt(i, _dummy.matrix);
+      });
+      blocks.mesh.instanceMatrix.needsUpdate = true;
+    }
+    for (const t of this.fortressTowers) {
+      const fall = fallAt(t.x, t.z);
+      for (const part of t.parts) {
+        part.position.y = (part.userData.restY as number) - fall * 8.6;
+        part.rotation.z = fall * 0.3;
+      }
+    }
+    this.fortressBanners.forEach((b) => (b.visible = fallAt(b.position.x, b.position.z) < 0.4));
+  }
+
+  private updateFortressDamage(dt: number): void {
+    if (this.fortressBreaches.some((b) => b.t < 1)) {
+      for (const b of this.fortressBreaches) {
+        b.t = Math.min(1, b.t + dt / 0.9);
+        const door = this.fortressPortcullis[b.gate];
+        if (door) door.rotation.x = b.t * b.t * (Math.PI / 2 - 0.06);
+      }
+      this.writeFortressDamage();
+    }
+    if (this.keepFalling && this.keepFall < 1 && this.fortressKeep) {
+      this.keepFall = Math.min(1, this.keepFall + dt / FINAL_BATTLE.collapseSeconds);
+      const k = this.keepFall * this.keepFall;
+      this.fortressKeep.position.y = -k * 15;
+      this.fortressKeep.rotation.z = Math.sin(this.keepFall * 40) * 0.012 * (1 - this.keepFall) + k * 0.12;
+    }
+  }
+
   // Fortaleza enemiga: recinto amurallado con torres, torreón central y una abertura por cada ruta.
   private buildFortress(f: FortressLayout): void {
     const group = new THREE.Group();
@@ -799,8 +897,9 @@ export class WorldGenerator {
       _dummy.scale.set(1, 1, 1);
       _dummy.updateMatrix();
       wallMesh.setMatrixAt(idx, _dummy.matrix);
-      this.addSolidObstacle('main', f.pos.x + bk.x, f.pos.z + bk.z, 1.35);
+      this.fortressBlockObstacles.push(this.addSolidObstacle('main', f.pos.x + bk.x, f.pos.z + bk.z, 1.35));
     });
+    this.fortressBlocks = { mesh: wallMesh, spots: blocks.map((bk) => ({ ...bk, y: groundAt(bk.x, bk.z) })) };
     wallMesh.computeBoundingSphere();
     group.add(wallMesh);
 
@@ -813,7 +912,9 @@ export class WorldGenerator {
       roof.position.set(lx, y + height + height * 0.19 - 0.4, lz);
       roof.castShadow = true;
       group.add(body, roof);
-      this.addSolidObstacle('main', f.pos.x + lx, f.pos.z + lz, radius + 0.2);
+      for (const part of [body, roof]) part.userData.restY = part.position.y;
+      const obstacle = this.addSolidObstacle('main', f.pos.x + lx, f.pos.z + lz, radius + 0.2);
+      this.fortressTowers.push({ parts: [body, roof], x: lx, z: lz, obstacle });
     };
     addTower(-hw, -hd, 3.0, 10);
     addTower(hw, -hd, 3.0, 10);
@@ -841,6 +942,7 @@ export class WorldGenerator {
         portcullis.add(cross);
       }
       portcullis.position.set(g.x, groundAt(g.x, g.z), g.z);
+      portcullis.rotation.order = 'YXZ';
       portcullis.rotation.y = onSideX ? Math.PI / 2 : 0;
       portcullis.userData.closedY = portcullis.position.y;
       group.add(portcullis);
@@ -849,6 +951,7 @@ export class WorldGenerator {
       banner.position.set(g.x, groundAt(g.x, g.z) + 5.6, g.z);
       banner.rotation.y = out;
       group.add(banner);
+      this.fortressBanners.push(banner);
       for (const sgn of [-1, 1]) {
         const bx = g.x + Math.sin(out) * 2.6 + sgn * (onSideX ? 0 : 3.2);
         const bz = g.z + Math.cos(out) * 2.6 + sgn * (onSideX ? 3.2 : 0);
@@ -874,14 +977,10 @@ export class WorldGenerator {
     keepRoof.castShadow = true;
     const spire = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2, 9, 6), stoneMat);
     spire.position.set(4.5, keepY + 15, -6);
-    group.add(keep, keepRoof, spire);
-    for (const [lx, lz] of [
-      [-5, -3],
-      [0, -3],
-      [5, -3],
-    ]) {
-      this.addSolidObstacle('main', f.pos.x + lx, f.pos.z + lz, 5.6);
-    }
+    this.fortressKeep = new THREE.Group();
+    this.fortressKeep.add(keep, keepRoof, spire);
+    group.add(this.fortressKeep);
+    for (const lx of [-2.2, 2.2]) this.addSolidObstacle('main', f.pos.x + lx, f.pos.z - 3, 5.6);
 
     group.position.set(f.pos.x, 0, f.pos.z);
     this.surfaceGroup.add(group);
@@ -2116,9 +2215,12 @@ export class WorldGenerator {
       }
 
       for (const door of this.fortressPortcullis) {
-        const goal = (door.userData.closedY as number) + (this.fortressGatesOpen ? 4.4 : 0);
+        const broken = this.fortressBreaches.some((b) => this.fortressPortcullis[b.gate] === door);
+        const goal = (door.userData.closedY as number) + (this.fortressGatesOpen && !broken ? 4.4 : 0);
         door.position.y += (goal - door.position.y) * Math.min(1, dt * 2.5);
       }
+
+      this.updateFortressDamage(dt);
 
       for (let i = 0; i < this.fortressFlames.length; i++) {
         const fl = this.fortressFlames[i];

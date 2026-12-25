@@ -2,8 +2,6 @@ import {
   CheckCircle2,
   Flame,
   Lock,
-  Minus,
-  Plus,
   Sparkles,
   Users,
   X,
@@ -12,6 +10,7 @@ import { COMMANDERS, LORD_UPGRADES, MAX_RELIC_SLOTS, RELICS, WEATHERS } from '..
 import { getControlKeyLabels } from '../../game/rules';
 import { SQUAD_ORDER_OPTIONS } from './hudConstants';
 import type { GameHUDProps } from './hudProps';
+import { FormationPicker, SquadPicker } from './SquadPicker';
 
 type ArmyMissionsModalProps = Pick<
   GameHUDProps,
@@ -20,6 +19,7 @@ type ArmyMissionsModalProps = Pick<
   | 'onSetUnitSquadCount'
   | 'onSetAllSquad'
   | 'onSetSquadOrder'
+  | 'onSetSquadFormation'
 >;
 
 // Ventana de ejército y misiones: comandante, reliquias, escuadrón de expedición, órdenes y misiones.
@@ -29,6 +29,7 @@ export function ArmyMissionsModal({
   onSetUnitSquadCount,
   onSetAllSquad,
   onSetSquadOrder,
+  onSetSquadFormation,
 }: ArmyMissionsModalProps) {
   const kl = getControlKeyLabels(hud.controlScheme);
   const activeCommander = COMMANDERS[hud.commanderId] ?? COMMANDERS.aldric;
@@ -183,56 +184,8 @@ export function ArmyMissionsModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-            {hud.armySquad.map((row) => (
-              <div
-                key={row.type}
-                data-testid={`army-row-${row.type}`}
-                className={`rounded-md border px-2.5 py-1.5 flex items-center justify-between gap-2 ${
-                  row.available > 0
-                    ? 'bg-[#0e131c] border-[#60a5fa]/25'
-                    : 'bg-[#0b0f16] border-white/8 opacity-65'
-                }`}
-              >
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-[#fbf5e8] truncate flex items-center gap-1.5">
-                    <span className="truncate">{row.label}</span>
-                    {row.starLevel > 0 && (
-                      <span className="text-[10px] font-bold text-[#facc15] shrink-0">
-                        {'★'.repeat(row.starLevel)}
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-[10px] text-[#94a3b8] truncate">
-                    {row.roleTag}
-                  </div>
-                </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    type="button"
-                    disabled={row.selected <= 0}
-                    onClick={() => onSetUnitSquadCount(row.type, row.selected - 1)}
-                    aria-label={`Reducir ${row.label}`}
-                    className="goh-btn-secondary h-6 w-6 rounded flex items-center justify-center cursor-pointer disabled:opacity-35"
-                  >
-                    <Minus className="w-3 h-3" />
-                  </button>
-                  <span className="font-mono-num text-[11px] font-bold text-[#fbf5e8] min-w-[34px] text-center">
-                    {row.selected}/{row.available}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={row.selected >= row.available}
-                    onClick={() => onSetUnitSquadCount(row.type, row.selected + 1)}
-                    aria-label={`Aumentar ${row.label}`}
-                    className="goh-btn-secondary h-6 w-6 rounded flex items-center justify-center cursor-pointer disabled:opacity-35"
-                  >
-                    <Plus className="w-3 h-3" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
+          <SquadPicker hud={hud} onSetUnitSquadCount={onSetUnitSquadCount} />
+          <FormationPicker hud={hud} onSetSquadFormation={onSetSquadFormation} />
 
           {/* Quick Tactical Orders inside Army Modal */}
           <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">

@@ -95,7 +95,7 @@ export function WelcomeIntroModal({
               </div>
               <p className="text-[11px] text-[#cbd5e1] leading-snug">
                 Cuando estés listo, pulsa <strong>Batalla</strong>. Combate junto a tu ejército, esquiva ataques con{' '}
-                <strong>Dash</strong> y protege tu Castillo hasta derrotar al Jefe.
+                <strong>Dash</strong> y protege tu Castillo. Cuando tu ejército esté listo, ataca la fortaleza enemiga y destrúyela.
               </p>
             </div>
 
@@ -563,7 +563,9 @@ export function OutcomeModal({
             <div className="rounded-lg bg-[#11151b] border border-white/10 p-2 text-center">
               <div className="text-[10px] text-[#a99f8d]">Días</div>
               <div className="font-mono-num text-sm sm:text-base font-bold text-[#fbf5e8]">
-                {stats.isInfinite ? stats.nightsSurvived : `${stats.nightsSurvived}/${stats.totalNights}`}
+                {stats.isInfinite || stats.nightsSurvived >= stats.totalNights
+                  ? stats.nightsSurvived
+                  : `${stats.nightsSurvived}/${stats.totalNights}`}
               </div>
             </div>
             <div className="rounded-lg bg-[#11151b] border border-white/10 p-2 text-center">

@@ -4,7 +4,7 @@ import type { AudioManager } from './AudioManager';
 import type { AlliedSoldier } from './BuildingSystem';
 import type { CombatAndFX } from './CombatAndFX';
 import { DIFFICULTIES } from './config';
-import { groundHeightAt } from './rules';
+import { groundHeightAt, resolveObstacleCollisions } from './rules';
 import type { BiomeId, BiomeMapLayout, DifficultyId, FortressLayout, Vec2 } from './types';
 
 // Arqueros sobre las murallas de la fortaleza enemiga y cierre del recinto para el héroe y su escolta.
@@ -84,6 +84,54 @@ export function archerPosts(layout: BiomeMapLayout): Vec2[] {
   return posts;
 }
 
+// Hacia afuera de la muralla donde está la puerta.
+export function gateNormal(f: FortressLayout, gate: Vec2): Vec2 {
+  return Math.abs(Math.abs(gate.x) - f.width / 2) < 0.01 ? { x: Math.sign(gate.x), z: 0 } : { x: 0, z: Math.sign(gate.z) };
+}
+
+export function isInsideFortress(f: FortressLayout, x: number, z: number, margin = 0): boolean {
+  return Math.abs(x - f.pos.x) < f.width / 2 + margin && Math.abs(z - f.pos.z) < f.depth / 2 + margin;
+}
+
+// Con una brecha abierta se puede entrar por ella; las puertas que siguen en pie todavía frenan.
+export function blockClosedGates(f: FortressLayout, closed: Vec2[], x: number, z: number, pad: number): Vec2 {
+  const circles = closed.flatMap((g) => {
+    const n = gateNormal(f, g);
+    return [-2, 0, 2].map((k) => ({ x: f.pos.x + g.x + n.z * k, z: f.pos.z + g.z + n.x * k, radius: 1.5 }));
+  });
+  return resolveObstacleCollisions(x, z, pad, circles);
+}
+
+// Para ir de un lado a otro de la muralla se pasa por la puerta caída más cercana.
+export function fortressStep(f: FortressLayout, openGates: Vec2[], from: Vec2, to: Vec2): Vec2 {
+  const inside = isInsideFortress(f, from.x, from.z);
+  if (openGates.length === 0 || inside === isInsideFortress(f, to.x, to.z)) return to;
+  let best = to;
+  let bestD = Infinity;
+  for (const g of openGates) {
+    const n = gateNormal(f, g);
+    const gx = f.pos.x + g.x;
+    const gz = f.pos.z + g.z;
+    const d = Math.hypot(from.x - gx, from.z - gz) + Math.hypot(to.x - gx, to.z - gz);
+    if (d >= bestD) continue;
+    bestD = d;
+    const across = Math.abs((from.x - gx) * n.z) + Math.abs((from.z - gz) * n.x);
+    const side = inside ? -1 : 1;
+    // Primero se pone frente a la brecha y después la cruza.
+    const out = across > 4 ? side * 5 : -side * 5;
+    best = { x: gx + n.x * out, z: gz + n.z * out };
+  }
+  return best;
+}
+
+// Puestos en el patio, por filas detrás de la puerta principal.
+export function courtyardPost(f: FortressLayout, gate: Vec2, i: number): Vec2 {
+  const n = gateNormal(f, gate);
+  const side = ((i % 5) - 2) * 3;
+  const back = 6 + Math.floor(i / 5) * 2.4;
+  return { x: f.pos.x + gate.x - n.x * back + n.z * side, z: f.pos.z + gate.z - n.z * back + n.x * side };
+}
+
 const LOOK: Record<BiomeId, { skin: number; cloth: number; hood: number }> = {
   emerald: { skin: 0x6f8f3e, cloth: 0x5a4026, hood: 0x3b2a1a },
   fjord: { skin: 0xc9a58a, cloth: 0x4a5868, hood: 0x8a97a6 },
@@ -126,6 +174,7 @@ interface Archer {
   yaw: number;
   restYaw: number;
   timer: number;
+  alive: boolean;
 }
 
 export class FortressArchers {
@@ -147,7 +196,7 @@ export class FortressArchers {
     if (!f) return;
     this.archers = archerPosts(layout).map((p, i) => {
       const restYaw = Math.abs(Math.abs(p.x - f.pos.x) - f.width / 2) < 0.1 ? Math.atan2(p.x - f.pos.x, 0) : Math.atan2(0, p.z - f.pos.z);
-      return { x: p.x, y: groundHeightAt(p.x, p.z, biomeId) + WALL_TOP, z: p.z, yaw: restYaw, restYaw, timer: (i * 0.37) % FORTRESS_ARCHERS.cooldown };
+      return { x: p.x, y: groundHeightAt(p.x, p.z, biomeId) + WALL_TOP, z: p.z, yaw: restYaw, restYaw, timer: (i * 0.37) % FORTRESS_ARCHERS.cooldown, alive: true };
     });
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, flatShading: true });
     this.mesh = new THREE.InstancedMesh(archerGeometry(biomeId), mat, this.archers.length);
@@ -155,6 +204,21 @@ export class FortressArchers {
     this.root.add(this.mesh);
     this.writeMatrices();
     this.mesh.computeBoundingSphere();
+  }
+
+  public posts(): Array<{ x: number; y: number; z: number }> {
+    return this.archers.map((a) => ({ x: a.x, y: a.y, z: a.z }));
+  }
+
+  public setAlive(index: number, alive: boolean): void {
+    if (!this.archers[index]) return;
+    this.archers[index].alive = alive;
+    this.writeMatrices();
+  }
+
+  public reviveAll(): void {
+    for (const a of this.archers) a.alive = true;
+    this.writeMatrices();
   }
 
   public update(dt: number, targets: ArcherTargets, combat: CombatAndFX, audio: AudioManager): void {
@@ -174,9 +238,10 @@ export class FortressArchers {
     };
     if (targets.hero.isAlive()) track(targets.hero.pos, targets.hero.pos, null);
     for (const s of targets.soldiers) if (s.alive) track(s, s.pos, s);
-    this.heroInRange = near.some((t) => t.soldier === null);
+    this.heroInRange = near.some((t) => t.soldier === null) && this.archers.some((a) => a.alive);
 
     for (const a of this.archers) {
+      if (!a.alive) continue;
       a.timer = Math.max(0, a.timer - dt);
       let best: (typeof near)[number] | null = null;
       let bestD = range;
@@ -239,7 +304,7 @@ export class FortressArchers {
     this.archers.forEach((a, i) => {
       this.dummy.position.set(a.x, a.y, a.z);
       this.dummy.rotation.set(0, a.yaw, 0);
-      this.dummy.scale.setScalar(1.25);
+      this.dummy.scale.setScalar(a.alive ? 1.25 : 0);
       this.dummy.updateMatrix();
       this.mesh!.setMatrixAt(i, this.dummy.matrix);
     });

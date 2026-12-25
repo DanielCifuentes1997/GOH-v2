@@ -40,6 +40,7 @@ type DesktopActionBarProps = Pick<
   | 'onTogglePlacementMode'
   | 'onWallButton'
   | 'onStartNight'
+  | 'onOpenAssaultMenu'
   | 'onSelectWeapon'
   | 'onAttack'
   | 'onTriggerSpecial'
@@ -61,6 +62,7 @@ export function DesktopActionBar({
   onTogglePlacementMode,
   onWallButton,
   onStartNight,
+  onOpenAssaultMenu,
   onSelectWeapon,
   onAttack,
   onTriggerSpecial,
@@ -437,6 +439,22 @@ export function DesktopActionBar({
           </button>
         </div>
 
+        {hud.phase === 'day' && hud.assault?.open && (
+          <button
+            type="button"
+            tabIndex={-1}
+            data-testid="open-assault-btn"
+            onClick={(e) => {
+              e.currentTarget.blur();
+              onOpenAssaultMenu();
+            }}
+            className="rounded-xl bg-[#991b1b] hover:bg-[#b91c1c] border border-[#f87171]/70 px-3.5 py-2.5 text-xs sm:text-sm font-display font-bold tracking-wide text-white flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+          >
+            <Swords className="w-4 h-4" aria-hidden="true" />
+            <span>Atacar la fortaleza</span>
+          </button>
+        )}
+
         {/* Start Night Bell Button */}
         {hud.phase === 'day' && (
           <button
@@ -461,7 +479,7 @@ export function DesktopActionBar({
         {hud.phase === 'night' && (
           <div className="goh-panel-soft rounded-xl px-3.5 py-2 text-xs font-semibold text-[#fca5a5] flex items-center gap-1.5 whitespace-nowrap">
             <Shield className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Defendiendo Bastión</span>
+            <span>{hud.finalBattle ? 'Batalla final' : 'Defendiendo Bastión'}</span>
           </div>
         )}
       </div>

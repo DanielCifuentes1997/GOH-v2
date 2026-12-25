@@ -138,6 +138,7 @@ export interface DangerZoneInfo {
 }
 
 export type SquadOrder = 'follow' | 'charge' | 'hold' | 'retreat' | 'wall';
+export type SquadFormation = 'block' | 'line' | 'wedge';
 
 export interface Vec2 {
   x: number;
@@ -691,6 +692,7 @@ export interface DayCheckpoint {
   completedMissionIds: string[];
   chestRespawnCycle: number;
   squadOrder?: SquadOrder;
+  squadFormation?: SquadFormation;
   commanderId?: CommanderId;
   relics?: RelicId[];
   lordLevel?: number;
@@ -852,6 +854,25 @@ export interface BoatTravelOption {
   isHome?: boolean;
 }
 
+export interface AssaultInfo {
+  open: boolean;
+  openDay: number;
+  menuOpen: boolean;
+  fortressName: string;
+  lordName: string;
+  enemies: IncomingWaveSummaryItem[];
+  hasWall: boolean;
+}
+
+export interface FinalBattleInfo {
+  stage: 'field' | 'siege' | 'breach' | 'won';
+  objective: string;
+  // Barra de lo que hay que derribar ahora: la puerta o el castillo.
+  targetName: string;
+  targetHp: number;
+  targetMaxHp: number;
+}
+
 export interface HudSnapshot {
   screen: GameScreenState;
   biomeId: BiomeId;
@@ -893,6 +914,7 @@ export interface HudSnapshot {
   warBannerBuffPct: number;
   armySquad: ArmySquadSummary[];
   squadOrder: SquadOrder;
+  squadFormation: SquadFormation;
   hasHoldAnchor: boolean;
   dangerZone: DangerZoneInfo;
   soloDangerWarning: boolean;
@@ -900,6 +922,9 @@ export interface HudSnapshot {
   enemiesRemaining: number;
   incomingSummary: IncomingWaveSummaryItem[];
   battleAtNight: boolean;
+  // Ataque a la fortaleza: null cuando no aplica (modo infinito).
+  assault: AssaultInfo | null;
+  finalBattle: FinalBattleInfo | null;
   adaptationNotice: string | null;
   equippedWeapon: WeaponId;
   specialCooldown: number;

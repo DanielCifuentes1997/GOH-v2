@@ -1987,6 +1987,27 @@ export function createEnemyModel(type: EnemyType): EnemyModelRig {
   return { root, visualGroup, materials, hpBarBg, hpBarFill };
 }
 
+// Una puerta, un castillo o un arquero de la muralla: el modelo ya está en el mapa, aquí solo va su barra de vida.
+export function createStructureRig(barY: number, scale: number): EnemyModelRig {
+  const root = new THREE.Group();
+  const visualGroup = new THREE.Group();
+  const hpBarBg = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.45, 0.2),
+    new THREE.MeshBasicMaterial({ color: 0x11151c, side: THREE.DoubleSide }),
+  );
+  hpBarBg.position.y = barY;
+  hpBarBg.scale.setScalar(scale);
+  hpBarBg.visible = false;
+  const hpBarFill = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.37, 0.13),
+    new THREE.MeshBasicMaterial({ color: 0xe63946, side: THREE.DoubleSide }),
+  );
+  hpBarFill.position.z = 0.01;
+  hpBarBg.add(hpBarFill);
+  root.add(visualGroup, hpBarBg);
+  return { root, visualGroup, materials: [], hpBarBg, hpBarFill };
+}
+
 // ----------------------------------------------------------------------------
 // 6. WORLD PROPS (Chests, Resource Nodes, Portals, Foundations)
 // ----------------------------------------------------------------------------

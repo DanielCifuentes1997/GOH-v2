@@ -91,6 +91,9 @@ import type {
   SaveData,
   SavedActiveRun,
   SelectedFoundationInfo,
+  AssaultInfo,
+  FinalBattleInfo,
+  SquadFormation,
   SquadOrder,
   UpgradeId,
   Vec2,
@@ -119,7 +122,29 @@ import {
   type WallLayoutCheck,
 } from './WallPlan';
 import { WorldGenerator, type WorldChest } from './WorldGenerator';
-import { clampOutsideFortress, FortressArchers } from './FortressArchers';
+import { pointAlongPath, progressAlongPath } from './ArmyFormation';
+import { getWorldShape } from './maps';
+import {
+  FINAL_BATTLE,
+  finalStage,
+  generateFinalWave,
+  getEnemyLord,
+  isAssaultOpen,
+  shouldRetreat,
+  structureMaxHp,
+  type EnemyLord,
+  type StructureKind,
+} from './FinalBattle';
+import {
+  blockClosedGates,
+  clampOutsideFortress,
+  distanceToFortress,
+  FORTRESS_ARCHERS,
+  FortressArchers,
+  fortressGates,
+  fortressStep,
+  gateNormal,
+} from './FortressArchers';
 import { clampToLocation, findInteractTarget, getGroundYAt, getLocationKey, getLocationLabel } from './WorldLocation';
 
 export interface EngineCallbacks {
@@ -140,6 +165,21 @@ interface SailingState {
   wakeTimer: number;
   // En planeador (Cráter) en vez de barco.
   glide: boolean;
+}
+
+interface FinalBattleState {
+  lord: EnemyLord;
+  // Cuántos salieron por el centro al empezar.
+  initial: number;
+  openGates: number[];
+  retreated: boolean;
+  // El jugador ya llegó al asedio alguna vez.
+  reached: boolean;
+  sallied: boolean;
+  awayTimer: number;
+  castleDown: boolean;
+  wonTimer: number;
+  heroWasAlive: boolean;
 }
 
 export class GameEngine {
@@ -211,6 +251,8 @@ export class GameEngine {
   private sailing: SailingState | null = null;
   private archers!: FortressArchers;
   private archerWarningTimer = 0;
+  private assaultMenuOpen = false;
+  private finalBattle: FinalBattleState | null = null;
   private boatMenuOpen = false;
   private completedMissionIds = new Set<string>();
   private dayCheckpoint: DayCheckpoint | null = null;
@@ -431,7 +473,11 @@ export class GameEngine {
   private clampPosForLocation = (x: number, z: number, pad: number): Vec2 => {
     const p = this.applyWallCollision(clampToLocation(this.location, this.world, this.biomeId, x, z, pad), pad, true);
     const f = this.world.layout.fortress;
-    return f && this.location.kind === 'main' ? clampOutsideFortress(f, p.x, p.z, pad) : p;
+    if (!f || this.location.kind !== 'main') return p;
+    const open = this.finalBattle?.openGates ?? [];
+    if (open.length === 0) return clampOutsideFortress(f, p.x, p.z, pad);
+    const closed = fortressGates(this.world.layout).filter((_, i) => !open.includes(i));
+    return blockClosedGates(f, closed, p.x, p.z, Math.abs(pad));
   };
 
   // Enemigos: la puerta también los frena. Los voladores (pad negativo) pasan por encima.
@@ -451,6 +497,8 @@ export class GameEngine {
   private loadBiomeWorld(biomeId: BiomeId, isInfinite: boolean, isTitlePreview: boolean): void {
     this.biomeId = biomeId;
     this.isInfinite = isInfinite;
+    this.finalBattle = null;
+    this.assaultMenuOpen = false;
     const save = this.saveManager.getData();
     this.difficulty = save.settings.difficulty;
 
@@ -484,6 +532,8 @@ export class GameEngine {
     this.buildings.wall.onSegmentDestroyed = (segment) => {
       this.showBanner(segment.isGate ? '¡Derribaron la puerta de la muralla!' : '¡Un tramo de la muralla cayó!', 2.6);
     };
+    const bridges = getWorldShape(biomeId)?.bridges ?? [];
+    this.buildings.narrowPass = (p) => bridges.some((b) => distancePointToSegment(p, b.a, b.b) < b.width);
     this.scene.add(this.buildings.root);
     this.scene.add(this.buildings.soldiersRoot);
 
@@ -587,6 +637,7 @@ export class GameEngine {
       foundations: this.buildings.exportCheckpointFoundations(),
       squadByType: { ...this.buildings.squadDesiredByType },
       squadOrder: this.buildings.squadOrder,
+      squadFormation: this.buildings.squadFormation,
       openedChestIds: this.world.chests.filter((c) => c.opened).map((c) => c.id),
       completedMissionIds: Array.from(this.completedMissionIds),
       chestRespawnCycle: this.chestRespawnCycle,
@@ -653,6 +704,7 @@ export class GameEngine {
     this.queuedLordLevelUps = progress.queuedLordLevelUps;
     this.weatherId = progress.weatherId;
     this.battleAtNight = progress.battleAtNight;
+    this.buildings.squadFormation = progress.squadFormation;
     this.weatherFX.setWeather(this.weatherId);
     this.eventBonuses = progress.eventBonuses;
     this.nextWaveHpReduction = progress.nextWaveHpReduction;
@@ -733,7 +785,8 @@ export class GameEngine {
 
     // Phase 4: Dynamic Weather + Tactical Dawn Event (Day 2+)
     if (!skipRespawnCheck) {
-      this.weatherId = rollDawnWeather(nightNum, this.currentWave.isBossNight, this.biomeId);
+      const assaultDay = !this.isInfinite && nightNum === BIOMES[this.biomeId].nights;
+      this.weatherId = rollDawnWeather(nightNum, this.currentWave.isBossNight || assaultDay, this.biomeId);
       this.weatherFX.setWeather(this.weatherId);
       // La batalla de hoy es de día o de noche, al azar; se guarda con el día para que no cambie al reintentar.
       this.battleAtNight = Math.random() < 0.5;
@@ -770,11 +823,18 @@ export class GameEngine {
       }
     }
 
+    const nights = BIOMES[this.biomeId].nights;
+    if (!this.isInfinite && nightNum === nights) {
+      extraHint = 'La batalla final se acerca: organiza tu ejército y deja en la muralla a quienes van a defender';
+    } else if (!this.isInfinite && nightNum === nights - 1) {
+      extraHint = `Mañana podrás atacar la ${this.world.layout.fortress?.name ?? 'fortaleza'}. Prepara tu ejército`;
+    }
+
     this.showBanner(
       this.currentWave.isBossNight
         ? `DÍA ${nightNum} — ¡HOY ATACA EL JEFE DE 3 FASES: ${BIOMES[this.biomeId].bossName.toUpperCase()}!`
         : `DÍA ${nightNum} — ${extraHint}`,
-      4.6,
+      nightNum >= nights - 1 && !this.isInfinite ? 7 : 4.6,
     );
   }
 
@@ -808,6 +868,7 @@ export class GameEngine {
     if (this.world.layout.glide) this.world.boatGroup.rotation.set(0, this.world.boatRestYaw, 0);
 
     // Clear night horde enemies and restore world state to exact Day N checkpoint
+    this.endFinalBattle();
     this.enemies.clearNightEnemies();
     this.combat.clearAll();
     this.gold = cp.gold;
@@ -1280,7 +1341,7 @@ export class GameEngine {
       return;
     }
     const locKey = this.getCurrentLocationKey();
-    this.buildings.setSquadOrder(order, this.hero.pos, locKey, this.getGroundYForLocation);
+    this.buildings.setSquadOrder(order, this.hero.pos, locKey, this.getGroundYForLocation, this.hero.yaw);
     const labels: Record<SquadOrder, string> = {
       follow: `Escolta: SEGUIR [${kl.orders.follow}] — Tu ejército marcha y combate a tu lado`,
       charge: `Escolta: CARGAR [${kl.orders.charge}] — Tu ejército avanza agresivamente al combate`,
@@ -1312,14 +1373,7 @@ export class GameEngine {
       return;
     }
 
-    this.cancelWallMode();
-    this.setTurretPlacing(false);
-    this.phase = 'night';
-    this.selectedFoundationId = null;
-    this.placingFoundation = false;
-    this.boatMenuOpen = false;
-    this.placementGhost.group.visible = false;
-    this.world.setActiveWarningPortals(new Set(), false);
+    this.enterBattlePhase();
     this.enemies.startWave(this.currentWave, this.isInfinite);
     this.audio.playNightBell();
     this.showBanner(
@@ -1329,6 +1383,272 @@ export class GameEngine {
       3.6,
     );
     this.emitHud();
+  }
+
+  private enterBattlePhase(): void {
+    this.cancelWallMode();
+    this.setTurretPlacing(false);
+    this.phase = 'night';
+    this.selectedFoundationId = null;
+    this.placingFoundation = false;
+    this.boatMenuOpen = false;
+    this.assaultMenuOpen = false;
+    this.placementGhost.group.visible = false;
+    this.world.setActiveWarningPortals(new Set(), false);
+  }
+
+  // --------------------------------------------------------------------------
+  // BATALLA FINAL: ataque a la fortaleza enemiga
+  // --------------------------------------------------------------------------
+
+  public setSquadFormation(formation: SquadFormation): void {
+    this.buildings.squadFormation = formation;
+    this.emitHud();
+  }
+
+  public setAssaultMenuOpen(open: boolean): void {
+    if (open && (this.screen !== 'playing' || this.phase !== 'day' || this.sailing)) return;
+    if (open && !isAssaultOpen(this.biomeId, this.night, this.isInfinite)) return;
+    if (open && this.location.kind !== 'main') {
+      this.showBanner('Vuelve a la Isla Principal para atacar la fortaleza', 2.8);
+      this.emitHud();
+      return;
+    }
+    if (open) {
+      this.cancelWallMode();
+      this.cancelPlacement();
+      this.selectedFoundationId = null;
+    }
+    this.assaultMenuOpen = open;
+    this.emitHud();
+  }
+
+  public startAssault(): void {
+    const f = this.world.layout.fortress;
+    if (this.screen !== 'playing' || this.phase !== 'day' || this.sailing || this.location.kind !== 'main' || !f) return;
+    if (!isAssaultOpen(this.biomeId, this.night, this.isInfinite)) return;
+
+    this.enterBattlePhase();
+    const lord = getEnemyLord(this.biomeId);
+    const gates = fortressGates(this.world.layout);
+    const hp = (kind: StructureKind) => structureMaxHp(kind, this.biomeId, this.difficulty);
+    const groundAt = (x: number, z: number) => groundHeightAt(x, z, this.biomeId);
+    const wave = generateFinalWave(this.biomeId, this.night, this.difficulty, this.getMainBuildingCounts());
+    this.currentWave = wave;
+    this.enemies.startWave(wave, false, true);
+    this.enemies.setupFortress(
+      f,
+      gates,
+      [
+        ...gates.map((g, index) => {
+          const pos = { x: f.pos.x + g.x, z: f.pos.z + g.z };
+          const n = gateNormal(f, g);
+          return {
+            kind: 'gate' as const,
+            index,
+            name: 'Puerta de la fortaleza',
+            pos,
+            y: groundAt(pos.x, pos.z),
+            box: { hx: n.x === 0 ? 3.4 : 0.9, hz: n.x === 0 ? 0.9 : 3.4 },
+            maxHp: hp('gate'),
+          };
+        }),
+        {
+          kind: 'castle' as const,
+          index: 0,
+          name: 'Castillo enemigo',
+          pos: { x: f.pos.x, z: f.pos.z - 3 },
+          y: groundAt(f.pos.x, f.pos.z - 3),
+          box: { hx: 7.6, hz: 5.8 },
+          maxHp: hp('castle'),
+        },
+        ...this.archers.posts().map((p, index) => ({
+          kind: 'archer' as const,
+          index,
+          name: 'Arquero de la muralla',
+          pos: { x: p.x, z: p.z },
+          y: p.y,
+          box: null,
+          maxHp: hp('archer'),
+        })),
+      ],
+      lord.reserve,
+    );
+    this.finalBattle = {
+      lord,
+      initial: this.enemies.mainForceCount(),
+      openGates: [],
+      retreated: false,
+      reached: false,
+      sallied: false,
+      awayTimer: 0,
+      castleDown: false,
+      wonTimer: 0,
+      heroWasAlive: true,
+    };
+
+    // Los que no van suben a la muralla; los que van siguen al héroe.
+    this.buildings.garrisonOnWall = this.buildings.wall.hasWall();
+    const center = this.world.portals[0];
+    this.buildings.marchRoute = [...center.waypoints].reverse();
+    this.buildings.fortressPass = (from, to) =>
+      fortressStep(f, (this.finalBattle?.openGates ?? []).map((i) => gates[i]), from, to);
+    if (this.buildings.squadOrder === 'wall') {
+      this.buildings.setSquadOrder('follow', this.hero.pos, 'main', this.getGroundYForLocation);
+    }
+
+    this.audio.playNightBell();
+    this.showBanner(`¡BATALLA FINAL! ${lord.name} te espera en el campo con todo su ejército. ¡Véncelo!`, 5);
+    this.emitHud();
+  }
+
+  private endFinalBattle(): void {
+    this.assaultMenuOpen = false;
+    if (!this.finalBattle) return;
+    this.finalBattle = null;
+    this.buildings.garrisonOnWall = false;
+    this.buildings.marchRoute = null;
+    this.buildings.fortressPass = null;
+    this.world.restoreFortress();
+    this.archers.reviveAll();
+  }
+
+  private updateFinalBattle(dt: number): void {
+    const fb = this.finalBattle;
+    const f = this.world.layout.fortress;
+    if (!fb || !f || dt <= 0) return;
+    if (fb.castleDown) {
+      fb.wonTimer -= dt;
+      if (Math.random() < dt * 9) {
+        const x = f.pos.x + (Math.random() - 0.5) * 16;
+        const z = f.pos.z - 3 + (Math.random() - 0.5) * 12;
+        this.combat.spawnBurst(new THREE.Vector3(x, groundHeightAt(x, z, this.biomeId) + 3 + Math.random() * 5, z), 0xf97316, 16, 9, 1.3, 0.7);
+        this.combat.addShake(0.25);
+      }
+      if (fb.wonTimer <= 0) {
+        this.addCrowns(this.currentWave?.crownReward ?? 0, undefined, true);
+        this.finishRun(true);
+      }
+      return;
+    }
+
+    // Si el héroe cae, sus tropas no lo siguen hasta el castillo: esperan fuera del alcance de los arqueros.
+    const alive = this.hero.isAlive();
+    if (fb.heroWasAlive && !alive) {
+      const order = this.buildings.squadOrder;
+      if (this.buildings.squadCount > 0 && (order === 'follow' || order === 'charge')) {
+        const route = this.buildings.marchRoute ?? [];
+        let spot: Vec2 = { x: this.hero.pos.x, z: this.hero.pos.z };
+        let s = progressAlongPath(route, spot.x, spot.z);
+        while (s > 0 && distanceToFortress(f, spot.x, spot.z) < FORTRESS_ARCHERS.range + 6) {
+          s -= 4;
+          const p = pointAlongPath(route, s);
+          spot = { x: p.x, z: p.z };
+        }
+        const pos = new THREE.Vector3(spot.x, groundHeightAt(spot.x, spot.z, this.biomeId), spot.z);
+        this.buildings.setSquadOrder('hold', pos, 'main', this.getGroundYForLocation, Math.atan2(f.pos.x - spot.x, f.pos.z - spot.z));
+        this.showBanner('¡Has caído! Tus tropas mantienen la posición mientras vuelves', 3.6);
+      }
+    }
+    fb.heroWasAlive = alive;
+
+    if (!fb.retreated) {
+      const left = this.enemies.mainForceCount();
+      if (shouldRetreat(fb.lord, fb.initial, left)) {
+        fb.retreated = true;
+        const fleeing = this.enemies.orderRetreat();
+        this.audio.playDawnFanfare();
+        this.showBanner(
+          fleeing > 0
+            ? '¡SE RETIRAN! Persíguelos hasta su muralla antes de que se refugien'
+            : '¡Su ejército cayó! Marcha hacia la fortaleza y derriba la puerta',
+          4.5,
+        );
+      }
+    }
+
+    // Si abandonas el asedio, los que se refugiaron salen a contraatacar (una sola vez).
+    const near = [this.hero.pos, ...this.buildings.getExpeditionSoldiers().map((s) => s.pos)].some(
+      (p) => distanceToFortress(f, p.x, p.z) < FINAL_BATTLE.sallyDistance,
+    );
+    if (near && fb.retreated) fb.reached = true;
+    const gaveUp = !near && (fb.reached || Math.hypot(this.hero.pos.x, this.hero.pos.z) < 60);
+    fb.awayTimer = fb.retreated && !fb.sallied && gaveUp ? fb.awayTimer + dt : 0;
+    if (fb.awayTimer > FINAL_BATTLE.sallyDelay) {
+      fb.sallied = true;
+      if (this.enemies.orderSally() > 0) this.showBanner('¡Contraatacan! El enemigo salió otra vez de la fortaleza', 4);
+    }
+  }
+
+  // Cae una puerta, un arquero o el castillo enemigo.
+  private onStructureDestroyed(e: ActiveEnemy): void {
+    const fb = this.finalBattle;
+    const f = this.world.layout.fortress;
+    if (!fb || !f) return;
+    if (e.structure === 'archer') {
+      this.archers.setAlive(e.structureIndex, false);
+      return;
+    }
+    this.combat.addShake(0.8);
+    this.audio.playBossStomp();
+    if (e.structure === 'gate') {
+      fb.openGates.push(e.structureIndex);
+      this.world.breakFortressGate(e.structureIndex);
+      this.enemies.openFortressGate(e.structureIndex);
+      for (const a of this.enemies.getStructures('archer')) {
+        if (Math.hypot(a.pos.x - e.pos.x, a.pos.z - e.pos.z) > FINAL_BATTLE.breachHalfWidth + 1.5) continue;
+        this.archers.setAlive(a.structureIndex, false);
+        this.enemies.removeStructure(a);
+      }
+      this.combat.spawnBurst(e.pos.clone().add(new THREE.Vector3(0, 2.5, 0)), 0x9ca3af, 40, 12, 1.6, 0.9);
+      this.showBanner('¡CAYÓ LA PUERTA! Entra y destruye el castillo enemigo', 4.2);
+      return;
+    }
+    fb.castleDown = true;
+    fb.wonTimer = FINAL_BATTLE.collapseSeconds + 1.2;
+    this.world.collapseFortressKeep();
+    this.enemies.clearNightEnemies();
+    this.archers.posts().forEach((_, i) => this.archers.setAlive(i, false));
+    this.audio.playVictory();
+    this.showBanner(`¡LA ${f.name.toUpperCase()} HA CAÍDO! Conquistaste ${BIOMES[this.biomeId].name}`, 5);
+  }
+
+  private buildAssaultInfo(): AssaultInfo | null {
+    const f = this.world.layout.fortress;
+    if (this.isInfinite || !f) return null;
+    const open = isAssaultOpen(this.biomeId, this.night, false);
+    return {
+      open,
+      openDay: BIOMES[this.biomeId].nights,
+      menuOpen: this.assaultMenuOpen,
+      fortressName: f.name,
+      lordName: getEnemyLord(this.biomeId).name,
+      enemies: this.assaultMenuOpen
+        ? summarizeWave(generateFinalWave(this.biomeId, this.night, this.difficulty, this.getMainBuildingCounts()))
+        : [],
+      hasWall: this.buildings.wall.hasWall(),
+    };
+  }
+
+  private buildFinalBattleInfo(): FinalBattleInfo | null {
+    const fb = this.finalBattle;
+    if (!fb) return null;
+    const stage = finalStage({ castleDown: fb.castleDown, gateDown: fb.openGates.length > 0, retreated: fb.retreated });
+    const objective = {
+      field: `Derrota al ejército de ${fb.lord.name}`,
+      siege: 'Derriba la puerta de la fortaleza',
+      breach: 'Entra y destruye el castillo enemigo',
+      won: '¡Victoria!',
+    }[stage];
+    const gates = this.enemies.getStructures('gate').sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp);
+    const target = stage === 'breach' ? this.enemies.getStructures('castle')[0] : gates[0];
+    return {
+      stage,
+      objective,
+      targetName: target?.name ?? '',
+      targetHp: target ? Math.round(target.hp) : 0,
+      targetMaxHp: target?.maxHp ?? 1,
+    };
   }
 
   public triggerSpecialFromHud(): void {
@@ -2405,6 +2725,8 @@ export class GameEngine {
   }
 
   private onEnemyKilled = (e: ActiveEnemy): void => {
+    if (e.structure) this.onStructureDestroyed(e);
+    if (e.box) return;
     this.runEnemiesDefeated += 1;
     this.saveManager.recordEnemyKill();
 
@@ -2727,6 +3049,8 @@ export class GameEngine {
           );
         }
 
+        this.buildings.ranksAllowed = this.location.kind !== 'cave';
+
         // Sync Hero War Banner + Phase 4 damage multiplier
         this.hero.damageMultiplier =
           this.buildings.getWarBannerDamageMultiplier(this.hero.pos, locKey) * this.phase4Mods.heroDamageMult;
@@ -2803,6 +3127,7 @@ export class GameEngine {
           );
 
           this.updateFortress(simDt);
+          this.updateFinalBattle(simDt);
           this.updateSwampLakeAmbush(simDt, moveX, moveZ);
         }
 
@@ -2859,7 +3184,7 @@ export class GameEngine {
       this.audio,
     );
     this.archerWarningTimer = Math.max(0, this.archerWarningTimer - simDt);
-    if (this.archers.heroInRange && this.archerWarningTimer === 0) {
+    if (this.archers.heroInRange && this.archerWarningTimer === 0 && !this.finalBattle) {
       this.showBanner('¡Arqueros en la muralla! Aléjate de la fortaleza', 2.8);
       this.archerWarningTimer = 14;
     }
@@ -2921,6 +3246,8 @@ export class GameEngine {
 
   // Derrota si cae el castillo, amanecer al limpiar la noche y paso al día siguiente o victoria.
   private updateRunOutcome(realDt: number): void {
+    if (this.finalBattle?.castleDown) return;
+
     // Check Defeat (Castle destroyed)
     if (this.buildings.castleHp <= 0) {
       if (this.defeatBeatTimer === 0) {
@@ -2936,7 +3263,8 @@ export class GameEngine {
     }
 
     // Check Battle Clear -> Dawn Transition
-    if (this.phase === 'night' && this.enemies.getRemainingNightEnemies() === 0 && this.buildings.castleHp > 0) {
+    // La batalla final solo se gana al destruir el castillo enemigo.
+    if (this.phase === 'night' && !this.finalBattle && this.enemies.getRemainingNightEnemies() === 0 && this.buildings.castleHp > 0) {
       this.triggerDawnSequence();
     }
 
@@ -2944,12 +3272,7 @@ export class GameEngine {
     if (this.phase === 'dawn') {
       this.dawnTimer -= realDt;
       if (this.dawnTimer <= 0) {
-        const biome = BIOMES[this.biomeId];
-        if (!this.isInfinite && this.night >= biome.nights) {
-          this.finishRun(true);
-        } else {
-          this.prepareDayWave(this.night + 1);
-        }
+        this.prepareDayWave(this.night + 1);
       }
     }
   }
@@ -3029,6 +3352,8 @@ export class GameEngine {
       enemiesRemaining: this.phase === 'night' ? this.enemies.getRemainingNightEnemies() : 0,
       incomingSummary: this.currentWave ? summarizeWave(this.currentWave) : [],
       battleAtNight: this.battleAtNight,
+      assault: this.buildAssaultInfo(),
+      finalBattle: this.buildFinalBattleInfo(),
       adaptationNotice: this.currentWave?.adaptation?.counterLabel ?? null,
       equippedWeapon: this.hero.equippedWeapon,
       specialCooldown: Number(this.hero.specialCooldown.toFixed(1)),
@@ -3066,6 +3391,7 @@ export class GameEngine {
       squadCount: this.buildings.squadCount,
       armySquad: this.buildings.getArmySquadSummary(),
       squadOrder: this.buildings.squadOrder,
+      squadFormation: this.buildings.squadFormation,
       hasHoldAnchor: this.buildings.getHoldFlagPosition(locKey) !== null,
       dangerZone,
       soloDangerWarning,
@@ -3176,6 +3502,8 @@ export class GameEngine {
       this.closeWallMenu();
     } else if (this.placingFoundation) {
       this.cancelPlacement();
+    } else if (this.assaultMenuOpen) {
+      this.setAssaultMenuOpen(false);
     } else if (this.boatMenuOpen) {
       this.boatMenuOpen = false;
       this.emitHud();

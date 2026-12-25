@@ -1119,10 +1119,13 @@ export function generateWaveDefinition(
   const layout = getBiomeMapLayout(biomeId);
   const portalCount = layout.portals.length;
 
-  const isBossNight = isInfinite ? night % 5 === 0 : night === biome.nights;
+  // En la campaña el señor enemigo solo pelea en la batalla final (FinalBattle.ts).
+  const isBossNight = isInfinite && night % 5 === 0;
   const biomeDiff = biomeId === 'emerald' ? 0 : biomeId === 'fjord' ? 1 : 2;
   const hardExtra = difficulty === 'hard' ? 1 : 0;
-  const effectiveNight = night + biomeDiff;
+  // Pasado el día de la fortaleza, el ejército deja de sumar gente y crece en vida (getCampaignEnemyScale).
+  const sizeNight = isInfinite ? night : Math.min(night, biome.nights + CAMPAIGN_EXTRA_SIZE_DAYS);
+  const effectiveNight = sizeNight + biomeDiff;
 
   const groups: WaveGroup[] = [];
   const activePortals = Math.min(portalCount, night === 1 ? 1 : night === 2 ? 2 : portalCount);
@@ -1283,9 +1286,7 @@ export function generateWaveDefinition(
 
   if (isBossNight) {
     const bossTypes: EnemyType[] = ['boss_golem', 'boss_titan', 'boss_obsidian'];
-    const bossType = isInfinite
-      ? bossTypes[(Math.floor(night / 5) - 1) % bossTypes.length]
-      : biome.bossType;
+    const bossType = bossTypes[(Math.floor(night / 5) - 1) % bossTypes.length];
 
     groups.push({
       type: bossType,
@@ -1319,6 +1320,14 @@ export function summarizeWave(wave: WaveDefinition): IncomingWaveSummaryItem[] {
     });
   }
   return result;
+}
+
+export const CAMPAIGN_EXTRA_SIZE_DAYS = 2;
+
+// Si el jugador espera para atacar la fortaleza, cada batalla es un 6% más dura, hasta un 30%.
+export function getCampaignEnemyScale(biomeId: BiomeId, night: number): number {
+  const extra = night - BIOMES[biomeId].nights - CAMPAIGN_EXTRA_SIZE_DAYS;
+  return 1 + Math.min(5, Math.max(0, extra)) * 0.06;
 }
 
 export function getInfiniteEnemyScale(night: number, isInfinite: boolean): number {
@@ -1919,6 +1928,8 @@ export function sanitizeSavedActiveRun(raw: unknown): SavedActiveRun | null {
         ? Math.max(0, Math.floor(src.queuedLordLevelUps))
         : 0,
     weatherId: validWeather,
+    battleAtNight: typeof src.battleAtNight === 'boolean' ? src.battleAtNight : true,
+    squadFormation: src.squadFormation === 'line' || src.squadFormation === 'wedge' ? src.squadFormation : 'block',
     eventSuppliesBonus: Number(src.eventSuppliesBonus) || 0,
     eventHeroMaxHpBonus: Number(src.eventHeroMaxHpBonus) || 0,
     eventAllyDamageBonus: Number(src.eventAllyDamageBonus) || 0,

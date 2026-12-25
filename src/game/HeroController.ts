@@ -5,6 +5,7 @@
 // ============================================================================
 
 import * as THREE from 'three';
+import { gapToBox } from './FinalBattle';
 import type { AudioManager } from './AudioManager';
 import type { CombatAndFX } from './CombatAndFX';
 import { WEAPONS } from './config';
@@ -511,7 +512,7 @@ export class HeroController {
       );
 
       for (const e of localEnemies) {
-        if (!e.alive) continue;
+        if (!e.alive || e.structure === 'archer') continue;
         const ex = e.pos.x - this.pos.x;
         const ez = e.pos.z - this.pos.z;
         const dist = Math.hypot(ex, ez);
@@ -687,7 +688,7 @@ export class HeroController {
       combat.spawnBurst(this.pos.clone().add(new THREE.Vector3(0, 1.1, 0)), 0xfde047, 26, 10.5, 1.15, 0.5, 6);
 
       for (const e of localEnemies) {
-        if (!e.alive) continue;
+        if (!e.alive || e.structure === 'archer') continue;
         const dx = e.pos.x - this.pos.x;
         const dz = e.pos.z - this.pos.z;
         const d = Math.hypot(dx, dz);
@@ -835,7 +836,11 @@ export class HeroController {
     let bestDist = maxRange;
     for (const e of enemies) {
       if (!e.alive) continue;
-      const d = Math.hypot(e.pos.x - this.pos.x, e.pos.z - this.pos.z);
+      // Puertas y castillo: distancia a la pared, y solo si no hay un enemigo más a mano.
+      const d = e.box
+        ? gapToBox(e.box, e.pos, this.pos.x, this.pos.z).gap + 1.5
+        : Math.hypot(e.pos.x - this.pos.x, e.pos.z - this.pos.z);
+      if (this.equippedWeapon === 'sword' && e.structure === 'archer') continue;
       if (d < bestDist) {
         bestDist = d;
         best = e;

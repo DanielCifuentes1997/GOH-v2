@@ -400,7 +400,7 @@ export function buildMinimapSnapshot(ctx: MinimapContext): MinimapSnapshot {
   }
 
   for (const e of ctx.enemies.enemies) {
-    if (!e.alive || e.locationKey !== locationKey) continue;
+    if (!e.alive || e.structure || e.locationKey !== locationKey) continue;
     entities.push({ x: e.pos.x, z: e.pos.z, kind: e.isBoss ? 'boss' : 'enemy' });
   }
 

@@ -184,7 +184,7 @@ test('ice tower unlock, max building level null, weapon scaling, and wave boss r
   const critHit = computeDamageWithCrit(40, 0.25, 0.1);
   assert.equal(critHit.isCrit, true);
 
-  const emeraldBoss = generateWaveDefinition('emerald', 5, false, 'normal');
+  const emeraldBoss = generateWaveDefinition('emerald', 5, true, 'normal');
   assert.equal(emeraldBoss.isBossNight, true);
   assert.ok(emeraldBoss.groups.some((g) => g.type === 'boss_golem'));
   assert.ok(summarizeWave(emeraldBoss).length >= 4);

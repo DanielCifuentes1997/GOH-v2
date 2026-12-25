@@ -5,6 +5,7 @@ import { ArmyMissionsModal } from './hud/ArmyMissionsModal';
 import { BoatTravelModal } from './hud/BoatTravelModal';
 import { BuildPanel } from './hud/BuildPanel';
 import { DesktopActionBar } from './hud/DesktopActionBar';
+import { FinalBattleModal } from './hud/FinalBattleModal';
 import { WallMenu } from './hud/WallMenu';
 import { WallPanel } from './hud/WallPanel';
 import type { GameHUDProps } from './hud/hudProps';
@@ -21,6 +22,7 @@ export function GameHUD({
   onSetUnitSquadCount,
   onSetAllSquad,
   onSetSquadOrder,
+  onSetSquadFormation,
   onTogglePlacementMode,
   onToggleWallMode,
   onConfirmWall,
@@ -37,6 +39,9 @@ export function GameHUD({
   onSailTo,
   onCloseBoatMenu,
   onStartNight,
+  onOpenAssaultMenu,
+  onCloseAssaultMenu,
+  onStartAssault,
   onSelectWeapon,
   onAttack,
   onTriggerSpecial,
@@ -139,6 +144,18 @@ export function GameHUD({
           onSetUnitSquadCount={onSetUnitSquadCount}
           onSetAllSquad={onSetAllSquad}
           onSetSquadOrder={onSetSquadOrder}
+          onSetSquadFormation={onSetSquadFormation}
+        />
+      )}
+
+      {!missionsOpen && (
+        <FinalBattleModal
+          hud={hud}
+          onSetUnitSquadCount={onSetUnitSquadCount}
+          onSetAllSquad={onSetAllSquad}
+          onSetSquadFormation={onSetSquadFormation}
+          onStartAssault={onStartAssault}
+          onCloseAssaultMenu={onCloseAssaultMenu}
         />
       )}
 
@@ -190,6 +207,7 @@ export function GameHUD({
           onTogglePlacementMode={onTogglePlacementMode}
           onWallButton={onWallButton}
           onStartNight={onStartNight}
+          onOpenAssaultMenu={onOpenAssaultMenu}
           onSelectWeapon={onSelectWeapon}
           onAttack={onAttack}
           onTriggerSpecial={onTriggerSpecial}

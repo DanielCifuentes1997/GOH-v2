@@ -35,6 +35,10 @@ export function HudPhasePanel({
   onOpenCodex,
 }: HudPhasePanelProps) {
   const kl = getControlKeyLabels(hud.controlScheme);
+  const fb = hud.finalBattle;
+  const targetPct = fb ? Math.max(0, Math.min(100, (fb.targetHp / Math.max(1, fb.targetMaxHp)) * 100)) : 0;
+  // Desde que se abre la fortaleza ya no hay límite de días.
+  const dayLimit = hud.isInfinite || hud.assault?.open ? '' : `/${hud.totalNights}`;
   const bossPct = Math.max(0, Math.min(100, (hud.bossHp / Math.max(1, hud.bossMaxHp)) * 100));
 
   return (
@@ -50,15 +54,14 @@ export function HudPhasePanel({
             {hud.phase === 'day' ? (
               <>
                 DÍA {hud.night}
-                {hud.isInfinite ? '' : `/${hud.totalNights}`}
+                {dayLimit}
                 {!touchMode && <span className="hidden sm:inline"> — Prepárate</span>}
               </>
             ) : hud.phase === 'dawn' ? (
               `AMANECER ${hud.night}`
             ) : (
               <>
-                BATALLA {hud.night}
-                {hud.isInfinite ? '' : `/${hud.totalNights}`} · {hud.enemiesRemaining}
+                {fb ? 'BATALLA FINAL' : `BATALLA ${hud.night}${dayLimit}`} · {hud.enemiesRemaining}
               </>
             )}
           </span>
@@ -203,6 +206,35 @@ export function HudPhasePanel({
           </div>
         )}
 
+      {fb && fb.stage !== 'won' && (
+        <div
+          data-testid="final-battle-objective"
+          data-stage={fb.stage}
+          className="goh-panel w-full max-w-[420px] rounded-lg px-3.5 py-1.5"
+        >
+          <div className="flex items-center justify-between gap-2 text-[11px] sm:text-xs">
+            <span className="font-bold text-[#fde68a] truncate">{fb.objective}</span>
+            {fb.stage !== 'field' && (
+              <span className="font-mono-num font-bold text-white shrink-0">
+                {fb.targetHp}/{fb.targetMaxHp}
+              </span>
+            )}
+          </div>
+          {fb.stage !== 'field' && (
+            <div
+              className="mt-1 h-2 w-full rounded-sm bg-[#17120a] border border-[#f59e0b]/40 overflow-hidden"
+              role="progressbar"
+              aria-label={fb.targetName}
+              aria-valuenow={Math.round(targetPct)}
+              aria-valuemin={0}
+              aria-valuemax={100}
+            >
+              <div className="h-full bg-[#f59e0b] transition-all duration-150" style={{ width: `${targetPct}%` }} />
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Slim 3-Phase Boss HP Bar (Only shows for Night Boss or Nearby Wild Boss <=28m!) */}
       {hud.bossActive && (
         <div data-testid="boss-hp-bar" className="goh-panel w-full max-w-[420px] rounded-lg px-3.5 py-2">
@@ -243,7 +275,7 @@ export function HudPhasePanel({
 
       {/* Compact Single-Line Transient Notification (suppressed during boss fights unless boss-phase!) */}
       {hud.bannerMessage &&
-        (!hud.bossActive || /FASE|JEFE/i.test(hud.bannerMessage)) && (
+        (!hud.bossActive || fb || /FASE|JEFE/i.test(hud.bannerMessage)) && (
           <div
             className={`goh-panel-soft rounded-md font-semibold text-[#f7e5b7] tracking-wide text-center ${
               touchMode

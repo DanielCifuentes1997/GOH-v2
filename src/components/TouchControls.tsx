@@ -34,6 +34,7 @@ interface TouchControlsProps {
   onSelectWeapon: (id: WeaponId) => void;
   onToggleMissions: () => void;
   onStartNight: () => void;
+  onOpenAssaultMenu: () => void;
 }
 
 const MAX_JOYSTICK_RADIUS = 46;
@@ -53,6 +54,7 @@ export function TouchControls({
   onSelectWeapon,
   onToggleMissions,
   onStartNight,
+  onOpenAssaultMenu,
 }: TouchControlsProps) {
   const padRef = useRef<HTMLDivElement | null>(null);
   const activePointerId = useRef<number | null>(null);
@@ -255,6 +257,19 @@ export function TouchControls({
           >
             <Bell className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Batalla</span>
+          </button>
+        )}
+
+        {hud.phase === 'day' && hud.locationKind === 'main' && hud.assault?.open && (
+          <button
+            type="button"
+            data-testid="touch-assault-btn"
+            onClick={onOpenAssaultMenu}
+            aria-label="Atacar la fortaleza enemiga"
+            className="h-9 rounded-lg bg-[#991b1b] border border-[#f87171]/70 px-2.5 text-[11px] font-extrabold text-white flex items-center gap-1"
+          >
+            <Swords className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Fortaleza</span>
           </button>
         )}
       </div>

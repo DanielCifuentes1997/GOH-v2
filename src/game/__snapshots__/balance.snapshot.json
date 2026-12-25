@@ -252,12 +252,12 @@
       "emerald": {
         "id": "emerald",
         "name": "Isla Esmeralda",
-        "subtitle": "Clanes del Colmillo · 5 Días",
+        "subtitle": "Clanes del Colmillo · Batalla final desde el día 5",
         "factionId": "fang_clans",
         "nights": 5,
         "bossType": "boss_golem",
         "bossName": "Gorr, el Rey Colmillo",
-        "description": "Territorio de los Clanes del Colmillo: hostigadores de jabalinas, berserkers salvajes y chamanes curadores. Jefe de 3 Fases: Gorr, el Rey Colmillo.",
+        "description": "Territorio de los Clanes del Colmillo: hostigadores de jabalinas, berserkers salvajes y chamanes curadores. Destruye la fortaleza de Gorr, el Rey Colmillo, para conquistar la isla.",
         "palette": {
           "skyDay": 6137052,
           "skyNight": 594208,
@@ -289,12 +289,12 @@
       "fjord": {
         "id": "fjord",
         "name": "Fiordo Helado",
-        "subtitle": "Legión de Hierro · 6 Días",
+        "subtitle": "Legión de Hierro · Batalla final desde el día 6",
         "factionId": "iron_legion",
         "nights": 6,
         "bossType": "boss_titan",
         "bossName": "El Tribuno de Hierro",
-        "description": "Bastión de la Legión de Hierro: escuderos que bloquean flechas, ballesteros disciplinados y arietes de asedio. Jefe de 3 Fases: El Tribuno de Hierro.",
+        "description": "Bastión de la Legión de Hierro: escuderos que bloquean flechas, ballesteros disciplinados y arietes de asedio. Destruye la fortaleza de El Tribuno de Hierro para conquistar el fiordo.",
         "palette": {
           "skyDay": 9354720,
           "skyNight": 660002,
@@ -326,12 +326,12 @@
       "crater": {
         "id": "crater",
         "name": "Cráter Ceniza",
-        "subtitle": "Culto de la Ceniza · 7 Días",
+        "subtitle": "Culto de la Ceniza · Batalla final desde el día 7",
         "factionId": "ash_cult",
         "nights": 7,
         "bossType": "boss_obsidian",
         "bossName": "La Señora de la Ceniza",
-        "description": "Dominio del Culto de la Ceniza: pirómanos explosivos, magos oscuros, espectros y chamanes abisales. Jefe de 3 Fases: La Señora de la Ceniza.",
+        "description": "Dominio del Culto de la Ceniza: pirómanos explosivos, magos oscuros, espectros y chamanes abisales. Destruye la fortaleza de La Señora de la Ceniza para conquistar el cráter.",
         "palette": {
           "skyDay": 7030846,
           "skyNight": 1509903,
@@ -13741,16 +13741,10 @@
                 "count": 2,
                 "portalIndex": 0,
                 "delayBetween": 1
-              },
-              {
-                "type": "boss_golem",
-                "count": 1,
-                "portalIndex": 0,
-                "delayBetween": 2
               }
             ],
-            "crownReward": 28,
-            "isBossNight": true,
+            "crownReward": 14,
+            "isBossNight": false,
             "adaptation": null
           }
         ],
@@ -14584,16 +14578,10 @@
                 "count": 3,
                 "portalIndex": 0,
                 "delayBetween": 1
-              },
-              {
-                "type": "boss_golem",
-                "count": 1,
-                "portalIndex": 0,
-                "delayBetween": 2
               }
             ],
-            "crownReward": 39,
-            "isBossNight": true,
+            "crownReward": 20,
+            "isBossNight": false,
             "adaptation": null
           }
         ],
@@ -15468,16 +15456,10 @@
                 "count": 5,
                 "portalIndex": 2,
                 "delayBetween": 1.05
-              },
-              {
-                "type": "boss_titan",
-                "count": 1,
-                "portalIndex": 0,
-                "delayBetween": 2
               }
             ],
-            "crownReward": 32,
-            "isBossNight": true,
+            "crownReward": 18,
+            "isBossNight": false,
             "adaptation": null
           }
         ],
@@ -16290,16 +16272,10 @@
                 "count": 6,
                 "portalIndex": 2,
                 "delayBetween": 1.05
-              },
-              {
-                "type": "boss_titan",
-                "count": 1,
-                "portalIndex": 0,
-                "delayBetween": 2
               }
             ],
-            "crownReward": 45,
-            "isBossNight": true,
+            "crownReward": 25,
+            "isBossNight": false,
             "adaptation": null
           }
         ],
@@ -17159,16 +17135,10 @@
                 "count": 5,
                 "portalIndex": 0,
                 "delayBetween": 1.55
-              },
-              {
-                "type": "boss_obsidian",
-                "count": 1,
-                "portalIndex": 0,
-                "delayBetween": 2
               }
             ],
-            "crownReward": 36,
-            "isBossNight": true,
+            "crownReward": 22,
+            "isBossNight": false,
             "adaptation": null
           }
         ],
@@ -18026,16 +17996,10 @@
                 "count": 6,
                 "portalIndex": 0,
                 "delayBetween": 1.55
-              },
-              {
-                "type": "boss_obsidian",
-                "count": 1,
-                "portalIndex": 0,
-                "delayBetween": 2
               }
             ],
-            "crownReward": 50,
-            "isBossNight": true,
+            "crownReward": 31,
+            "isBossNight": false,
             "adaptation": null
           }
         ],

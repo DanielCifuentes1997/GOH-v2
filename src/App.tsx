@@ -131,16 +131,22 @@ export default function App() {
 
   // Pause simulation while any modal or Dawn Event is open mid-run
   const hasDawnEvent = Boolean(hud?.activeDawnEvent);
+  const assaultMenuOpen = Boolean(hud?.assault?.menuOpen);
   useEffect(() => {
     engineRef.current?.setModalPaused(
-      showArmory || missionsOpen || showControls || showCodex || showCommanders || showLordLevelUp || hasDawnEvent,
+      showArmory || missionsOpen || showControls || showCodex || showCommanders || showLordLevelUp || hasDawnEvent || assaultMenuOpen,
     );
-  }, [showArmory, missionsOpen, showControls, showCodex, showCommanders, showLordLevelUp, hasDawnEvent]);
+  }, [showArmory, missionsOpen, showControls, showCodex, showCommanders, showLordLevelUp, hasDawnEvent, assaultMenuOpen]);
 
   // Tab (WASD) or KeyZ (Classic) toggles Missions & Army; KeyG toggles Quick Guide Codex; KeyT toggles Armory; KeyL opens Lord Level-Up; Escape closes overlays
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat) return;
+      // Con la ventana de la batalla final abierta, el teclado solo sirve para cerrarla.
+      if (assaultMenuOpen) {
+        if (e.code === 'Escape') engineRef.current?.setAssaultMenuOpen(false);
+        return;
+      }
       const scheme = save.settings.controlScheme ?? 'wasd';
       const isArmyToggle = scheme === 'wasd' ? e.code === 'Tab' : e.code === 'KeyZ';
       if (e.code === 'KeyG' && !hasDawnEvent && (hud?.screen === 'playing' || hud?.screen === 'paused' || hud?.screen === 'title' || !hud)) {
@@ -190,11 +196,12 @@ export default function App() {
         else if (showArmory) setShowArmory(false);
         else if (missionsOpen) setMissionsOpen(false);
         else if (showBiomes) setShowBiomes(false);
+        else if (hud?.boatMenuOpen) engineRef.current?.closeBoatMenu();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [hud, save.settings.controlScheme, missionsOpen, showArmory, showControls, showCodex, showBiomes, showCommanders, showLordLevelUp, hasDawnEvent, showIntro, dismissIntro]);
+  }, [hud, save.settings.controlScheme, missionsOpen, showArmory, showControls, showCodex, showBiomes, showCommanders, showLordLevelUp, hasDawnEvent, showIntro, dismissIntro, assaultMenuOpen]);
 
   const handleStartBiome = (biomeId: BiomeId, isInfinite: boolean) => {
     setShowBiomes(false);
@@ -298,6 +305,7 @@ export default function App() {
           }
           onSetAllSquad={(all: boolean) => engineRef.current?.setAllExpeditionUnits(all)}
           onSetSquadOrder={(order: SquadOrder) => engineRef.current?.setSquadOrder(order)}
+          onSetSquadFormation={(formation) => engineRef.current?.setSquadFormation(formation)}
           onTogglePlacementMode={() => engineRef.current?.togglePlacementMode()}
           onToggleWallMode={() => engineRef.current?.toggleWallMode()}
           onConfirmWall={() => engineRef.current?.confirmWall()}
@@ -314,6 +322,12 @@ export default function App() {
           onSailTo={(destId) => engineRef.current?.sailToDestination(destId)}
           onCloseBoatMenu={() => engineRef.current?.closeBoatMenu()}
           onStartNight={() => engineRef.current?.triggerStartNight()}
+          onOpenAssaultMenu={() => {
+            setMissionsOpen(false);
+            engineRef.current?.setAssaultMenuOpen(true);
+          }}
+          onCloseAssaultMenu={() => engineRef.current?.setAssaultMenuOpen(false)}
+          onStartAssault={() => engineRef.current?.startAssault()}
           onSelectWeapon={(wId) => engineRef.current?.selectWeapon(wId)}
           onAttack={() => engineRef.current?.triggerAttackFromHud()}
           onTriggerSpecial={() => engineRef.current?.triggerSpecialFromHud()}
@@ -353,6 +367,7 @@ export default function App() {
         touchMode &&
         !hud.isSailing &&
         !hud.boatMenuOpen &&
+        !hud.assault?.menuOpen &&
         !hud.selectedFoundation &&
         !missionsOpen &&
         !showArmory &&
@@ -379,6 +394,7 @@ export default function App() {
               setMissionsOpen((p) => !p);
             }}
             onStartNight={() => engineRef.current?.triggerStartNight()}
+            onOpenAssaultMenu={() => engineRef.current?.setAssaultMenuOpen(true)}
           />
         )}
 

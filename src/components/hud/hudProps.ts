@@ -1,4 +1,4 @@
-import type { AllyUnitType, BuildingType, FloatingNumberItem, HudSnapshot, MinimapSnapshot, SaveData, SquadOrder, WeaponId } from '../../game/types';
+import type { AllyUnitType, BuildingType, FloatingNumberItem, HudSnapshot, MinimapSnapshot, SaveData, SquadFormation, SquadOrder, WeaponId } from '../../game/types';
 
 export interface GameHUDProps {
   hud: HudSnapshot;
@@ -12,6 +12,7 @@ export interface GameHUDProps {
   onSetUnitSquadCount: (unitType: AllyUnitType, count: number) => void;
   onSetAllSquad: (all: boolean) => void;
   onSetSquadOrder: (order: SquadOrder) => void;
+  onSetSquadFormation: (formation: SquadFormation) => void;
   onTogglePlacementMode: () => void;
   onToggleWallMode: () => void;
   onConfirmWall: () => void;
@@ -28,6 +29,9 @@ export interface GameHUDProps {
   onSailTo: (destId: 'main' | string) => void;
   onCloseBoatMenu: () => void;
   onStartNight: () => void;
+  onOpenAssaultMenu: () => void;
+  onCloseAssaultMenu: () => void;
+  onStartAssault: () => void;
   onSelectWeapon: (id: WeaponId) => void;
   onAttack: () => void;
   onTriggerSpecial: () => void;

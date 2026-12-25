@@ -307,13 +307,13 @@ export const BIOMES: Record<BiomeId, BiomeConfig> = {
   emerald: {
     id: 'emerald',
     name: 'Isla Esmeralda',
-    subtitle: 'Clanes del Colmillo · 5 Días',
+    subtitle: 'Clanes del Colmillo · Batalla final desde el día 5',
     factionId: 'fang_clans',
     nights: 5,
     bossType: 'boss_golem',
     bossName: 'Gorr, el Rey Colmillo',
     description:
-      'Territorio de los Clanes del Colmillo: hostigadores de jabalinas, berserkers salvajes y chamanes curadores. Jefe de 3 Fases: Gorr, el Rey Colmillo.',
+      'Territorio de los Clanes del Colmillo: hostigadores de jabalinas, berserkers salvajes y chamanes curadores. Destruye la fortaleza de Gorr, el Rey Colmillo, para conquistar la isla.',
     palette: {
       skyDay: 0x5da4dc,
       skyNight: 0x091120,
@@ -345,13 +345,13 @@ export const BIOMES: Record<BiomeId, BiomeConfig> = {
   fjord: {
     id: 'fjord',
     name: 'Fiordo Helado',
-    subtitle: 'Legión de Hierro · 6 Días',
+    subtitle: 'Legión de Hierro · Batalla final desde el día 6',
     factionId: 'iron_legion',
     nights: 6,
     bossType: 'boss_titan',
     bossName: 'El Tribuno de Hierro',
     description:
-      'Bastión de la Legión de Hierro: escuderos que bloquean flechas, ballesteros disciplinados y arietes de asedio. Jefe de 3 Fases: El Tribuno de Hierro.',
+      'Bastión de la Legión de Hierro: escuderos que bloquean flechas, ballesteros disciplinados y arietes de asedio. Destruye la fortaleza de El Tribuno de Hierro para conquistar el fiordo.',
     palette: {
       skyDay: 0x8ebde0,
       skyNight: 0x0a1222,
@@ -383,13 +383,13 @@ export const BIOMES: Record<BiomeId, BiomeConfig> = {
   crater: {
     id: 'crater',
     name: 'Cráter Ceniza',
-    subtitle: 'Culto de la Ceniza · 7 Días',
+    subtitle: 'Culto de la Ceniza · Batalla final desde el día 7',
     factionId: 'ash_cult',
     nights: 7,
     bossType: 'boss_obsidian',
     bossName: 'La Señora de la Ceniza',
     description:
-      'Dominio del Culto de la Ceniza: pirómanos explosivos, magos oscuros, espectros y chamanes abisales. Jefe de 3 Fases: La Señora de la Ceniza.',
+      'Dominio del Culto de la Ceniza: pirómanos explosivos, magos oscuros, espectros y chamanes abisales. Destruye la fortaleza de La Señora de la Ceniza para conquistar el cráter.',
     palette: {
       skyDay: 0x6b483e,
       skyNight: 0x170a0f,

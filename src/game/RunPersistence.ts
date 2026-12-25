@@ -10,6 +10,7 @@ import type {
   SavedActiveRun,
   WeaponId,
   WeatherId,
+  SquadFormation,
 } from './types';
 
 export interface RunMeta {
@@ -58,6 +59,7 @@ export interface RunProgress {
   queuedLordLevelUps: number;
   weatherId: WeatherId;
   battleAtNight: boolean;
+  squadFormation: SquadFormation;
   eventBonuses: Phase4EventAccumulatedBonuses;
   nextWaveHpReduction: number;
   pendingCrowns: number;
@@ -77,6 +79,7 @@ export function readRunProgress(saved: DayCheckpoint, fallbackCommanderId: Comma
     queuedLordLevelUps: saved.queuedLordLevelUps ?? 0,
     weatherId: saved.weatherId ?? 'clear',
     battleAtNight: saved.battleAtNight ?? true,
+    squadFormation: saved.squadFormation ?? 'block',
     eventBonuses: {
       supplies: saved.eventSuppliesBonus ?? 0,
       heroMaxHp: saved.eventHeroMaxHpBonus ?? 0,
