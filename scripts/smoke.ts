@@ -114,14 +114,14 @@ async function run(page: Page): Promise<void> {
   await page.getByTestId('pause-modal').waitFor({ state: 'hidden', timeout: 5_000 });
   log('pausa y reanudar');
 
-  step = 'empezar la noche';
+  step = 'empezar la batalla';
   await page.getByTestId('start-night-btn').click();
-  await page.getByText(/NOCHE 1/).first().waitFor({ timeout: 15_000 });
+  await page.getByText(/BATALLA 1/).first().waitFor({ timeout: 15_000 });
   await page.keyboard.press('KeyR');
   await page.keyboard.down('KeyJ');
   await page.waitForTimeout(8000);
   await page.keyboard.up('KeyJ');
-  log('noche 1 en curso, habilidad del comandante y héroe atacando');
+  log('batalla 1 en curso, habilidad del comandante y héroe atacando');
 
   step = 'volver al título';
   await page.keyboard.press('Escape');
@@ -129,7 +129,7 @@ async function run(page: Page): Promise<void> {
   await page.getByText(/Continuar|Jugar — Isla Esmeralda/).first().waitFor({ timeout: 15_000 });
   log('regreso al título');
 
-  // Se salió en plena noche: al continuar debe retomarse el inicio del día 1 con el oro de ese momento.
+  // Se salió en plena batalla: al continuar debe retomarse el inicio del día 1 con el oro de ese momento.
   step = 'continuar partida guardada';
   await page.getByText(/Continuar · Día 1/).first().click();
   await page.getByTestId('start-night-btn').waitFor({ timeout: 30_000 });

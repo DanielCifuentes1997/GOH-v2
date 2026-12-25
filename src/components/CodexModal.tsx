@@ -86,7 +86,7 @@ const QUICK_KEYS: Array<[string, string]> = [
   ['Q → Flechas → W', 'Colocar cimientos libremente (Q de nuevo cancela)'],
   ['C / Clic', 'Construir, mejorar Castillo, cofres, cuevas o barco'],
   ['Z · L · T', 'Ejército y Misiones [Z] · Nivel Señor [L] · Armería [T]'],
-  ['G · K · V · R', 'Guía Rápida [G] · Iniciar Noche [K] · Audio [V] · Cámara [R]'],
+  ['G · K · V · R', 'Guía Rápida [G] · Iniciar Batalla [K] · Audio [V] · Cámara [R]'],
 ];
 
 const ENEMY_HIGHLIGHT_TYPES: EnemyType[] = [
@@ -346,7 +346,7 @@ export function CodexModal({ ownedRelics, activeCommanderId, onClose }: CodexMod
                   })}
                 </div>
                 <div className="mt-2.5 rounded-lg bg-[#2b1512] border border-[#f59e0b]/40 px-3.5 py-2 text-xs text-[#fde68a]">
-                  <span className="font-bold">Adaptación Enemiga (desde Noche 2):</span> Si abusas de una sola defensa (ej. solo arqueros, solo murallas o solo cañones), la facción ajusta ~30% de la siguiente horda para contrarrestarte y te avisa al amanecer.
+                  <span className="font-bold">Adaptación Enemiga (desde el Día 2):</span> Si abusas de una sola defensa (ej. solo arqueros, solo murallas o solo cañones), la facción ajusta ~30% de la siguiente horda para contrarrestarte y te avisa al amanecer.
                 </div>
               </section>
 

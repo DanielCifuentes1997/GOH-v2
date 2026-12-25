@@ -66,7 +66,7 @@ export function BoatTravelModal({ hud, onSailTo, onCloseBoatMenu }: BoatTravelMo
                     </span>
                   </div>
                   <div className="text-xs text-[#b8ae9c] mt-0.5">
-                    {!opt.unlocked ? `Se desbloquea en la Noche ${opt.unlockNight}` : opt.description}
+                    {!opt.unlocked ? `Se desbloquea el Día ${opt.unlockNight}` : opt.description}
                   </div>
                 </div>
                 <button
@@ -81,7 +81,7 @@ export function BoatTravelModal({ hud, onSailTo, onCloseBoatMenu }: BoatTravelMo
                         : 'bg-[#1a1f28] text-[#64748b] cursor-not-allowed'
                   }`}
                 >
-                  {isCurrent ? 'Aquí' : opt.unlocked ? goLabel : `Noche ${opt.unlockNight}`}
+                  {isCurrent ? 'Aquí' : opt.unlocked ? goLabel : `Día ${opt.unlockNight}`}
                 </button>
               </div>
             );

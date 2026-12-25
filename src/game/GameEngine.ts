@@ -119,6 +119,7 @@ import {
   type WallLayoutCheck,
 } from './WallPlan';
 import { WorldGenerator, type WorldChest } from './WorldGenerator';
+import { clampOutsideFortress, FortressArchers } from './FortressArchers';
 import { clampToLocation, findInteractTarget, getGroundYAt, getLocationKey, getLocationLabel } from './WorldLocation';
 
 export interface EngineCallbacks {
@@ -202,11 +203,14 @@ export class GameEngine {
   private gold = 38;
   private gameSpeed: 1 | 2 = 1;
   private nightBlend = 0;
+  private battleAtNight = true;
   private dawnTimer = 0;
 
   // World Location, Sailing, Missions, Checkpoints & Chest Respawn Cycle
   private location: WorldZoneLocation = { kind: 'main' };
   private sailing: SailingState | null = null;
+  private archers!: FortressArchers;
+  private archerWarningTimer = 0;
   private boatMenuOpen = false;
   private completedMissionIds = new Set<string>();
   private dayCheckpoint: DayCheckpoint | null = null;
@@ -423,8 +427,12 @@ export class GameEngine {
     getGroundYAt(this.location, this.world, this.biomeId, x, z);
 
   // Aliados y héroe: la muralla los frena pero la puerta los deja pasar.
-  private clampPosForLocation = (x: number, z: number, pad: number): Vec2 =>
-    this.applyWallCollision(clampToLocation(this.location, this.world, this.biomeId, x, z, pad), pad, true);
+  // Tampoco pueden entrar a la fortaleza enemiga.
+  private clampPosForLocation = (x: number, z: number, pad: number): Vec2 => {
+    const p = this.applyWallCollision(clampToLocation(this.location, this.world, this.biomeId, x, z, pad), pad, true);
+    const f = this.world.layout.fortress;
+    return f && this.location.kind === 'main' ? clampOutsideFortress(f, p.x, p.z, pad) : p;
+  };
 
   // Enemigos: la puerta también los frena. Los voladores (pad negativo) pasan por encima.
   private clampEnemyPosForLocation = (x: number, z: number, pad: number): Vec2 =>
@@ -459,6 +467,10 @@ export class GameEngine {
       this.scene.remove(this.enemies.root);
       this.enemies.dispose();
     }
+    if (this.archers) {
+      this.scene.remove(this.archers.root);
+      this.archers.dispose();
+    }
     if (this.hero) {
       this.scene.remove(this.hero.rig.root);
     }
@@ -481,6 +493,13 @@ export class GameEngine {
     this.enemies.spawnBoatIslandGuardians(this.world.layout.boatIslands);
     this.enemies.setActiveLocation('main');
     this.scene.add(this.enemies.root);
+    this.enemies.onArmyAdvance = () => {
+      if (this.location.kind === 'main') this.showBanner('¡El ejército enemigo está formado y avanza!', 2.6);
+    };
+
+    this.archers = new FortressArchers(this.world.layout, biomeId, this.difficulty);
+    this.scene.add(this.archers.root);
+    this.archerWarningTimer = 0;
 
     this.hero = new HeroController(biomeId, save);
     this.scene.add(this.hero.rig.root);
@@ -579,6 +598,7 @@ export class GameEngine {
       pendingLordChoices: [...this.pendingLordChoices],
       queuedLordLevelUps: this.queuedLordLevelUps,
       weatherId: this.weatherId,
+      battleAtNight: this.battleAtNight,
       eventSuppliesBonus: this.eventBonuses.supplies,
       eventHeroMaxHpBonus: this.eventBonuses.heroMaxHp,
       eventAllyDamageBonus: this.eventBonuses.allyDamage,
@@ -632,6 +652,7 @@ export class GameEngine {
     this.pendingLordChoices = progress.pendingLordChoices;
     this.queuedLordLevelUps = progress.queuedLordLevelUps;
     this.weatherId = progress.weatherId;
+    this.battleAtNight = progress.battleAtNight;
     this.weatherFX.setWeather(this.weatherId);
     this.eventBonuses = progress.eventBonuses;
     this.nextWaveHpReduction = progress.nextWaveHpReduction;
@@ -714,6 +735,8 @@ export class GameEngine {
     if (!skipRespawnCheck) {
       this.weatherId = rollDawnWeather(nightNum, this.currentWave.isBossNight, this.biomeId);
       this.weatherFX.setWeather(this.weatherId);
+      // La batalla de hoy es de día o de noche, al azar; se guarda con el día para que no cambie al reintentar.
+      this.battleAtNight = Math.random() < 0.5;
       this.recomputePhase4Modifiers();
       this.applyAtmosphere(0);
 
@@ -749,7 +772,7 @@ export class GameEngine {
 
     this.showBanner(
       this.currentWave.isBossNight
-        ? `DÍA ${nightNum} — ¡JEFE DE 3 FASES ESTA NOCHE: ${BIOMES[this.biomeId].bossName.toUpperCase()}!`
+        ? `DÍA ${nightNum} — ¡HOY ATACA EL JEFE DE 3 FASES: ${BIOMES[this.biomeId].bossName.toUpperCase()}!`
         : `DÍA ${nightNum} — ${extraHint}`,
       4.6,
     );
@@ -1284,7 +1307,7 @@ export class GameEngine {
 
     if (this.location.kind !== 'main') {
       const kl = getControlKeyLabels(this.getControlScheme());
-      this.showBanner(`Vuelve a la Isla Principal antes de iniciar la Noche [${kl.night}]`, 2.8);
+      this.showBanner(`Vuelve a la Isla Principal antes de iniciar la Batalla [${kl.night}]`, 2.8);
       this.emitHud();
       return;
     }
@@ -1301,8 +1324,8 @@ export class GameEngine {
     this.audio.playNightBell();
     this.showBanner(
       this.currentWave.isBossNight
-        ? `¡NOCHE ${this.night} — ${BIOMES[this.biomeId].bossName.toUpperCase()} SE ACERCA!`
-        : `NOCHE ${this.night} — ¡Defiende el Bastión! (El Castillo se recuperará al ganar)`,
+        ? `¡BATALLA ${this.night} — ${BIOMES[this.biomeId].bossName.toUpperCase()} SE ACERCA!`
+        : `BATALLA ${this.night} — ¡Defiende el Bastión! (El Castillo se recuperará al ganar)`,
       3.6,
     );
     this.emitHud();
@@ -1921,11 +1944,11 @@ export class GameEngine {
     const cave = this.world.getCaveById(caveId);
     if (!cave) return;
     if (this.phase !== 'day') {
-      this.showBanner('No puedes entrar a una cueva durante la Noche', 2.4);
+      this.showBanner('No puedes entrar a una cueva durante la batalla', 2.4);
       return;
     }
     if (this.night < cave.layout.unlockNight) {
-      this.showBanner(`${cave.layout.name} se desbloquea en la Noche ${cave.layout.unlockNight}`, 2.8);
+      this.showBanner(`${cave.layout.name} se desbloquea el Día ${cave.layout.unlockNight}`, 2.8);
       return;
     }
 
@@ -2005,7 +2028,7 @@ export class GameEngine {
       const targetIsl = this.world.getBoatIslandById(destId);
       if (!targetIsl) return;
       if (this.night < targetIsl.layout.unlockNight) {
-        this.showBanner(`${targetIsl.layout.name} se desbloquea en la Noche ${targetIsl.layout.unlockNight}`, 2.6);
+        this.showBanner(`${targetIsl.layout.name} se desbloquea el Día ${targetIsl.layout.unlockNight}`, 2.6);
         return;
       }
     }
@@ -2435,10 +2458,10 @@ export class GameEngine {
 
     const crownMsg =
       securedFromDay > 0
-        ? `¡+${totalBanked} Coronas aseguradas (${securedFromDay} botín + ${crownBonus} noche)!`
+        ? `¡+${totalBanked} Coronas aseguradas (${securedFromDay} botín + ${crownBonus} batalla)!`
         : `+${totalBanked} Coronas aseguradas`;
     const upkeepMsg = upkeep > 0 ? ` · Mantenimiento del ejército -${upkeep} Oro` : '';
-    this.showBanner(`¡AMANECER! Castillo 100% · +${income} Oro${upkeepMsg} · ${crownMsg}`, 4.0);
+    this.showBanner(`¡BATALLA GANADA! Amanece un nuevo día · Castillo 100% · +${income} Oro${upkeepMsg} · ${crownMsg}`, 4.0);
     this.emitHud();
   }
 
@@ -2597,7 +2620,9 @@ export class GameEngine {
       const simDt = this.modalPaused || this.combat.hitstopTimer > 0 ? 0 : realDt * this.gameSpeed;
       this.runElapsed += simDt;
 
-      const targetNight = this.phase === 'night' ? 1.0 : 0.0;
+      // Solo oscurece si la batalla es de noche. Tras una batalla de día cae la noche un momento y amanece.
+      const nightFalls = this.phase === 'night' ? this.battleAtNight : this.phase === 'dawn' && !this.battleAtNight && this.dawnTimer > 1.5;
+      const targetNight = nightFalls ? 1.0 : 0.0;
       const atmoDt = Math.min(Math.max(rawDt, 0.001), 0.25);
       this.nightBlend = THREE.MathUtils.damp(this.nightBlend, targetNight, 3.6, atmoDt);
       this.applyAtmosphere(this.nightBlend);
@@ -2777,6 +2802,7 @@ export class GameEngine {
             },
           );
 
+          this.updateFortress(simDt);
           this.updateSwampLakeAmbush(simDt, moveX, moveZ);
         }
 
@@ -2810,6 +2836,34 @@ export class GameEngine {
       this.frameId = requestAnimationFrame(this.tick);
     }
   };
+
+  // Fortaleza enemiga: puertas que se abren al salir el ejército y arqueros que disparan a quien se acerque.
+  private updateFortress(simDt: number): void {
+    const onMain = this.location.kind === 'main';
+    this.archers.root.visible = onMain;
+    this.world.setFortressGatesOpen(this.phase === 'night' && this.enemies.isArmyLeaving());
+    if (!onMain) return;
+    this.archers.update(
+      simDt,
+      {
+        hero: {
+          pos: this.hero.pos,
+          isAlive: () => this.hero.isAlive(),
+          takeDamage: (dmg) =>
+            this.hero.takeDamage(dmg, this.combat, this.audio, this.camera, this.viewportW, this.viewportH),
+        },
+        soldiers: this.buildings.getAllAliveSoldiers().filter((s) => s.locationKey === 'main'),
+        damageSoldier: (s, dmg) => this.buildings.damageSoldier(s, dmg, this.combat, true),
+      },
+      this.combat,
+      this.audio,
+    );
+    this.archerWarningTimer = Math.max(0, this.archerWarningTimer - simDt);
+    if (this.archers.heroInRange && this.archerWarningTimer === 0) {
+      this.showBanner('¡Arqueros en la muralla! Aléjate de la fortaleza', 2.8);
+      this.archerWarningTimer = 14;
+    }
+  }
 
   // Lago del pantano: salpicaduras al caminar, emboscada una vez por ciclo de cofres y premio al despejarla.
   private updateSwampLakeAmbush(simDt: number, moveX: number, moveZ: number): void {
@@ -2881,7 +2935,7 @@ export class GameEngine {
       }
     }
 
-    // Check Night Clear -> Dawn Transition
+    // Check Battle Clear -> Dawn Transition
     if (this.phase === 'night' && this.enemies.getRemainingNightEnemies() === 0 && this.buildings.castleHp > 0) {
       this.triggerDawnSequence();
     }
@@ -2974,6 +3028,7 @@ export class GameEngine {
       savedRunSummary: summarizeSavedActiveRun(this.saveManager.loadActiveRun()),
       enemiesRemaining: this.phase === 'night' ? this.enemies.getRemainingNightEnemies() : 0,
       incomingSummary: this.currentWave ? summarizeWave(this.currentWave) : [],
+      battleAtNight: this.battleAtNight,
       adaptationNotice: this.currentWave?.adaptation?.counterLabel ?? null,
       equippedWeapon: this.hero.equippedWeapon,
       specialCooldown: Number(this.hero.specialCooldown.toFixed(1)),

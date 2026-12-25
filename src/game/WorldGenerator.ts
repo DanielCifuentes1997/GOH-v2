@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { BIOMES, getBiomeMapLayout, getDangerRings } from './config';
 import { getWorldShape } from './maps';
 import { createCaveSystemModel } from './CaveModels';
+import { fortressGateOnWall, fortressGates } from './FortressArchers';
 import {
   buildBurntTrees,
   buildLavaBodies,
@@ -98,7 +99,10 @@ export interface WorldPortal {
   id: string;
   index: number;
   pos: THREE.Vector3;
+  // Patio de la fortaleza, detrás de la puerta: de ahí sale el ejército. Sin fortaleza no hay.
+  spawnPos?: Vec2;
   waypoints: Vec2[];
+  musterIndex?: number;
   group: THREE.Group;
   // Remolino del portal; las puertas de una fortaleza no tienen.
   vortex: THREE.Mesh | null;
@@ -157,6 +161,8 @@ export class WorldGenerator {
   private waterBaseY!: Float32Array;
   private campfireFlames: THREE.Mesh[] = [];
   private fortressFlames: THREE.Mesh[] = [];
+  private fortressPortcullis: THREE.Group[] = [];
+  private fortressGatesOpen = false;
   private lakeRippleRings: THREE.Mesh[] = [];
   private cultPortalVortices: THREE.Mesh[] = [];
   private lavaClock: LavaClock = { value: 0 };
@@ -713,7 +719,9 @@ export class WorldGenerator {
         id: p.id,
         index: p.index,
         pos: new THREE.Vector3(p.pos.x, py, p.pos.z),
+        spawnPos: this.layout.fortress ? this.courtyardBehindGate(this.layout.fortress, p.pos) : undefined,
         waypoints: p.waypoints,
+        musterIndex: p.musterIndex,
         group,
         vortex,
         pathGroup,
@@ -723,12 +731,15 @@ export class WorldGenerator {
     });
   }
 
-  // Punto del borde del recinto en la dirección de la puerta (coordenadas locales de la fortaleza).
-  private fortressGateOnWall(f: FortressLayout, gate: Vec2): Vec2 {
-    const gx = gate.x - f.pos.x;
-    const gz = gate.z - f.pos.z;
-    const t = Math.min(f.width / 2 / Math.max(Math.abs(gx), 0.001), f.depth / 2 / Math.max(Math.abs(gz), 0.001));
-    return { x: gx * t, z: gz * t };
+  private courtyardBehindGate(f: FortressLayout, gate: Vec2): Vec2 {
+    const g = fortressGateOnWall(f, gate);
+    const len = Math.hypot(g.x, g.z) || 1;
+    return { x: f.pos.x + g.x - (g.x / len) * 4, z: f.pos.z + g.z - (g.z / len) * 4 };
+  }
+
+  // Las puertas se levantan de noche mientras sale el ejército.
+  public setFortressGatesOpen(open: boolean): void {
+    this.fortressGatesOpen = open;
   }
 
   // Fortaleza enemiga: recinto amurallado con torres, torreón central y una abertura por cada ruta.
@@ -753,7 +764,7 @@ export class WorldGenerator {
       flatShading: true,
     });
     const groundAt = (lx: number, lz: number) => groundHeightAt(f.pos.x + lx, f.pos.z + lz, this.biomeId);
-    const gates = this.layout.portals.map((p) => this.fortressGateOnWall(f, p.pos));
+    const gates = fortressGates(this.layout);
     const hw = f.width / 2;
     const hd = f.depth / 2;
 
@@ -817,6 +828,23 @@ export class WorldGenerator {
       addTower(g.x - ax, g.z - az, 2.1, 7.5);
       addTower(g.x + ax, g.z + az, 2.1, 7.5);
       const out = Math.atan2(g.x, g.z);
+      // Rastrillo: barras con travesaños, a lo ancho de la abertura.
+      const portcullis = new THREE.Group();
+      for (let k = -3; k <= 3; k++) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.28, 4.6, 0.28), darkMat);
+        bar.position.set(k * 1.0, 2.3, 0);
+        portcullis.add(bar);
+      }
+      for (const h of [1.0, 2.4, 3.8]) {
+        const cross = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.24, 0.34), darkMat);
+        cross.position.y = h;
+        portcullis.add(cross);
+      }
+      portcullis.position.set(g.x, groundAt(g.x, g.z), g.z);
+      portcullis.rotation.y = onSideX ? Math.PI / 2 : 0;
+      portcullis.userData.closedY = portcullis.position.y;
+      group.add(portcullis);
+      this.fortressPortcullis.push(portcullis);
       const banner = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 3.6), bannerMat);
       banner.position.set(g.x, groundAt(g.x, g.z) + 5.6, g.z);
       banner.rotation.y = out;
@@ -2085,6 +2113,11 @@ export class WorldGenerator {
           }
           p.pathDots.instanceMatrix.needsUpdate = true;
         }
+      }
+
+      for (const door of this.fortressPortcullis) {
+        const goal = (door.userData.closedY as number) + (this.fortressGatesOpen ? 4.4 : 0);
+        door.position.y += (goal - door.position.y) * Math.min(1, dt * 2.5);
       }
 
       for (let i = 0; i < this.fortressFlames.length; i++) {

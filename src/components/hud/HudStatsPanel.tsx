@@ -208,7 +208,7 @@ export function HudStatsPanel({
           }}
           title={
             hud.pendingCrowns > 0
-              ? `Abrir Armería (T) · +${hud.pendingCrowns} coronas provisionales (sobrevive la noche para asegurarlas)`
+              ? `Abrir Armería (T) · +${hud.pendingCrowns} coronas provisionales (gana la batalla para asegurarlas)`
               : 'Abrir Armería / Tienda al instante (Tecla T)'
           }
           className="flex items-center gap-1 rounded bg-[#272013] hover:bg-[#3a2f1a] border border-[#d6b370]/35 px-1.5 py-0.5 sm:px-2 sm:py-1 text-[11px] font-bold text-[#fbbf24] cursor-pointer"

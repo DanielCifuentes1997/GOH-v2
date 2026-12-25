@@ -611,6 +611,8 @@ export interface PortalLayout {
   index: number;
   pos: Vec2;
   waypoints: Vec2[];
+  // Punto de la ruta donde el ejército se reúne y se forma antes de avanzar.
+  musterIndex?: number;
 }
 
 export interface FortressLayout {
@@ -697,6 +699,8 @@ export interface DayCheckpoint {
   pendingLordChoices?: LordUpgradeId[];
   queuedLordLevelUps?: number;
   weatherId?: WeatherId;
+  // La batalla de ese día es de noche (true) o de día.
+  battleAtNight?: boolean;
   eventSuppliesBonus?: number;
   eventHeroMaxHpBonus?: number;
   eventAllyDamageBonus?: number;
@@ -827,7 +831,7 @@ export interface MinimapSnapshot {
   holdFlag?: Vec2 | null;
   // Solo en un mapa con forma propia: costa real y fortaleza enemiga (coordenadas del mundo).
   coast?: Vec2[];
-  fortress?: { x: number; z: number; width: number; depth: number };
+  fortress?: { x: number; z: number; width: number; depth: number; archerRange: number };
   // Fiordos (agua que entra en la isla) y puentes que los cruzan.
   waterways?: Array<{ pts: Vec2[]; width: number }>;
   bridges?: Array<{ a: Vec2; b: Vec2; width: number }>;
@@ -895,6 +899,7 @@ export interface HudSnapshot {
   missions: MissionProgressItem[];
   enemiesRemaining: number;
   incomingSummary: IncomingWaveSummaryItem[];
+  battleAtNight: boolean;
   adaptationNotice: string | null;
   equippedWeapon: WeaponId;
   specialCooldown: number;

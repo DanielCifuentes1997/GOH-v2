@@ -148,7 +148,7 @@ const ROUTES: PortalLayout[] = [
     { x: -40, z: -205 },
     { x: -10, z: -85 },
     { x: -4, z: -24 },
-  ]),
+  ], { x: -40, z: -205 }),
   route('r_west', 1, [
     { x: -150, z: -400 },
     { x: -255, z: -372 },
@@ -157,7 +157,7 @@ const ROUTES: PortalLayout[] = [
     { x: -175, z: -170 },
     { x: -130, z: -70 },
     { x: -30, z: -14 },
-  ]),
+  ], { x: -235, z: -230 }),
   route('r_east', 2, [
     { x: 40, z: -385 },
     { x: 100, z: -375 },
@@ -167,7 +167,7 @@ const ROUTES: PortalLayout[] = [
     { x: 170, z: -70 },
     { x: 80, z: -30 },
     { x: 26, z: -14 },
-  ]),
+  ], { x: 170, z: -185 }),
 ];
 
 export function buildFiordoLayout(): BiomeMapLayout {

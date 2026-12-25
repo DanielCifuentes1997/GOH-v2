@@ -434,7 +434,7 @@ export const DAWN_EVENTS: DawnEventConfig[] = [
     title: 'Presagio en el Horizonte',
     tag: 'Evento Climático',
     flavor:
-      'Los vigías anuncian un cambio brusco en los cielos del reino. Puedes preparar tus tácticas y rituales antes de la noche.',
+      'Los vigías anuncian un cambio brusco en los cielos del reino. Puedes preparar tus tácticas y rituales antes de la batalla.',
     options: [
       {
         id: 'invoke_dawn',

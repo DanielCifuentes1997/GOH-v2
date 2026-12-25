@@ -4,6 +4,7 @@ import { BIOMES, BUILDINGS, getBiomeMapLayout, getDangerRings, getMissions } fro
 import { getWorldShape } from './maps';
 import { chamberOutline } from './maps/caveSystem';
 import { coastOutline } from './maps/worldShape';
+import { FORTRESS_ARCHERS } from './FortressArchers';
 import type { EnemyManager } from './EnemyManager';
 import { countRemainingChestGuardians, getControlKeyLabels, getFoundationCost } from './rules';
 import type {
@@ -31,7 +32,7 @@ const caveMapCache = new Map<string, NonNullable<MinimapSnapshot['caveMap']>>();
 
 interface ShapedMinimapStatic {
   coast: Vec2[];
-  fortress?: { x: number; z: number; width: number; depth: number };
+  fortress?: MinimapSnapshot['fortress'];
   waterways?: MinimapSnapshot['waterways'];
   bridges?: MinimapSnapshot['bridges'];
   lavaways?: MinimapSnapshot['lavaways'];
@@ -48,7 +49,7 @@ function getShapedMinimapStatic(biomeId: BiomeId): ShapedMinimapStatic | null {
       const f = getBiomeMapLayout(biomeId).fortress;
       shapedMinimapCache.set(biomeId, {
         coast: coastOutline(shape, 96),
-        fortress: f ? { x: f.pos.x, z: f.pos.z, width: f.width, depth: f.depth } : undefined,
+        fortress: f ? { x: f.pos.x, z: f.pos.z, width: f.width, depth: f.depth, archerRange: FORTRESS_ARCHERS.range } : undefined,
         waterways: shape.channels,
         bridges: shape.bridges?.map((b) => ({ a: b.a, b: b.b, width: b.width })),
         lavaways: shape.lavaRivers,
@@ -188,7 +189,7 @@ export function getNearbyInteractHint(ctx: InteractHintContext): string | null {
     case 'caveEntrance': {
       const layout = target.cave.layout;
       if (ctx.night < layout.unlockNight) {
-        return `${layout.name} (Se desbloquea en Noche ${layout.unlockNight})`;
+        return `${layout.name} (Se desbloquea el Día ${layout.unlockNight})`;
       }
       return `[${ik}] Entrar a ${layout.name} (${layout.difficultyLabel})`;
     }
@@ -225,7 +226,7 @@ export function buildMissionSnapshot(
     if (completed) {
       progressText = 'Completada y recompensada';
     } else if (!unlocked) {
-      progressText = `Se desbloquea en Noche ${m.unlockNight}`;
+      progressText = `Se desbloquea el Día ${m.unlockNight}`;
     } else if (m.targetKind === 'chest' || m.targetKind === 'camp_clear') {
       progressText = 'Pendiente: Abre el cofre custodiado';
     } else {
@@ -267,7 +268,7 @@ export function buildBoatOptions(
       difficultyLabel: 'Base',
       description: glide
         ? 'El Portal del Culto te deja junto al castillo, con tu escuadrón.'
-        : 'Regresa al bastión principal para fortificar antes de la noche.',
+        : 'Regresa al bastión principal para fortificar antes de la batalla.',
       unlockNight: 1,
       unlocked: true,
       isHome: true,

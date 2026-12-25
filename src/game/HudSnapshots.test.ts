@@ -129,7 +129,7 @@ test('las misiones muestran bloqueo por noche, completadas y progreso pendiente'
   assert.equal(done.progressText, 'Completada y recompensada');
   const pending = snapshot.find((m) => m.id === locked.id)!;
   assert.equal(pending.unlocked, false);
-  assert.equal(pending.progressText, `Se desbloquea en Noche ${locked.unlockNight}`);
+  assert.equal(pending.progressText, `Se desbloquea el Día ${locked.unlockNight}`);
   assert.equal(snapshot.length, MISSIONS.length);
 });
 

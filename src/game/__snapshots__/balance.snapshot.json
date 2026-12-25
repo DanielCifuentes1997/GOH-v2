@@ -252,7 +252,7 @@
       "emerald": {
         "id": "emerald",
         "name": "Isla Esmeralda",
-        "subtitle": "Clanes del Colmillo · 5 Noches",
+        "subtitle": "Clanes del Colmillo · 5 Días",
         "factionId": "fang_clans",
         "nights": 5,
         "bossType": "boss_golem",
@@ -289,7 +289,7 @@
       "fjord": {
         "id": "fjord",
         "name": "Fiordo Helado",
-        "subtitle": "Legión de Hierro · 6 Noches",
+        "subtitle": "Legión de Hierro · 6 Días",
         "factionId": "iron_legion",
         "nights": 6,
         "bossType": "boss_titan",
@@ -326,7 +326,7 @@
       "crater": {
         "id": "crater",
         "name": "Cráter Ceniza",
-        "subtitle": "Culto de la Ceniza · 7 Noches",
+        "subtitle": "Culto de la Ceniza · 7 Días",
         "factionId": "ash_cult",
         "nights": 7,
         "bossType": "boss_obsidian",
@@ -1577,7 +1577,7 @@
       {
         "id": "m_island_smuggler",
         "title": "Expedición: Isla del Contrabandista",
-        "description": "Zarpa desde el puerto sur (Noche 2+) hacia la inmensa isla corsaria y conquista todos sus cofres.",
+        "description": "Zarpa desde el puerto sur (Día 2+) hacia la inmensa isla corsaria y conquista todos sus cofres.",
         "unlockNight": 2,
         "locationLabel": "Barco · Isla del Contrabandista",
         "targetKind": "island_clear",
@@ -1588,7 +1588,7 @@
       {
         "id": "m_cave_deep",
         "title": "Purga de la Fosa Profunda",
-        "description": "Desde Noche 3, lleva ejército combinado a la Fosa Profunda en el Este y derrota a su Titán.",
+        "description": "Desde el Día 3, lleva ejército combinado a la Fosa Profunda en el Este y derrota a su Titán.",
         "unlockNight": 3,
         "locationLabel": "Cueva · Fosa Profunda",
         "targetKind": "cave_clear",
@@ -1610,7 +1610,7 @@
       {
         "id": "m_cave_abyss",
         "title": "Cámara del Soberano Oscuro",
-        "description": "Desde Noche 4, incursiona en la colosal caverna abisal del borde sur-oeste y elimina a sus guardianes.",
+        "description": "Desde el Día 4, incursiona en la colosal caverna abisal del borde sur-oeste y elimina a sus guardianes.",
         "unlockNight": 4,
         "locationLabel": "Cueva · Dominios Oscuros",
         "targetKind": "cave_clear",
@@ -1621,7 +1621,7 @@
       {
         "id": "m_island_relic",
         "title": "Conquista de la Isla de la Reliquia",
-        "description": "Navega desde Noche 4 hacia la gran isla ancestral, vence a su Emperador y domina sus campamentos.",
+        "description": "Navega desde el Día 4 hacia la gran isla ancestral, vence a su Emperador y domina sus campamentos.",
         "unlockNight": 4,
         "locationLabel": "Barco · Isla de la Reliquia",
         "targetKind": "island_clear",
@@ -1987,7 +1987,7 @@
         "id": "sky_omen",
         "title": "Presagio en el Horizonte",
         "tag": "Evento Climático",
-        "flavor": "Los vigías anuncian un cambio brusco en los cielos del reino. Puedes preparar tus tácticas y rituales antes de la noche.",
+        "flavor": "Los vigías anuncian un cambio brusco en los cielos del reino. Puedes preparar tus tácticas y rituales antes de la batalla.",
         "options": [
           {
             "id": "invoke_dawn",
@@ -4887,7 +4887,8 @@
               "x": 0,
               "z": 0
             }
-          ]
+          ],
+          "musterIndex": 2
         },
         {
           "id": "r_west",
@@ -4925,7 +4926,8 @@
               "x": 0,
               "z": 0
             }
-          ]
+          ],
+          "musterIndex": 2
         },
         {
           "id": "r_east",
@@ -4967,7 +4969,8 @@
               "x": 0,
               "z": 0
             }
-          ]
+          ],
+          "musterIndex": 3
         }
       ],
       "fortress": {
@@ -8113,7 +8116,8 @@
               "x": 0,
               "z": 0
             }
-          ]
+          ],
+          "musterIndex": 2
         },
         {
           "id": "r_west",
@@ -8159,7 +8163,8 @@
               "x": 0,
               "z": 0
             }
-          ]
+          ],
+          "musterIndex": 4
         },
         {
           "id": "r_east",
@@ -8209,7 +8214,8 @@
               "x": 0,
               "z": 0
             }
-          ]
+          ],
+          "musterIndex": 5
         }
       ],
       "fortress": {
@@ -12198,7 +12204,7 @@
             },
             {
               "x": 0,
-              "z": -205
+              "z": -225
             },
             {
               "x": 0,
@@ -12212,31 +12218,220 @@
               "x": 0,
               "z": 0
             }
-          ]
+          ],
+          "musterIndex": 50
         },
         {
           "id": "r_west",
           "index": 1,
           "pos": {
-            "x": -27,
-            "z": -399
+            "x": 0,
+            "z": -373
           },
           "waypoints": [
             {
-              "x": -27,
-              "z": -399
+              "x": 0,
+              "z": -373
             },
             {
-              "x": -100,
-              "z": -395
+              "x": 0,
+              "z": -350
             },
             {
-              "x": -150,
-              "z": -330
+              "x": -8,
+              "z": -349.2
             },
             {
-              "x": -195,
-              "z": -255
+              "x": -16.2,
+              "z": -349.4
+            },
+            {
+              "x": -24.5,
+              "z": -350.8
+            },
+            {
+              "x": -32.7,
+              "z": -353.3
+            },
+            {
+              "x": -40.6,
+              "z": -357
+            },
+            {
+              "x": -48.2,
+              "z": -361.8
+            },
+            {
+              "x": -55.1,
+              "z": -367.7
+            },
+            {
+              "x": -61.3,
+              "z": -374.6
+            },
+            {
+              "x": -66.7,
+              "z": -382.4
+            },
+            {
+              "x": -71,
+              "z": -391
+            },
+            {
+              "x": -74.3,
+              "z": -400.2
+            },
+            {
+              "x": -76.2,
+              "z": -410
+            },
+            {
+              "x": -76.9,
+              "z": -420.1
+            },
+            {
+              "x": -76.3,
+              "z": -430.4
+            },
+            {
+              "x": -74.2,
+              "z": -440.7
+            },
+            {
+              "x": -70.7,
+              "z": -450.8
+            },
+            {
+              "x": -65.9,
+              "z": -460.5
+            },
+            {
+              "x": -59.7,
+              "z": -469.7
+            },
+            {
+              "x": -52.2,
+              "z": -478
+            },
+            {
+              "x": -43.5,
+              "z": -485.4
+            },
+            {
+              "x": -33.8,
+              "z": -491.7
+            },
+            {
+              "x": -23.2,
+              "z": -496.7
+            },
+            {
+              "x": -11.9,
+              "z": -500.4
+            },
+            {
+              "x": 0,
+              "z": -502.5
+            },
+            {
+              "x": 12.3,
+              "z": -503.1
+            },
+            {
+              "x": 24.6,
+              "z": -502
+            },
+            {
+              "x": 37,
+              "z": -499.2
+            },
+            {
+              "x": 49,
+              "z": -494.8
+            },
+            {
+              "x": 60.4,
+              "z": -488.8
+            },
+            {
+              "x": 71.2,
+              "z": -481.2
+            },
+            {
+              "x": 80.9,
+              "z": -472.1
+            },
+            {
+              "x": 89.5,
+              "z": -461.7
+            },
+            {
+              "x": 96.7,
+              "z": -450.1
+            },
+            {
+              "x": 102.4,
+              "z": -437.4
+            },
+            {
+              "x": 106.5,
+              "z": -424
+            },
+            {
+              "x": 108.8,
+              "z": -410
+            },
+            {
+              "x": 109.2,
+              "z": -395.6
+            },
+            {
+              "x": 107.7,
+              "z": -381.2
+            },
+            {
+              "x": 104.2,
+              "z": -366.8
+            },
+            {
+              "x": 98.9,
+              "z": -352.9
+            },
+            {
+              "x": 91.6,
+              "z": -339.7
+            },
+            {
+              "x": 82.6,
+              "z": -327.4
+            },
+            {
+              "x": 72,
+              "z": -316.2
+            },
+            {
+              "x": 59.8,
+              "z": -306.4
+            },
+            {
+              "x": 46.3,
+              "z": -298.3
+            },
+            {
+              "x": 31.7,
+              "z": -291.9
+            },
+            {
+              "x": 16.1,
+              "z": -287.4
+            },
+            {
+              "x": 0,
+              "z": -285
+            },
+            {
+              "x": -55,
+              "z": -225
             },
             {
               "x": -150,
@@ -12254,31 +12449,220 @@
               "x": 0,
               "z": 0
             }
-          ]
+          ],
+          "musterIndex": 50
         },
         {
           "id": "r_east",
           "index": 2,
           "pos": {
-            "x": 27,
-            "z": -399
+            "x": 0,
+            "z": -373
           },
           "waypoints": [
             {
-              "x": 27,
-              "z": -399
+              "x": 0,
+              "z": -373
             },
             {
-              "x": 100,
-              "z": -395
+              "x": 0,
+              "z": -350
             },
             {
-              "x": 150,
-              "z": -330
+              "x": -8,
+              "z": -349.2
             },
             {
-              "x": 195,
-              "z": -255
+              "x": -16.2,
+              "z": -349.4
+            },
+            {
+              "x": -24.5,
+              "z": -350.8
+            },
+            {
+              "x": -32.7,
+              "z": -353.3
+            },
+            {
+              "x": -40.6,
+              "z": -357
+            },
+            {
+              "x": -48.2,
+              "z": -361.8
+            },
+            {
+              "x": -55.1,
+              "z": -367.7
+            },
+            {
+              "x": -61.3,
+              "z": -374.6
+            },
+            {
+              "x": -66.7,
+              "z": -382.4
+            },
+            {
+              "x": -71,
+              "z": -391
+            },
+            {
+              "x": -74.3,
+              "z": -400.2
+            },
+            {
+              "x": -76.2,
+              "z": -410
+            },
+            {
+              "x": -76.9,
+              "z": -420.1
+            },
+            {
+              "x": -76.3,
+              "z": -430.4
+            },
+            {
+              "x": -74.2,
+              "z": -440.7
+            },
+            {
+              "x": -70.7,
+              "z": -450.8
+            },
+            {
+              "x": -65.9,
+              "z": -460.5
+            },
+            {
+              "x": -59.7,
+              "z": -469.7
+            },
+            {
+              "x": -52.2,
+              "z": -478
+            },
+            {
+              "x": -43.5,
+              "z": -485.4
+            },
+            {
+              "x": -33.8,
+              "z": -491.7
+            },
+            {
+              "x": -23.2,
+              "z": -496.7
+            },
+            {
+              "x": -11.9,
+              "z": -500.4
+            },
+            {
+              "x": 0,
+              "z": -502.5
+            },
+            {
+              "x": 12.3,
+              "z": -503.1
+            },
+            {
+              "x": 24.6,
+              "z": -502
+            },
+            {
+              "x": 37,
+              "z": -499.2
+            },
+            {
+              "x": 49,
+              "z": -494.8
+            },
+            {
+              "x": 60.4,
+              "z": -488.8
+            },
+            {
+              "x": 71.2,
+              "z": -481.2
+            },
+            {
+              "x": 80.9,
+              "z": -472.1
+            },
+            {
+              "x": 89.5,
+              "z": -461.7
+            },
+            {
+              "x": 96.7,
+              "z": -450.1
+            },
+            {
+              "x": 102.4,
+              "z": -437.4
+            },
+            {
+              "x": 106.5,
+              "z": -424
+            },
+            {
+              "x": 108.8,
+              "z": -410
+            },
+            {
+              "x": 109.2,
+              "z": -395.6
+            },
+            {
+              "x": 107.7,
+              "z": -381.2
+            },
+            {
+              "x": 104.2,
+              "z": -366.8
+            },
+            {
+              "x": 98.9,
+              "z": -352.9
+            },
+            {
+              "x": 91.6,
+              "z": -339.7
+            },
+            {
+              "x": 82.6,
+              "z": -327.4
+            },
+            {
+              "x": 72,
+              "z": -316.2
+            },
+            {
+              "x": 59.8,
+              "z": -306.4
+            },
+            {
+              "x": 46.3,
+              "z": -298.3
+            },
+            {
+              "x": 31.7,
+              "z": -291.9
+            },
+            {
+              "x": 16.1,
+              "z": -287.4
+            },
+            {
+              "x": 0,
+              "z": -285
+            },
+            {
+              "x": 55,
+              "z": -225
             },
             {
               "x": 150,
@@ -12296,7 +12680,8 @@
               "x": 0,
               "z": 0
             }
-          ]
+          ],
+          "musterIndex": 50
         }
       ],
       "fortress": {

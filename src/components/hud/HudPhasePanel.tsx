@@ -41,7 +41,7 @@ export function HudPhasePanel({
     <div className="flex flex-col items-center gap-1.5 sm:gap-2 w-full sm:w-auto max-w-[560px] order-1 sm:order-2">
       <div className="goh-panel-soft pointer-events-auto rounded-xl px-2.5 py-1.5 sm:px-4 sm:py-2 w-full sm:w-auto flex items-center justify-between sm:justify-center gap-2 sm:gap-3">
         <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-          {hud.phase === 'night' ? (
+          {hud.phase === 'night' && hud.battleAtNight ? (
             <Moon className="w-4 h-4 text-[#93c5fd] shrink-0" aria-hidden="true" />
           ) : (
             <Sun className="w-4 h-4 text-[#facc15] shrink-0" aria-hidden="true" />
@@ -57,7 +57,7 @@ export function HudPhasePanel({
               `AMANECER ${hud.night}`
             ) : (
               <>
-                NOCHE {hud.night}
+                BATALLA {hud.night}
                 {hud.isInfinite ? '' : `/${hud.totalNights}`} · {hud.enemiesRemaining}
               </>
             )}
@@ -178,7 +178,9 @@ export function HudPhasePanel({
           <div className="hidden sm:flex flex-col items-center gap-1">
             <div className="rounded-md bg-[#0e131b]/88 border border-[#d6b370]/22 px-3 py-1 text-[11px] text-[#f3ead8] text-center flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5">
               <span>
-                <span className="text-[#fca5a5] font-semibold">Próxima horda: </span>
+                <span className="text-[#fca5a5] font-semibold">
+                  Atacan {hud.battleAtNight ? 'de noche' : 'de día'}:{' '}
+                </span>
                 {hud.incomingSummary.map((item, idx) => (
                   <span key={item.type}>
                     {idx > 0 && <span aria-hidden="true"> · </span>}

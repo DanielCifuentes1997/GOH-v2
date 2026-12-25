@@ -67,7 +67,7 @@ const ROUTES: PortalLayout[] = [
     { x: -120, z: -140 },
     { x: -60, z: -60 },
     { x: -24, z: -22 },
-  ]),
+  ], { x: -120, z: -140 }),
   // El oeste baja por el lado de adentro de los campamentos del oeste y pasa al norte del Vado del Sur;
   // el este pasa entre el Paso de la Meseta y el Campamento del Barranco, y entre las Colinas del Este y la Cantera.
   route('r_west', 1, [
@@ -76,7 +76,7 @@ const ROUTES: PortalLayout[] = [
     { x: -250, z: -40 },
     { x: -200, z: 20 },
     { x: -40, z: 24 },
-  ]),
+  ], { x: -262, z: -130 }),
   route('r_east', 2, [
     { x: -120, z: -335 },
     { x: -40, z: -320 },
@@ -84,7 +84,7 @@ const ROUTES: PortalLayout[] = [
     { x: 80, z: -200 },
     { x: 50, z: -110 },
     { x: 34, z: -24 },
-  ]),
+  ], { x: -40, z: -230 }),
 ];
 
 export function buildEsmeraldaLayout(): BiomeMapLayout {

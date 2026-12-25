@@ -454,7 +454,7 @@ export function DesktopActionBar({
             }`}
           >
             <Bell className="w-4 h-4" aria-hidden="true" />
-            <span>Noche [{kl.night}]</span>
+            <span>Batalla [{kl.night}]</span>
           </button>
         )}
 

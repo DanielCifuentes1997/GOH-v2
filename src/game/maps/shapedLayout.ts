@@ -3,6 +3,7 @@ import type { CaveEntranceLayout, FortressLayout, OuterZoneLayout, PortalLayout,
 // Utilidades para armar un mapa propio a partir de los campamentos y cuevas compartidos.
 
 // Rutas de ataque: salen por la puerta de la fortaleza que mira al primer punto y terminan en el castillo.
+// `muster` es el punto de la ruta donde el ejército se forma.
 export function fortressRoute(fortress: FortressLayout) {
   const gateToward = (first: Vec2): Vec2 => {
     const f = fortress.pos;
@@ -11,9 +12,12 @@ export function fortressRoute(fortress: FortressLayout) {
     const len = Math.hypot(dx, dz) || 1;
     return { x: Math.round(f.x + (dx / len) * 27), z: Math.round(f.z + (dz / len) * 27) };
   };
-  return (id: string, index: number, path: Vec2[]): PortalLayout => {
+  return (id: string, index: number, path: Vec2[], muster: Vec2): PortalLayout => {
     const gate = gateToward(path[0]);
-    return { id, index, pos: gate, waypoints: [gate, ...path, { x: 0, z: 0 }] };
+    const waypoints = [gate, ...path, { x: 0, z: 0 }];
+    const musterIndex = waypoints.findIndex((p) => p.x === muster.x && p.z === muster.z);
+    if (musterIndex < 0) throw new Error(`La ruta ${id} no pasa por su punto de reunión`);
+    return { id, index, pos: gate, waypoints, musterIndex };
   };
 }
 

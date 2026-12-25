@@ -2023,7 +2023,7 @@ export function getControlKeyLabels(scheme: ControlScheme): ControlKeyLabels {
         wall: 'U',
       },
       summaryLine:
-        'Flechas Mover · A Atacar · S/Esp Especial · D Dash · F Comandante · E/X/H/J Escolta · U Muralla · Q/W Cimientos · C Interactuar · Z Ejército · G Guía · K Noche',
+        'Flechas Mover · A Atacar · S/Esp Especial · D Dash · F Comandante · E/X/H/J Escolta · U Muralla · Q/W Cimientos · C Interactuar · Z Ejército · G Guía · K Batalla',
     };
   }
 
@@ -2053,7 +2053,7 @@ export function getControlKeyLabels(scheme: ControlScheme): ControlKeyLabels {
       wall: 'U',
     },
     summaryLine:
-      'WASD Mover · Clic/J Atacar · Esp Dash · Q Especial · R Comandante · E Interactuar · B Cimiento · Z/X/C/V Escolta · U Muralla · Tab Ejército · G Guía · N Noche',
+      'WASD Mover · Clic/J Atacar · Esp Dash · Q Especial · R Comandante · E Interactuar · B Cimiento · Z/X/C/V Escolta · U Muralla · Tab Ejército · G Guía · N Batalla',
   };
 }
 

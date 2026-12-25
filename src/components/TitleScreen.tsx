@@ -526,7 +526,7 @@ export function TitleScreen({
         </span>
         {save.bestInfiniteNight > 0 && (
           <span className="font-mono-num rounded-md bg-[#0e131b]/88 px-3 py-1.5 border border-[#d6b370]/24 text-[#f3d286]">
-            Récord Infinito: Noche {save.bestInfiniteNight}
+            Récord Infinito: Día {save.bestInfiniteNight}
           </span>
         )}
       </div>

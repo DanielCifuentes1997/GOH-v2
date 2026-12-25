@@ -183,6 +183,15 @@ export function MinimapCanvas({ data, compact = false }: MinimapCanvasProps) {
           ctx.lineWidth = 1.3;
           ctx.fillRect(fx, fy, f.width * scale, f.depth * scale);
           ctx.strokeRect(fx, fy, f.width * scale, f.depth * scale);
+          // Hasta dónde alcanzan los arqueros de las murallas
+          const reach = f.archerRange * scale;
+          ctx.beginPath();
+          ctx.roundRect(fx - reach, fy - reach, f.width * scale + reach * 2, f.depth * scale + reach * 2, reach);
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.14)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(248, 113, 113, 0.8)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
         }
       }
     }

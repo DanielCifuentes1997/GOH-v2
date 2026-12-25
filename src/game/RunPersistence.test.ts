@@ -75,6 +75,7 @@ test('una partida antigua sin datos de comandante, reliquias ni Señor carga con
     pendingLordChoices: [],
     queuedLordLevelUps: 0,
     weatherId: 'clear',
+    battleAtNight: true,
     eventBonuses: { supplies: 0, heroMaxHp: 0, allyDamage: 0, allyHp: 0, towerDamage: 0 },
     nextWaveHpReduction: 0,
     pendingCrowns: 0,
@@ -127,4 +128,9 @@ test('exportar y restaurar los edificios del día deja la aldea igual', () => {
   assert.equal(restored.castleHp, 700);
   assert.equal(restored.squadOrder, 'charge');
   assert.equal(restored.getAllAliveSoldiers().length, original.getAllAliveSoldiers().length);
+});
+
+test('al reintentar o continuar, la batalla sigue siendo de día o de noche como se anunció', () => {
+  assert.equal(readRunProgress(dayCheckpoint({ battleAtNight: false }), 'aldric').battleAtNight, false);
+  assert.equal(readRunProgress(dayCheckpoint({ battleAtNight: true }), 'aldric').battleAtNight, true);
 });

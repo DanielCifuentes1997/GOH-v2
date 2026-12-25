@@ -57,6 +57,7 @@ export interface RunProgress {
   pendingLordChoices: LordUpgradeId[];
   queuedLordLevelUps: number;
   weatherId: WeatherId;
+  battleAtNight: boolean;
   eventBonuses: Phase4EventAccumulatedBonuses;
   nextWaveHpReduction: number;
   pendingCrowns: number;
@@ -75,6 +76,7 @@ export function readRunProgress(saved: DayCheckpoint, fallbackCommanderId: Comma
     pendingLordChoices: saved.pendingLordChoices ? [...saved.pendingLordChoices] : [],
     queuedLordLevelUps: saved.queuedLordLevelUps ?? 0,
     weatherId: saved.weatherId ?? 'clear',
+    battleAtNight: saved.battleAtNight ?? true,
     eventBonuses: {
       supplies: saved.eventSuppliesBonus ?? 0,
       heroMaxHp: saved.eventHeroMaxHpBonus ?? 0,

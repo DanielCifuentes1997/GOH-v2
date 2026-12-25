@@ -181,26 +181,22 @@ export const CRATER_RETURN_POINT: Vec2 = { x: 0, z: 46 };
 
 const route = fortressRoute(CRATER_FORTRESS);
 
-// El centro baja por el camino en espiral completo y cruza los ríos por sus puentes.
-// El oeste y el este bajan por las laderas, cada uno por su lado.
+// Todos bajan por el camino en espiral completo y cruzan los ríos por sus puentes. Al pie del volcán
+// cada ejército se forma en el campo de batalla y ataca por su lado.
 const ROUTES: PortalLayout[] = [
-  route('r_center', 0, [...SPIRAL_DOWN, { x: 0, z: -205 }, { x: 0, z: -100 }, { x: -4, z: -24 }]),
-  route('r_west', 1, [
-    { x: -100, z: -395 },
-    { x: -150, z: -330 },
-    { x: -195, z: -255 },
-    { x: -150, z: -150 },
-    { x: -95, z: -60 },
-    { x: -30, z: -14 },
-  ]),
-  route('r_east', 2, [
-    { x: 100, z: -395 },
-    { x: 150, z: -330 },
-    { x: 195, z: -255 },
-    { x: 150, z: -150 },
-    { x: 95, z: -60 },
-    { x: 26, z: -14 },
-  ]),
+  route('r_center', 0, [...SPIRAL_DOWN, { x: 0, z: -225 }, { x: 0, z: -100 }, { x: -4, z: -24 }], { x: 0, z: -225 }),
+  route(
+    'r_west',
+    1,
+    [...SPIRAL_DOWN, { x: -55, z: -225 }, { x: -150, z: -150 }, { x: -95, z: -60 }, { x: -30, z: -14 }],
+    { x: -55, z: -225 },
+  ),
+  route(
+    'r_east',
+    2,
+    [...SPIRAL_DOWN, { x: 55, z: -225 }, { x: 150, z: -150 }, { x: 95, z: -60 }, { x: 26, z: -14 }],
+    { x: 55, z: -225 },
+  ),
 ];
 
 // Una isla copia a otra con sus propios ids y nombres; la rotación lleva su muelle hacia el volcán.

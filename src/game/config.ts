@@ -307,7 +307,7 @@ export const BIOMES: Record<BiomeId, BiomeConfig> = {
   emerald: {
     id: 'emerald',
     name: 'Isla Esmeralda',
-    subtitle: 'Clanes del Colmillo · 5 Noches',
+    subtitle: 'Clanes del Colmillo · 5 Días',
     factionId: 'fang_clans',
     nights: 5,
     bossType: 'boss_golem',
@@ -345,7 +345,7 @@ export const BIOMES: Record<BiomeId, BiomeConfig> = {
   fjord: {
     id: 'fjord',
     name: 'Fiordo Helado',
-    subtitle: 'Legión de Hierro · 6 Noches',
+    subtitle: 'Legión de Hierro · 6 Días',
     factionId: 'iron_legion',
     nights: 6,
     bossType: 'boss_titan',
@@ -383,7 +383,7 @@ export const BIOMES: Record<BiomeId, BiomeConfig> = {
   crater: {
     id: 'crater',
     name: 'Cráter Ceniza',
-    subtitle: 'Culto de la Ceniza · 7 Noches',
+    subtitle: 'Culto de la Ceniza · 7 Días',
     factionId: 'ash_cult',
     nights: 7,
     bossType: 'boss_obsidian',
@@ -1365,7 +1365,7 @@ export const MISSIONS: MissionDefinition[] = [
   {
     id: 'm_island_smuggler',
     title: 'Expedición: Isla del Contrabandista',
-    description: 'Zarpa desde el puerto sur (Noche 2+) hacia la inmensa isla corsaria y conquista todos sus cofres.',
+    description: 'Zarpa desde el puerto sur (Día 2+) hacia la inmensa isla corsaria y conquista todos sus cofres.',
     unlockNight: 2,
     locationLabel: 'Barco · Isla del Contrabandista',
     targetKind: 'island_clear',
@@ -1376,7 +1376,7 @@ export const MISSIONS: MissionDefinition[] = [
   {
     id: 'm_cave_deep',
     title: 'Purga de la Fosa Profunda',
-    description: 'Desde Noche 3, lleva ejército combinado a la Fosa Profunda en el Este y derrota a su Titán.',
+    description: 'Desde el Día 3, lleva ejército combinado a la Fosa Profunda en el Este y derrota a su Titán.',
     unlockNight: 3,
     locationLabel: 'Cueva · Fosa Profunda',
     targetKind: 'cave_clear',
@@ -1398,7 +1398,7 @@ export const MISSIONS: MissionDefinition[] = [
   {
     id: 'm_cave_abyss',
     title: 'Cámara del Soberano Oscuro',
-    description: 'Desde Noche 4, incursiona en la colosal caverna abisal del borde sur-oeste y elimina a sus guardianes.',
+    description: 'Desde el Día 4, incursiona en la colosal caverna abisal del borde sur-oeste y elimina a sus guardianes.',
     unlockNight: 4,
     locationLabel: 'Cueva · Dominios Oscuros',
     targetKind: 'cave_clear',
@@ -1409,7 +1409,7 @@ export const MISSIONS: MissionDefinition[] = [
   {
     id: 'm_island_relic',
     title: 'Conquista de la Isla de la Reliquia',
-    description: 'Navega desde Noche 4 hacia la gran isla ancestral, vence a su Emperador y domina sus campamentos.',
+    description: 'Navega desde el Día 4 hacia la gran isla ancestral, vence a su Emperador y domina sus campamentos.',
     unlockNight: 4,
     locationLabel: 'Barco · Isla de la Reliquia',
     targetKind: 'island_clear',
@@ -1444,13 +1444,13 @@ const ESMERALDA_MISSION_CHANGES: Record<string, Partial<MissionDefinition>> = {
   },
   m_cave_abyss: {
     title: 'Cámara del Soberano Oscuro',
-    description: 'Desde la Noche 3, entra a la cripta bajo las raíces del Pantano del Oeste y vence al Soberano Oscuro.',
+    description: 'Desde el Día 3, entra a la cripta bajo las raíces del Pantano del Oeste y vence al Soberano Oscuro.',
     unlockNight: 3,
     locationLabel: 'Cueva · Pantano del Oeste',
   },
   m_cave_north: {
     title: 'Incursión a la Gruta del Eco',
-    description: 'Desde la Noche 4, sube a la meseta del noroeste con tu ejército completo y limpia la Gruta del Eco, bajo la fortaleza enemiga.',
+    description: 'Desde el Día 4, sube a la meseta del noroeste con tu ejército completo y limpia la Gruta del Eco, bajo la fortaleza enemiga.',
     unlockNight: 4,
     locationLabel: 'Cueva · Meseta del Colmillo',
   },
@@ -1485,11 +1485,11 @@ const FIORDO_MISSION_CHANGES: Record<string, Partial<MissionDefinition>> = {
     locationLabel: 'Dominios Oscuros · Montes Nevados',
   },
   m_island_smuggler: {
-    description: 'Zarpa en el rompehielos desde el puerto del fiordo (Noche 2+) hacia la isla corsaria y conquista todos sus cofres.',
+    description: 'Zarpa en el rompehielos desde el puerto del fiordo (Día 2+) hacia la isla corsaria y conquista todos sus cofres.',
   },
   m_cave_deep: {
     title: 'Purga de la Grieta Azul',
-    description: 'Desde la Noche 3, baja a la grieta junto al Glaciar del Este y derrota al Guardián de la Grieta.',
+    description: 'Desde el Día 3, baja a la grieta junto al Glaciar del Este y derrota al Guardián de la Grieta.',
     locationLabel: 'Cueva · Glaciar del Este',
   },
   m_dark_citadel: {
@@ -1499,11 +1499,11 @@ const FIORDO_MISSION_CHANGES: Record<string, Partial<MissionDefinition>> = {
   },
   m_cave_abyss: {
     title: 'Corazón de la Cueva del Glaciar',
-    description: 'Desde la Noche 4, entra bajo el Glaciar del Oeste y destruye el Corazón de Hielo.',
+    description: 'Desde el Día 4, entra bajo el Glaciar del Oeste y destruye el Corazón de Hielo.',
     locationLabel: 'Cueva · Glaciar del Oeste',
   },
   m_island_relic: {
-    description: 'Navega en el rompehielos desde la Noche 4 hacia la gran isla ancestral, vence a su Emperador y domina sus campamentos.',
+    description: 'Navega en el rompehielos desde el Día 4 hacia la gran isla ancestral, vence a su Emperador y domina sus campamentos.',
   },
 };
 
@@ -1524,12 +1524,12 @@ const CRATER_MISSION_CHANGES: Record<string, Partial<MissionDefinition>> = {
     locationLabel: 'Dominios Oscuros · Noreste del Volcán',
   },
   m_island_smuggler: {
-    description: 'Sube al saliente del volcán y planea (Noche 2+) hasta la isla corsaria del este; conquista todos sus cofres.',
+    description: 'Sube al saliente del volcán y planea (Día 2+) hasta la isla corsaria del este; conquista todos sus cofres.',
     locationLabel: 'Planeador · Isla del Contrabandista',
   },
   m_cave_deep: {
     title: 'Purga del Tubo de Lava del Oeste',
-    description: 'Desde la Noche 3, baja al tubo de lava de la ladera oeste y derrota al Gólem de Basalto.',
+    description: 'Desde el Día 3, baja al tubo de lava de la ladera oeste y derrota al Gólem de Basalto.',
     locationLabel: 'Cueva · Ladera Oeste',
   },
   m_dark_citadel: {
@@ -1539,11 +1539,11 @@ const CRATER_MISSION_CHANGES: Record<string, Partial<MissionDefinition>> = {
   },
   m_cave_abyss: {
     title: 'El Río de Fuego',
-    description: 'Desde la Noche 4, entra al tubo de lava del este, cruza el río de fuego y vence a la Serpiente de Fuego.',
+    description: 'Desde el Día 4, entra al tubo de lava del este, cruza el río de fuego y vence a la Serpiente de Fuego.',
     locationLabel: 'Cueva · Ladera Este',
   },
   m_island_relic: {
-    description: 'Planea desde la Noche 4 hasta la gran isla ancestral del oeste, vence a su Emperador y domina sus campamentos.',
+    description: 'Planea desde el Día 4 hasta la gran isla ancestral del oeste, vence a su Emperador y domina sus campamentos.',
     locationLabel: 'Planeador · Isla de la Reliquia',
   },
 };
@@ -1552,7 +1552,7 @@ const CRATER_MISSION_CHANGES: Record<string, Partial<MissionDefinition>> = {
 const CRATER_ISLAND_MISSION: MissionDefinition = {
   id: 'm_island_ash',
   title: 'Conquista de la Isla de la Ceniza Negra',
-  description: 'Planea desde la Noche 5 hasta la isla del norte, vence al Sumo Sacerdote del Culto y toma sus reliquias.',
+  description: 'Planea desde el Día 5 hasta la isla del norte, vence al Sumo Sacerdote del Culto y toma sus reliquias.',
   unlockNight: 5,
   locationLabel: 'Planeador · Isla de la Ceniza Negra',
   targetKind: 'island_clear',
