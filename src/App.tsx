@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArmoryModal } from './components/ArmoryModal';
 import { BiomeModal } from './components/BiomeModal';
 import { CodexModal } from './components/CodexModal';
+import { FullMapModal } from './components/FullMapModal';
 import { GameHUD } from './components/GameHUD';
 import { ControlsModal, OutcomeModal, PauseModal, WelcomeIntroModal } from './components/Modals';
 import { LandscapeHintBanner, OfflineIndicator } from './components/MobileStatusOverlays';
@@ -14,6 +15,7 @@ import { CommanderModal, DawnEventModal, LordLevelUpModal } from './components/P
 import { TitleScreen } from './components/TitleScreen';
 import { TouchControls } from './components/TouchControls';
 import { DEFAULT_SAVE_DATA } from './game/config';
+import type { ViewArea } from './game/CameraRig';
 import { GameEngine } from './game/GameEngine';
 import type {
   AllyUnitType,
@@ -28,6 +30,7 @@ import type {
   SaveData,
   SquadOrder,
   UpgradeId,
+  Vec2,
   WeaponId,
 } from './game/types';
 
@@ -37,6 +40,7 @@ export default function App() {
 
   const [hud, setHud] = useState<HudSnapshot | null>(null);
   const [minimap, setMinimap] = useState<MinimapSnapshot | null>(null);
+  const [fullMap, setFullMap] = useState<MinimapSnapshot | null>(null);
   const [save, setSave] = useState<SaveData>(() => structuredClone(DEFAULT_SAVE_DATA));
   const [floatingNumbers, setFloatingNumbers] = useState<FloatingNumberItem[]>([]);
 
@@ -129,19 +133,43 @@ export default function App() {
     };
   }, [pushFloatingNumber]);
 
+  const closeMap = useCallback(() => {
+    engineRef.current?.closeFullMap();
+    setFullMap(null);
+  }, []);
+
+  const openMap = useCallback(() => {
+    const snapshot = engineRef.current?.openFullMap() ?? null;
+    if (snapshot) setMissionsOpen(false);
+    setFullMap(snapshot);
+  }, []);
+
+  const handleMapLook = useCallback((point: Vec2 | null, area: ViewArea) => {
+    engineRef.current?.lookAtMapPoint(point, area);
+  }, []);
+
+  const handleWallViewArea = useCallback((area: ViewArea | null) => {
+    engineRef.current?.setWallViewArea(area);
+  }, []);
+
   // Pause simulation while any modal or Dawn Event is open mid-run
   const hasDawnEvent = Boolean(hud?.activeDawnEvent);
   const assaultMenuOpen = Boolean(hud?.assault?.menuOpen);
   useEffect(() => {
     engineRef.current?.setModalPaused(
-      showArmory || missionsOpen || showControls || showCodex || showCommanders || showLordLevelUp || hasDawnEvent || assaultMenuOpen,
+      showArmory || missionsOpen || showControls || showCodex || showCommanders || showLordLevelUp || hasDawnEvent || assaultMenuOpen || fullMap !== null,
     );
-  }, [showArmory, missionsOpen, showControls, showCodex, showCommanders, showLordLevelUp, hasDawnEvent, assaultMenuOpen]);
+  }, [showArmory, missionsOpen, showControls, showCodex, showCommanders, showLordLevelUp, hasDawnEvent, assaultMenuOpen, fullMap]);
 
   // Tab (WASD) or KeyZ (Classic) toggles Missions & Army; KeyG toggles Quick Guide Codex; KeyT toggles Armory; KeyL opens Lord Level-Up; Escape closes overlays
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat) return;
+      // Con el mapa completo abierto, el teclado solo sirve para cerrarlo.
+      if (fullMap) {
+        if (e.code === 'Escape') closeMap();
+        return;
+      }
       // Con la ventana de la batalla final abierta, el teclado solo sirve para cerrarla.
       if (assaultMenuOpen) {
         if (e.code === 'Escape') engineRef.current?.setAssaultMenuOpen(false);
@@ -201,7 +229,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [hud, save.settings.controlScheme, missionsOpen, showArmory, showControls, showCodex, showBiomes, showCommanders, showLordLevelUp, hasDawnEvent, showIntro, dismissIntro, assaultMenuOpen]);
+  }, [hud, save.settings.controlScheme, missionsOpen, showArmory, showControls, showCodex, showBiomes, showCommanders, showLordLevelUp, hasDawnEvent, showIntro, dismissIntro, assaultMenuOpen, fullMap, closeMap]);
 
   const handleStartBiome = (biomeId: BiomeId, isInfinite: boolean) => {
     setShowBiomes(false);
@@ -282,7 +310,7 @@ export default function App() {
       )}
 
       {/* ACTIVE PLAYING HUD */}
-      {(screen === 'playing' || screen === 'paused') && hud && (
+      {(screen === 'playing' || screen === 'paused') && hud && !fullMap && (
         <GameHUD
           hud={hud}
           save={save}
@@ -310,6 +338,8 @@ export default function App() {
           onToggleWallMode={() => engineRef.current?.toggleWallMode()}
           onConfirmWall={() => engineRef.current?.confirmWall()}
           onResetWall={() => engineRef.current?.resetWallDraft()}
+          onWallViewArea={handleWallViewArea}
+          onOpenMap={openMap}
           onUpgradeWall={() => engineRef.current?.upgradeWall()}
           onRepairWall={() => engineRef.current?.repairWall()}
           onWallButton={() => engineRef.current?.pressWallButton()}
@@ -361,10 +391,15 @@ export default function App() {
         />
       )}
 
+      {screen === 'playing' && fullMap && (
+        <FullMapModal data={fullMap} touchMode={touchMode} onLook={handleMapLook} onClose={closeMap} />
+      )}
+
       {/* MOBILE / TABLET VIRTUAL JOYSTICK & TOUCH ACTION ARC */}
       {screen === 'playing' &&
         hud &&
         touchMode &&
+        !fullMap &&
         !hud.isSailing &&
         !hud.boatMenuOpen &&
         !hud.assault?.menuOpen &&

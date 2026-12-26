@@ -9,7 +9,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { applyAtmosphere } from './Atmosphere';
 import { AudioManager } from './AudioManager';
 import { BuildingSystem } from './BuildingSystem';
-import { CameraRig, getResponsiveFov } from './CameraRig';
+import { CameraRig, getResponsiveFov, type ViewArea } from './CameraRig';
 import { CombatAndFX } from './CombatAndFX';
 import { castCommanderSkill } from './CommanderSkills';
 import {
@@ -26,7 +26,7 @@ import { BIOMES, BUILDINGS, DIFFICULTIES, FACTIONS, getMissions, WEAPONS } from 
 import { EnemyManager, type ActiveEnemy } from './EnemyManager';
 import { HERO_MODEL_URLS, loadHeroModel } from './HeroGltfBody';
 import { HeroController } from './HeroController';
-import { InputController, type GameplayKeyAction, type InputHost } from './InputController';
+import { InputController, type GameplayKeyAction, type InputHost, type WallPointerPhase } from './InputController';
 import {
   buildBoatOptions,
   buildMinimapSnapshot,
@@ -126,6 +126,7 @@ import {
   distancePointToSegment,
   resolveWallCollision,
   wallBuildCost,
+  wallViewCircle,
   wallRepairCost,
   wallSegmentMaxHp,
   wallDefenseCounts,
@@ -236,12 +237,13 @@ export class GameEngine {
     gate: Vec2 | null;
     path: Vec2[];
     drawing: boolean;
+    // Puntos que había al empezar el trazo; null si ese mismo toque colocó la puerta.
+    strokeStart: number | null;
     check: WallLayoutCheck | null;
   } | null = null;
-  private wallDraftPrevCamDistance: number | null = null;
   private wallMenuOpen = false;
   private turretPlacing = false;
-  private turretPlacingPrevCamDistance: number | null = null;
+  private fullMapOpen = false;
 
   // Game State Machine
   private screen: GameScreenState = 'title';
@@ -572,10 +574,11 @@ export class GameEngine {
     this.placingFoundation = false;
     this.placementGhost.group.visible = false;
     this.wallDraft = null;
-    this.wallDraftPrevCamDistance = null;
     this.wallMenuOpen = false;
     this.turretPlacing = false;
-    this.turretPlacingPrevCamDistance = null;
+    this.fullMapOpen = false;
+    this.cameraRig.endOverview();
+    this.cameraRig.setViewArea(null);
     this.completedMissionIds.clear();
     this.dayCheckpoint = null;
     this.chestRespawnCycle = 0;
@@ -1880,13 +1883,52 @@ export class GameEngine {
   private setTurretPlacing(on: boolean): void {
     if (on === this.turretPlacing) return;
     this.turretPlacing = on;
-    if (on) {
-      this.turretPlacingPrevCamDistance = this.cameraRig.distance;
-      this.cameraRig.distance = Math.max(this.cameraRig.distance, 48);
-    } else if (this.turretPlacingPrevCamDistance !== null) {
-      this.cameraRig.distance = this.turretPlacingPrevCamDistance;
-      this.turretPlacingPrevCamDistance = null;
+    if (on) this.startWallOverview();
+    else this.cameraRig.endOverview();
+  }
+
+  // Encuadra el castillo, la muralla y los edificios cercanos, sin importar cuántos haya.
+  private startWallOverview(): void {
+    const circle = wallViewCircle(
+      this.buildings.castleLevel,
+      this.buildings.foundations.map((f) => ({ x: f.pos.x, z: f.pos.z })),
+      this.buildings.wall.segments,
+    );
+    this.cameraRig.startOverview({ ...circle, pitch: 0.98, panLimit: circle.radius + 60 });
+  }
+
+  // El panel de la muralla avisa qué parte de la pantalla deja libre, para centrar ahí la vista.
+  public setWallViewArea(area: ViewArea | null): void {
+    if (!this.fullMapOpen) this.cameraRig.setViewArea(area);
+  }
+
+  // Mapa completo del lugar donde está el héroe; null si en este momento no se puede abrir.
+  public openFullMap(): MinimapSnapshot | null {
+    if (this.screen !== 'playing' || this.sailing || this.activeDawnEvent || this.wallDraft || this.turretPlacing) return null;
+    this.cancelPlacement();
+    this.input.virtualMoveX = 0;
+    this.input.virtualMoveZ = 0;
+    this.fullMapOpen = true;
+    return this.buildMinimap(true);
+  }
+
+  public closeFullMap(): void {
+    if (!this.fullMapOpen) return;
+    this.fullMapOpen = false;
+    this.cameraRig.endOverview();
+    this.cameraRig.setViewArea(null);
+  }
+
+  // Mientras se mantiene presionado el mapa, la cámara muestra ese punto; con null vuelve al héroe.
+  public lookAtMapPoint(point: Vec2 | null, area: ViewArea): void {
+    if (!this.fullMapOpen) return;
+    this.cameraRig.setViewArea(area);
+    if (!point) {
+      this.cameraRig.endOverview();
+      return;
     }
+    const y = this.getGroundYForLocation(point.x, point.z);
+    this.cameraRig.startOverview({ x: point.x, z: point.z, y, radius: 26, pitch: 0.8, panLimit: 1 });
   }
 
   private handleWallClick(object: THREE.Object3D, instanceId: number | null): void {
@@ -1974,9 +2016,8 @@ export class GameEngine {
     this.selectedFoundationId = null;
     this.boatMenuOpen = false;
     this.wallMenuOpen = false;
-    this.wallDraft = { stage: 'gate', gate: null, path: [], drawing: false, check: null };
-    this.wallDraftPrevCamDistance = this.cameraRig.distance;
-    this.cameraRig.distance = Math.max(this.cameraRig.distance, 48);
+    this.wallDraft = { stage: 'gate', gate: null, path: [], drawing: false, strokeStart: null, check: null };
+    this.startWallOverview();
     this.showBanner(
       this.buildings.wall.hasWall()
         ? 'Reorganiza la muralla: coloca la puerta y dibuja de nuevo'
@@ -1990,29 +2031,32 @@ export class GameEngine {
     if (!this.wallDraft) return;
     this.wallDraft = null;
     this.buildings.wall.clearPreview();
-    if (this.wallDraftPrevCamDistance !== null) {
-      this.cameraRig.distance = this.wallDraftPrevCamDistance;
-      this.wallDraftPrevCamDistance = null;
-    }
+    this.cameraRig.endOverview();
+    this.cameraRig.setViewArea(null);
     this.emitHud();
   }
 
   public resetWallDraft(): void {
     if (!this.wallDraft) return;
-    this.wallDraft = { stage: 'gate', gate: null, path: [], drawing: false, check: null };
+    this.wallDraft = { stage: 'gate', gate: null, path: [], drawing: false, strokeStart: null, check: null };
     this.buildings.wall.clearPreview();
     this.emitHud();
   }
 
   // Puntero en modo muralla: el primer toque fija la puerta; después, arrastrar o hacer clic agrega puntos al trazo.
-  private handleWallPointer(phase: 'hover' | 'down' | 'move' | 'up', x: number, z: number): void {
+  private handleWallPointer(phase: WallPointerPhase, x: number, z: number): void {
     const draft = this.wallDraft;
     if (!draft) return;
+    if (phase === 'cancel') {
+      this.undoWallStroke(draft);
+      return;
+    }
     if (draft.stage === 'gate') {
       if (phase === 'down') {
         draft.gate = { x, z };
         draft.stage = 'path';
         draft.drawing = true;
+        draft.strokeStart = null;
         this.refreshWallDraft();
         this.emitHud();
       } else if (phase !== 'up') {
@@ -2024,12 +2068,28 @@ export class GameEngine {
       draft.drawing = false;
       return;
     }
-    if (phase === 'down') draft.drawing = true;
+    if (phase === 'down') {
+      draft.drawing = true;
+      draft.strokeStart = draft.path.length;
+    }
     if (!draft.drawing || draft.check?.closed || !draft.gate) return;
     const last = draft.path[draft.path.length - 1] ?? draft.gate;
     if (Math.hypot(x - last.x, z - last.z) < 1.0) return;
     draft.path.push({ x, z });
     this.refreshWallDraft();
+  }
+
+  // Quita lo que agregó el último trazo; si ese trazo puso la puerta, vuelve a pedirla.
+  private undoWallStroke(draft: NonNullable<typeof this.wallDraft>): void {
+    if (draft.stage === 'gate' || !draft.drawing) return;
+    if (draft.strokeStart === null) {
+      this.resetWallDraft();
+      return;
+    }
+    draft.drawing = false;
+    draft.path.length = draft.strokeStart;
+    this.refreshWallDraft();
+    this.emitHud();
   }
 
   private refreshWallDraft(): void {
@@ -2894,6 +2954,9 @@ export class GameEngine {
       this.location.kind === 'cave',
       nightBlend,
     );
+    // Desde la vista general la niebla taparía el suelo: se aclara en proporción a la distancia.
+    const far = this.cameraRig.overviewDistance();
+    if (far !== null) this.fog.density *= Math.min(1, 45 / far);
   }
 
   private updateCamera(realDt: number): void {
@@ -2913,12 +2976,13 @@ export class GameEngine {
     this.followSunShadow();
   }
 
-  // La caja de sombras del sol (±56 m) acompaña al héroe; se mueve en pasos de texel para no titilar.
+  // La caja de sombras del sol (±56 m) acompaña al héroe, o a la vista general; se mueve en pasos de texel para no titilar.
   private followSunShadow(): void {
     const cam = this.dirLight.shadow.camera;
     const step = ((cam.right - cam.left) / this.dirLight.shadow.mapSize.x) * 8;
-    const tx = Math.round(this.hero.pos.x / step) * step;
-    const tz = Math.round(this.hero.pos.z / step) * step;
+    const focus = this.cameraRig.isOverview() ? this.cameraRig.look : this.hero.pos;
+    const tx = Math.round(focus.x / step) * step;
+    const tz = Math.round(focus.z / step) * step;
     this.dirLight.position.set(tx + 34, 52, tz + 28);
     this.dirLight.target.position.set(tx, 0, tz);
     this.dirLight.target.updateMatrixWorld();
@@ -3024,8 +3088,13 @@ export class GameEngine {
         this.updatePlacementPreview(clamped.x, clamped.z);
       }
 
-      const moveX = this.placingFoundation ? 0 : THREE.MathUtils.clamp(arrowX, -1, 1);
-      const moveZ = this.placingFoundation ? 0 : THREE.MathUtils.clamp(arrowZ, -1, 1);
+      // Al trazar la muralla o colocar torreones, las teclas mueven la vista y el héroe se queda quieto.
+      const movingView = this.cameraRig.isOverview();
+      if (movingView && (arrowX !== 0 || arrowZ !== 0)) this.cameraRig.panOverview(arrowX, arrowZ, realDt);
+
+      const heroStays = this.placingFoundation || movingView;
+      const moveX = heroStays ? 0 : THREE.MathUtils.clamp(arrowX, -1, 1);
+      const moveZ = heroStays ? 0 : THREE.MathUtils.clamp(arrowZ, -1, 1);
       const kbAttackHeld = scheme === 'wasd' ? this.input.keysHeld.has('KeyJ') : this.input.keysHeld.has('KeyA');
       const attackHeldEffective = this.input.attackHeld || this.input.virtualAttackHeld || kbAttackHeld;
 
@@ -3487,21 +3556,24 @@ export class GameEngine {
   }
 
   private emitMinimap(): void {
+    this.callbacks.onMinimapUpdate(this.buildMinimap(false));
+  }
+
+  private buildMinimap(full: boolean): MinimapSnapshot {
     const mission = pendingMission(this.campaignDay());
-    this.callbacks.onMinimapUpdate(
-      buildMinimapSnapshot({
-        biomeId: this.biomeId,
-        location: this.location,
-        locationKey: this.getCurrentLocationKey(),
-        locationLabel: this.getLocationLabel(),
-        heroPos: this.hero.pos,
-        heroYaw: this.hero.yaw,
-        world: this.world,
-        enemies: this.enemies,
-        buildings: this.buildings,
-        missionTarget: mission && this.phase === 'day' ? missionPoint(mission, this.world) : null,
-      }),
-    );
+    return buildMinimapSnapshot({
+      biomeId: this.biomeId,
+      location: this.location,
+      locationKey: this.getCurrentLocationKey(),
+      locationLabel: this.getLocationLabel(),
+      heroPos: this.hero.pos,
+      heroYaw: this.hero.yaw,
+      world: this.world,
+      enemies: this.enemies,
+      buildings: this.buildings,
+      missionTarget: mission && this.phase === 'day' ? missionPoint(mission, this.world) : null,
+      full,
+    });
   }
 
   // --------------------------------------------------------------------------

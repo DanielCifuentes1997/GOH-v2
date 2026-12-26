@@ -107,6 +107,18 @@ async function run(page: Page): Promise<void> {
   await page.getByTestId('wall-panel').waitFor({ state: 'hidden', timeout: 5_000 });
   log(`muralla: puerta colocada, ${drawnSegments} tramos dibujados y cancelada`);
 
+  step = 'mapa completo';
+  await page.getByTestId('open-map-btn').click();
+  const mapBox = await page.getByTestId('full-map-canvas').boundingBox();
+  if (!mapBox) throw new Error('el mapa completo no se abrió');
+  await page.mouse.move(mapBox.x + mapBox.width / 2, mapBox.y + mapBox.height / 3);
+  await page.mouse.down();
+  await page.getByText('Suelta para volver a tu héroe').waitFor({ timeout: 5_000 });
+  await page.mouse.up();
+  await page.keyboard.press('Escape');
+  await page.getByTestId('full-map').waitFor({ state: 'hidden', timeout: 5_000 });
+  log('mapa completo: abierto, punto mirado y cerrado con Escape');
+
   step = 'pausa';
   await page.keyboard.press('Escape');
   await page.getByTestId('pause-modal').waitFor({ timeout: 5_000 });

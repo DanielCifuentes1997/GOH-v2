@@ -22,6 +22,7 @@ interface FakeState {
   placing: boolean;
   sailing: boolean;
   modalPaused: boolean;
+  wallMode?: boolean;
   calls: string[];
 }
 
@@ -32,8 +33,8 @@ function fakeHost(state: FakeState): InputHost {
     isModalPaused: () => state.modalPaused,
     getControlScheme: () => state.scheme,
     isPlacingFoundation: () => state.placing,
-    isWallMode: () => false,
-    wallPointer: () => {},
+    isWallMode: () => state.wallMode ?? false,
+    wallPointer: (phase) => state.calls.push(`muro:${phase}`),
     isSailing: () => state.sailing,
     getLocationKind: () => 'main',
     getClickProxies: () => [],
@@ -249,4 +250,19 @@ test('táctil: un toque corto sin cimiento debajo limpia la selección; arrastra
   touch('onPointerUp', 450);
   assert.equal(rig.yaw, yawBefore - 50 * 0.008);
   assert.deepEqual(state.calls, ['clearSelection']);
+});
+
+test('en modo muralla, el segundo dedo cancela el trazo y acerca la vista sin volver a dibujar', () => {
+  state.wallMode = true;
+  rig.startOverview({ x: 0, z: 0, radius: 30, pitch: 1, panLimit: 50 });
+  const touches = (gap: number) => ({ touches: [{ clientX: 300, clientY: 300 }, { clientX: 300 + gap, clientY: 300 }] });
+  pointer('onPointerDown', { pointerType: 'touch', pointerId: 7 });
+  pointer('onPointerDown', { pointerType: 'touch', pointerId: 8, isPrimary: false });
+  handlers().onTouchStart(touches(100));
+  handlers().onTouchMove(touches(200));
+  pointer('onPointerMove', { pointerType: 'touch', pointerId: 7 });
+  pointer('onPointerUp', { pointerType: 'touch', pointerId: 7 });
+  assert.deepEqual(state.calls, ['muro:down', 'muro:cancel', 'muro:hover']);
+  assert.equal(rig.getPinchBase(), 0.5);
+  assert.equal(rig.distance, 30);
 });

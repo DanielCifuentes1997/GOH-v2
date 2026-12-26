@@ -27,6 +27,8 @@ export function GameHUD({
   onToggleWallMode,
   onConfirmWall,
   onResetWall,
+  onWallViewArea,
+  onOpenMap,
   onUpgradeWall,
   onRepairWall,
   onWallButton,
@@ -60,6 +62,7 @@ export function GameHUD({
   onUpgradeFoundation,
   onCloseFoundation,
 }: GameHUDProps) {
+  const drawingWall = hud.wallDraft !== null;
   const heroPct = Math.max(0, Math.min(100, (hud.heroHp / Math.max(1, hud.heroMaxHp)) * 100));
 
   return (
@@ -99,6 +102,8 @@ export function GameHUD({
         })}
       </div>
 
+      {/* Al trazar la muralla solo queda su panel, para que el terreno se vea completo */}
+      {!drawingWall && (
       <div
         className={`flex flex-col sm:flex-row sm:items-start sm:justify-between gap-1.5 ${
           touchMode ? 'p-2' : 'sm:gap-4 p-2.5 sm:p-5'
@@ -133,9 +138,10 @@ export function GameHUD({
 
         {/* TOP-RIGHT: Real-Time 2D Canvas Minimap */}
         <div className="hidden sm:block sm:order-3">
-          <MinimapCanvas data={minimap} compact={touchMode} />
+          <MinimapCanvas data={minimap} compact={touchMode} onOpen={onOpenMap} />
         </div>
       </div>
+      )}
 
       {missionsOpen && (
         <ArmyMissionsModal
@@ -193,9 +199,10 @@ export function GameHUD({
         onToggleWallMode={onToggleWallMode}
         onConfirmWall={onConfirmWall}
         onResetWall={onResetWall}
+        onViewArea={onWallViewArea}
       />
 
-      {!touchMode && (
+      {!touchMode && !drawingWall && (
         <DesktopActionBar
           hud={hud}
           save={save}

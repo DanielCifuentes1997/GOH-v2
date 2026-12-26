@@ -137,7 +137,10 @@ export function TouchControls({
     return <Sparkles className="w-4 h-4" aria-hidden="true" />;
   };
 
-  const utilityBlock = (
+  // Al trazar la muralla solo queda la palanca, que mueve la vista.
+  const drawingWall = hud.wallDraft !== null;
+
+  const utilityBlock = drawingWall ? null : (
     <div className="flex flex-col items-center gap-1.5 pointer-events-none">
       {(hud.placingFoundation || shortInteractLabel) && (
         <div className="flex justify-center pointer-events-auto">
@@ -300,9 +303,9 @@ export function TouchControls({
       <div className="flex items-end justify-between gap-2">
         {/* LEFT: Virtual Movement Joystick */}
         <div className="flex flex-col items-center gap-1 pointer-events-auto shrink-0">
-          {hud.placingFoundation && (
+          {(hud.placingFoundation || drawingWall) && (
             <span className="rounded bg-[#0e131b]/90 border border-[#34d399]/50 px-2 py-0.5 text-[10px] font-bold text-[#6ee7b7]">
-              Mover Cimiento
+              {drawingWall ? 'Mover vista' : 'Mover Cimiento'}
             </span>
           )}
           <div
@@ -357,7 +360,7 @@ export function TouchControls({
         </div>
 
         {/* RIGHT: Ergonomic Thumb Action Arc (Attack + Special + Dash + Commander) */}
-        <div className="relative w-[132px] h-[120px] sm:w-[116px] sm:h-[104px] pointer-events-auto shrink-0">
+        <div className={`${drawingWall ? 'hidden' : 'relative'} w-[132px] h-[120px] sm:w-[116px] sm:h-[104px] pointer-events-auto shrink-0`}>
           {/* Special Skill (Top-Left of arc) — immediate multi-touch pointerdown */}
           <button
             type="button"

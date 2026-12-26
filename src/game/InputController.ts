@@ -120,13 +120,15 @@ export function resolveGameplayKey(code: string, scheme: ControlScheme): Gamepla
   }
 }
 
+export type WallPointerPhase = 'hover' | 'down' | 'move' | 'up' | 'cancel';
+
 export interface InputHost {
   getScreen(): GameScreenState;
   isModalPaused(): boolean;
   getControlScheme(): ControlScheme;
   isPlacingFoundation(): boolean;
   isWallMode(): boolean;
-  wallPointer(phase: 'hover' | 'down' | 'move' | 'up', x: number, z: number): void;
+  wallPointer(phase: WallPointerPhase, x: number, z: number): void;
   isSailing(): boolean;
   getLocationKind(): WorldZoneLocation['kind'];
   getClickProxies(): THREE.Object3D[];
@@ -167,7 +169,7 @@ export class InputController {
   private touchOrbitLastX = 0;
   private touchOrbitStartX = 0;
   private touchOrbitStartY = 0;
-  private pinchStartCamDist = 30;
+  private pinchStartZoom = 30;
   private raycaster = new THREE.Raycaster();
   private mouseNdc = new THREE.Vector2();
   private groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.6);
@@ -307,7 +309,7 @@ export class InputController {
 
     // En modo muralla el clic izquierdo o el dedo dibujan; el clic derecho sigue girando la cámara.
     if (this.host.isWallMode() && (e.pointerType === 'touch' || e.button === 0)) {
-      if (this.wallDrawPointerId === null) {
+      if (this.wallDrawPointerId === null && this.pinchStartDist === null) {
         this.wallDrawPointerId = e.pointerId;
         this.host.wallPointer('down', this.aimWorldPos.x, this.aimWorldPos.z);
       }
@@ -428,7 +430,7 @@ export class InputController {
 
   private onWheel = (e: WheelEvent): void => {
     if (this.host.getScreen() !== 'playing') return;
-    this.cameraRig.distance = THREE.MathUtils.clamp(this.cameraRig.distance + e.deltaY * 0.015, 18, 64);
+    this.cameraRig.wheelZoom(e.deltaY);
   };
 
   private onTouchStart = (e: TouchEvent): void => {
@@ -437,7 +439,12 @@ export class InputController {
       const dx = e.touches[0].clientX - e.touches[1].clientX;
       const dy = e.touches[0].clientY - e.touches[1].clientY;
       this.pinchStartDist = Math.hypot(dx, dy);
-      this.pinchStartCamDist = this.cameraRig.distance;
+      this.pinchStartZoom = this.cameraRig.getPinchBase();
+      // Dos dedos en modo muralla son para acercar: se deshace lo que alcanzó a dibujar el primero.
+      if (this.wallDrawPointerId !== null) {
+        this.wallDrawPointerId = null;
+        this.host.wallPointer('cancel', this.aimWorldPos.x, this.aimWorldPos.z);
+      }
     }
   };
 
@@ -447,8 +454,7 @@ export class InputController {
     const dy = e.touches[0].clientY - e.touches[1].clientY;
     const currentDist = Math.hypot(dx, dy);
     if (currentDist > 10 && this.pinchStartDist > 10) {
-      const ratio = this.pinchStartDist / currentDist;
-      this.cameraRig.distance = THREE.MathUtils.clamp(this.pinchStartCamDist * ratio, 18, 52);
+      this.cameraRig.pinchZoom(this.pinchStartZoom, this.pinchStartDist / currentDist);
     }
   };
 

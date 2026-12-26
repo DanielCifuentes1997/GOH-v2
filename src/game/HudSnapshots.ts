@@ -49,7 +49,7 @@ function getShapedMinimapStatic(biomeId: BiomeId): ShapedMinimapStatic | null {
       const f = getBiomeMapLayout(biomeId).fortress;
       shapedMinimapCache.set(biomeId, {
         coast: coastOutline(shape, 96),
-        fortress: f ? { x: f.pos.x, z: f.pos.z, width: f.width, depth: f.depth, archerRange: FORTRESS_ARCHERS.range } : undefined,
+        fortress: f ? { name: f.name, x: f.pos.x, z: f.pos.z, width: f.width, depth: f.depth, archerRange: FORTRESS_ARCHERS.range } : undefined,
         waterways: shape.channels,
         bridges: shape.bridges?.map((b) => ({ a: b.a, b: b.b, width: b.width })),
         lavaways: shape.lavaRivers,
@@ -306,6 +306,15 @@ export interface MinimapContext {
   enemies: Pick<EnemiesView, 'enemies'>;
   buildings: Pick<BuildingSystem, 'foundations' | 'getAllAliveSoldiers' | 'getHoldFlagPosition'>;
   missionTarget?: Vec2 | null;
+  // Mapa completo: muestra todo el lugar en vez de la zona alrededor del héroe.
+  full?: boolean;
+}
+
+function boundsOf(points: Vec2[]): { x: number; z: number; radius: number } {
+  const xs = points.map((p) => p.x);
+  const zs = points.map((p) => p.z);
+  const [minX, maxX, minZ, maxZ] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+  return { x: (minX + maxX) / 2, z: (minZ + maxZ) / 2, radius: Math.max(maxX - minX, maxZ - minZ) / 2 };
 }
 
 // Puntos del minimapa según la ubicación actual: isla principal, cueva o isla remota.
@@ -323,6 +332,9 @@ export function buildMinimapSnapshot(ctx: MinimapContext): MinimapSnapshot {
     centerX = ctx.heroPos.x;
     centerZ = ctx.heroPos.z;
     radius = SHAPED_MINIMAP_VIEW_RADIUS;
+    if (ctx.full) {
+      ({ x: centerX, z: centerZ, radius } = boundsOf(shaped.coast));
+    }
   }
 
   if (location.kind === 'cave') {
@@ -344,6 +356,12 @@ export function buildMinimapSnapshot(ctx: MinimapContext): MinimapSnapshot {
         });
       }
       caveMap = caveMapCache.get(cave.layout.id);
+      if (ctx.full && caveMap) {
+        ({ x: centerX, z: centerZ, radius } = boundsOf([
+          ...caveMap.chambers.flat(),
+          ...caveMap.tunnels.flatMap((t) => t.pts),
+        ]));
+      }
     }
   } else if (location.kind === 'island') {
     const isl = world.getBoatIslandById(location.islandId);
@@ -354,16 +372,21 @@ export function buildMinimapSnapshot(ctx: MinimapContext): MinimapSnapshot {
       entities.push({ x: isl.dockPos.x, z: isl.dockPos.z, kind: 'dock' });
       for (const c of world.caves) {
         if (c.parentLocation === isl.layout.id) {
-          entities.push({ x: c.entrancePos.x, z: c.entrancePos.z, kind: 'cave' });
+          entities.push({ x: c.entrancePos.x, z: c.entrancePos.z, kind: 'cave', label: c.layout.name });
         }
       }
     }
   } else {
-    entities.push({ x: 0, z: 0, kind: 'castle' });
-    entities.push({ x: world.mainDockPos.x, z: world.mainDockPos.z, kind: 'dock' });
+    entities.push({ x: 0, z: 0, kind: 'castle', label: 'Tu castillo' });
+    entities.push({
+      x: world.mainDockPos.x,
+      z: world.mainDockPos.z,
+      kind: 'dock',
+      label: ctx.biomeId === 'crater' ? 'Saliente' : 'Muelle',
+    });
     for (const c of world.caves) {
       if (c.parentLocation === 'main') {
-        entities.push({ x: c.entrancePos.x, z: c.entrancePos.z, kind: 'cave' });
+        entities.push({ x: c.entrancePos.x, z: c.entrancePos.z, kind: 'cave', label: c.layout.name });
       }
     }
     for (const f of buildings.foundations) {

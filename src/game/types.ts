@@ -819,6 +819,8 @@ export interface FloatingNumberItem {
 export interface MinimapEntity {
   x: number;
   z: number;
+  // Nombre del lugar; solo se dibuja en el mapa completo.
+  label?: string;
   kind:
     | 'hero'
     | 'castle'
@@ -852,7 +854,7 @@ export interface MinimapSnapshot {
   missionTarget?: Vec2 | null;
   // Solo en un mapa con forma propia: costa real y fortaleza enemiga (coordenadas del mundo).
   coast?: Vec2[];
-  fortress?: { x: number; z: number; width: number; depth: number; archerRange: number };
+  fortress?: { name: string; x: number; z: number; width: number; depth: number; archerRange: number };
   // Fiordos (agua que entra en la isla) y puentes que los cruzan.
   waterways?: Array<{ pts: Vec2[]; width: number }>;
   bridges?: Array<{ a: Vec2; b: Vec2; width: number }>;

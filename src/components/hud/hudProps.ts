@@ -1,3 +1,4 @@
+import type { ViewArea } from '../../game/CameraRig';
 import type { AllyUnitType, BuildingType, FloatingNumberItem, HudSnapshot, MinimapSnapshot, SaveData, SquadFormation, SquadOrder, WeaponId } from '../../game/types';
 
 export interface GameHUDProps {
@@ -17,6 +18,8 @@ export interface GameHUDProps {
   onToggleWallMode: () => void;
   onConfirmWall: () => void;
   onResetWall: () => void;
+  onWallViewArea: (area: ViewArea | null) => void;
+  onOpenMap: () => void;
   onUpgradeWall: () => void;
   onRepairWall: () => void;
   onWallButton: () => void;

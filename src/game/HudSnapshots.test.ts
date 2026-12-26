@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
+import { minimapScale, minimapToWorld } from '../components/drawMinimap';
 import { BIOMES, MISSIONS } from './config';
 import {
   buildBoatOptions,
+  buildMinimapSnapshot,
   buildMissionSnapshot,
   buildSelectedFoundationInfo,
   getNearbyInteractHint,
@@ -161,4 +163,47 @@ test('cerca del castillo sin mejorar al máximo se ofrece mejorarlo', () => {
     }),
   );
   assert.equal(hint, '[E] Mejorar Castillo');
+});
+
+function mapContext(biomeId: 'emerald' | 'fjord' | 'crater', full: boolean) {
+  return {
+    biomeId,
+    location: { kind: 'main' as const },
+    locationKey: 'main',
+    locationLabel: 'Isla',
+    heroPos: new THREE.Vector3(40, 0, -30),
+    heroYaw: 0,
+    world: fakeWorld({
+      caves: [{ parentLocation: 'main', entrancePos: new THREE.Vector3(9, 0, 9), layout: { name: 'Gruta' } }],
+    }),
+    enemies: { enemies: [] },
+    buildings: { foundations: [], getAllAliveSoldiers: () => [], getHoldFlagPosition: () => null },
+    full,
+  } as unknown as Parameters<typeof buildMinimapSnapshot>[0];
+}
+
+test('el mapa completo abarca toda la costa y la fortaleza; el minimapa sigue al héroe', () => {
+  for (const biomeId of ['emerald', 'fjord', 'crater'] as const) {
+    const full = buildMinimapSnapshot(mapContext(biomeId, true));
+    const points = [...(full.coast ?? []), { x: full.fortress!.x, z: full.fortress!.z }];
+    assert.ok(points.length > 50);
+    for (const p of points) {
+      assert.ok(Math.abs(p.x - full.centerX) <= full.islandRadius + 0.01, `${biomeId}: x ${p.x}`);
+      assert.ok(Math.abs(p.z - full.centerZ) <= full.islandRadius + 0.01, `${biomeId}: z ${p.z}`);
+    }
+    assert.ok(full.fortress!.name.length > 3);
+    assert.equal(full.entities.find((e) => e.kind === 'cave')?.label, 'Gruta');
+    const mini = buildMinimapSnapshot(mapContext(biomeId, false));
+    assert.deepEqual([mini.centerX, mini.centerZ, mini.islandRadius], [40, -30, 150]);
+  }
+});
+
+test('un punto tocado en el mapa corresponde al mismo punto del mundo que se dibujó', () => {
+  const full = buildMinimapSnapshot(mapContext('emerald', true));
+  for (const size of [328, 664]) {
+    const p = minimapToWorld(full, size, size / 2 + 50, size / 2 - 80);
+    const scale = minimapScale(full, size);
+    assert.ok(Math.abs((p.x - full.centerX) * scale - 50) < 1e-9);
+    assert.ok(Math.abs((p.z - full.centerZ) * scale + 80) < 1e-9);
+  }
 });
