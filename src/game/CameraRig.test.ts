@@ -118,3 +118,76 @@ test('la rueda acerca y aleja la vista general dentro de sus topes', () => {
   settle();
   assert.ok(Math.abs((rig.overviewDistance() as number) - base * 1.6) < 0.01);
 });
+
+test('la vista cercana va detrás del hombro, mira hacia adelante y vuelve arriba igual que antes', () => {
+  const { camera, rig, frame, settle } = setup(1366, 768);
+  settle();
+  const before = camera.position.clone();
+  frame.closeView = true;
+  settle();
+  assert.ok(rig.isCloseView() && !rig.isFirstPerson());
+  assert.ok(camera.position.distanceTo(HERO) < 6, `a ${camera.position.distanceTo(HERO).toFixed(1)} m`);
+  const ahead = camera.getWorldDirection(new THREE.Vector3());
+  const wanted = rig.closeDirection(new THREE.Vector3());
+  assert.ok(ahead.distanceTo(wanted) < 1e-3);
+  frame.closeView = false;
+  settle();
+  assert.ok(camera.position.distanceTo(before) < 0.05);
+  assert.equal(camera.fov, 46);
+  assert.equal(camera.near, 0.5);
+  assert.equal(rig.closeAmount, 0);
+});
+
+test('la rueda acerca hasta los ojos del héroe y al alejar vuelve detrás', () => {
+  const { camera, rig, frame, settle } = setup(1366, 768);
+  frame.closeView = true;
+  settle();
+  const farBefore = rig.distance;
+  for (let i = 0; i < 8; i++) rig.wheelZoom(-120);
+  settle();
+  assert.ok(rig.isFirstPerson());
+  assert.ok(Math.hypot(camera.position.x - HERO.x, camera.position.z - HERO.z) < 0.1);
+  rig.wheelZoom(120);
+  settle();
+  assert.ok(!rig.isFirstPerson());
+  for (let i = 0; i < 40; i++) rig.wheelZoom(120);
+  settle();
+  assert.ok(camera.position.distanceTo(HERO) < 11, 'tiene tope');
+  assert.equal(rig.distance, farBefore, 'no cambia la distancia de la vista de arriba');
+});
+
+test('la mirada no da la vuelta por encima ni por debajo', () => {
+  const { rig, frame, settle } = setup(1366, 768);
+  frame.closeView = true;
+  settle();
+  rig.turnClose(0, 99999);
+  assert.ok(rig.lookPitch < Math.PI / 2 && rig.lookPitch > 1);
+  rig.turnClose(0, -99999);
+  assert.ok(rig.lookPitch > -Math.PI / 2 && rig.lookPitch < -1);
+});
+
+test('con una pared detrás la cámara se acerca en vez de atravesarla', () => {
+  const { camera, rig, frame, settle } = setup(1366, 768);
+  rig.yaw = 0;
+  frame.closeView = true;
+  frame.isBlocked = (_x, _y, z) => z > HERO.z + 2;
+  settle();
+  assert.ok(camera.position.z < HERO.z + 2, `quedó en ${(camera.position.z - HERO.z).toFixed(2)}`);
+  frame.isBlocked = undefined;
+  settle();
+  assert.ok(camera.position.z > HERO.z + 4);
+});
+
+test('al construir o abrir el mapa la vista general funciona aunque se venga de la cercana', () => {
+  const { rig, frame, settle, toScreen } = setup(1366, 768);
+  frame.closeView = true;
+  settle();
+  frame.closeView = false;
+  rig.startOverview({ x: 12, z: -6, radius: 48, pitch: 0.98, panLimit: 100 });
+  settle();
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    const p = toScreen(12 + Math.cos(a) * 48, 1.6, -6 + Math.sin(a) * 48);
+    assert.ok(p.x >= -1 && p.x <= 1367 && p.y >= -1 && p.y <= 769);
+  }
+});
