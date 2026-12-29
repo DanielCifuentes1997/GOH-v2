@@ -12,9 +12,11 @@ import { GameHUD } from './components/GameHUD';
 import { ControlsModal, OutcomeModal, PauseModal, WelcomeIntroModal } from './components/Modals';
 import { LandscapeHintBanner, OfflineIndicator } from './components/MobileStatusOverlays';
 import { CommanderModal, DawnEventModal, LordLevelUpModal } from './components/Phase4Modals';
+import { ReplaceRunModal, SavesModal } from './components/SavesModal';
 import { TitleScreen } from './components/TitleScreen';
 import { TouchControls } from './components/TouchControls';
 import { downloadSave } from './components/downloadSave';
+import { requestPersistentStorageOnce } from './hooks/usePersistentStorage';
 import { DEFAULT_SAVE_DATA } from './game/config';
 import type { ViewArea } from './game/CameraRig';
 import { GameEngine } from './game/GameEngine';
@@ -48,6 +50,8 @@ export default function App() {
   // Modal overlay states
   const [showArmory, setShowArmory] = useState(false);
   const [showBiomes, setShowBiomes] = useState(false);
+  const [showSaves, setShowSaves] = useState(false);
+  const [pendingStart, setPendingStart] = useState<{ biomeId: BiomeId; isInfinite: boolean } | null>(null);
   const [showCommanders, setShowCommanders] = useState(false);
   const [showLordLevelUp, setShowLordLevelUp] = useState(false);
   const [showControls, setShowControls] = useState(false);
@@ -248,13 +252,21 @@ export default function App() {
         else if (showCommanders) setShowCommanders(false);
         else if (showArmory) setShowArmory(false);
         else if (panel) setPanel(null);
+        else if (pendingStart) setPendingStart(null);
+        else if (showSaves) setShowSaves(false);
         else if (showBiomes) setShowBiomes(false);
         else if (hud?.boatMenuOpen) engineRef.current?.closeBoatMenu();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [hud, save.settings.controlScheme, panel, showArmory, showControls, showCodex, showBiomes, showCommanders, showLordLevelUp, hasDawnEvent, showIntro, dismissIntro, assaultMenuOpen, battleMenuOpen, fullMap, closeMap]);
+  }, [hud, save.settings.controlScheme, panel, showArmory, showControls, showCodex, showBiomes, showSaves, pendingStart, showCommanders, showLordLevelUp, hasDawnEvent, showIntro, dismissIntro, assaultMenuOpen, battleMenuOpen, fullMap, closeMap]);
+
+  // Desde el título nunca se pisa una partida guardada sin preguntar.
+  const requestStart = (biomeId: BiomeId, isInfinite: boolean) => {
+    if (hud?.savedRunSummary) setPendingStart({ biomeId, isInfinite });
+    else handleStartBiome(biomeId, isInfinite);
+  };
 
   const handleContinue = () => {
     setShowBiomes(false);
@@ -262,11 +274,16 @@ export default function App() {
     setShowArmory(false);
     setShowControls(false);
     setShowCodex(false);
+    setShowSaves(false);
     setPanel(null);
+    requestPersistentStorageOnce();
     engineRef.current?.continueSavedRun();
   };
 
   const handleStartBiome = (biomeId: BiomeId, isInfinite: boolean) => {
+    requestPersistentStorageOnce();
+    setShowSaves(false);
+    setPendingStart(null);
     setShowBiomes(false);
     setShowCommanders(false);
     setShowLordLevelUp(false);
@@ -322,11 +339,12 @@ export default function App() {
           muted={hud?.muted ?? save.settings.muted}
           musicMuted={hud?.musicMuted ?? false}
           onContinueRun={handleContinue}
-          onQuickPlay={() => handleStartBiome('emerald', false)}
+          onOpenSaves={() => setShowSaves(true)}
+          onQuickPlay={() => requestStart('emerald', false)}
           onOpenCommanders={() => setShowCommanders(true)}
           onOpenBiomes={() => setShowBiomes(true)}
           onOpenArmory={() => setShowArmory(true)}
-          onStartInfinite={() => handleStartBiome('emerald', true)}
+          onStartInfinite={() => requestStart('emerald', true)}
           onOpenControls={() => setShowControls(true)}
           onOpenCodex={() => setShowCodex(true)}
           onOpenIntro={() => setShowIntro(true)}
@@ -524,11 +542,41 @@ export default function App() {
         />
       )}
 
+      {showSaves && screen === 'title' && (
+        <SavesModal
+          loadSlots={() => engineRef.current?.getSaveSlots() ?? []}
+          onPlay={(s) => {
+            engineRef.current?.useSaveSlot(s.slot);
+            if (s.run) handleContinue();
+            else handleStartBiome('emerald', false);
+          }}
+          onDelete={(slot) => engineRef.current?.deleteSaveSlot(slot)}
+          onExport={(slot) => engineRef.current!.exportSave(slot)}
+          onImport={(slot, text) => engineRef.current?.importSave(slot, text) ?? null}
+          onClose={() => setShowSaves(false)}
+        />
+      )}
+
+      {pendingStart && screen === 'title' && hud?.savedRunSummary && (
+        <ReplaceRunModal
+          run={hud.savedRunSummary}
+          freeSlot={engineRef.current?.getSaveSlots().find((s) => s.empty)?.slot ?? null}
+          onUseFreeSlot={() => {
+            const free = engineRef.current?.getSaveSlots().find((s) => s.empty);
+            if (!free) return;
+            engineRef.current?.useSaveSlot(free.slot);
+            handleStartBiome(pendingStart.biomeId, pendingStart.isInfinite);
+          }}
+          onReplace={() => handleStartBiome(pendingStart.biomeId, pendingStart.isInfinite)}
+          onCancel={() => setPendingStart(null)}
+        />
+      )}
+
       {/* BIOME SELECTOR MODAL */}
       {showBiomes && (
         <BiomeModal
           save={save}
-          onSelectBiome={handleStartBiome}
+          onSelectBiome={requestStart}
           onChangeDifficulty={handleChangeDifficulty}
           onClose={() => setShowBiomes(false)}
         />

@@ -191,6 +191,27 @@ async function run(page: Page): Promise<void> {
   await page.getByText(/Continuar|Jugar — Isla Esmeralda/).first().waitFor({ timeout: 15_000 });
   log('regreso al título');
 
+  step = 'no pisar la partida guardada';
+  await page.getByText('Nueva Partida').first().click();
+  await page.getByTestId('replace-run-modal').waitFor({ timeout: 5_000 });
+  await page.keyboard.press('Escape');
+  await page.getByTestId('replace-run-modal').waitFor({ state: 'hidden', timeout: 5_000 });
+
+  step = 'descargar y cargar la partida';
+  await page.getByTestId('open-saves-btn').click();
+  const downloading = page.waitForEvent('download', { timeout: 10_000 });
+  await page.getByTestId('slot-export-1').click();
+  const file = await (await downloading).path();
+  await page.getByTestId('slot-import-2').click();
+  await page.getByTestId('save-file-input').setInputFiles(file);
+  await page.locator('[data-testid="save-slot-2"][data-empty="false"]').waitFor({ timeout: 5_000 });
+  await page.getByTestId('slot-delete-2').click();
+  await page.getByTestId('slot-confirm-yes').click();
+  await page.locator('[data-testid="save-slot-2"][data-empty="true"]').waitFor({ timeout: 5_000 });
+  await page.keyboard.press('Escape');
+  await page.getByTestId('saves-modal').waitFor({ state: 'hidden', timeout: 5_000 });
+  log('partida descargada, cargada en el espacio 2 y borrada de ahí');
+
   // Se salió en plena batalla: al continuar debe retomarse el inicio del día 1 con el oro de ese momento.
   step = 'continuar partida guardada';
   await page.getByText(/Continuar · Día 1/).first().click();

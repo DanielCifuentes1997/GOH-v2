@@ -3670,7 +3670,9 @@ export class GameEngine {
       getLocationKind: () => this.location.kind,
       getClickProxies: () => [...this.buildings.clickProxies, ...this.buildings.wall.clickTargets()],
       unlockAudio: () => this.audio.unlock(),
-      startFromTitle: () => this.startGame(this.biomeId, false),
+      startFromTitle: () => {
+        if (!this.continueSavedRun()) this.startGame(this.biomeId, false);
+      },
       handleEscape: () => this.handleEscape(),
       toggleMute: () => this.toggleMute(),
       selectWeapon: (weaponId) => this.selectWeapon(weaponId),
