@@ -12,7 +12,12 @@ export type GameplayKeyAction =
   | { kind: 'confirmPlacement' }
   | { kind: 'togglePlacement' }
   | { kind: 'startNight' }
-  | { kind: 'squadOrder'; order: SquadOrder };
+  | { kind: 'toggleView' }
+  | { kind: 'squadOrder'; order: SquadOrder }
+  | { kind: 'dismissSquad' }
+  | { kind: 'wallButton' }
+  | { kind: 'toggleSpeed' }
+  | { kind: 'openAssault' };
 
 // Teclas de acción única: si el navegador las repite por mantenerlas presionadas, se ignoran.
 const REPEAT_BLOCKED_KEYS = new Set([
@@ -34,6 +39,9 @@ const REPEAT_BLOCKED_KEYS = new Set([
   'KeyZ',
   'KeyV',
   'KeyU',
+  'KeyY',
+  'KeyI',
+  'Enter',
 ]);
 
 export function isRepeatBlocked(code: string, scheme: ControlScheme): boolean {
@@ -53,7 +61,12 @@ export function resolveWeaponKey(code: string): WeaponId | null {
 // Acción de juego de cada tecla según el esquema. WASD: Espacio/Shift dash, Q especial, R comandante,
 // E interactuar o confirmar, B cimiento, N noche, J atacar, Z/X/C/V/U órdenes. Flechas: A atacar,
 // S/Espacio especial, D dash, F comandante, Q cimiento, W confirmar, C interactuar, K noche, E/X/H/J/U órdenes.
+// En los dos esquemas: Y cambia entre la vista de arriba y la cercana, I muralla y Enter atacar la fortaleza.
+// Tropas a la base y velocidad: H y F en WASD, B y N en Flechas.
 export function resolveGameplayKey(code: string, scheme: ControlScheme): GameplayKeyAction | null {
+  if (code === 'KeyY') return { kind: 'toggleView' };
+  if (code === 'KeyI') return { kind: 'wallButton' };
+  if (code === 'Enter') return { kind: 'openAssault' };
   if (scheme === 'wasd') {
     switch (code) {
       case 'Space':
@@ -82,6 +95,10 @@ export function resolveGameplayKey(code: string, scheme: ControlScheme): Gamepla
         return { kind: 'squadOrder', order: 'retreat' };
       case 'KeyU':
         return { kind: 'squadOrder', order: 'wall' };
+      case 'KeyH':
+        return { kind: 'dismissSquad' };
+      case 'KeyF':
+        return { kind: 'toggleSpeed' };
       default:
         return null;
     }
@@ -115,6 +132,10 @@ export function resolveGameplayKey(code: string, scheme: ControlScheme): Gamepla
       return { kind: 'squadOrder', order: 'retreat' };
     case 'KeyU':
       return { kind: 'squadOrder', order: 'wall' };
+    case 'KeyB':
+      return { kind: 'dismissSquad' };
+    case 'KeyN':
+      return { kind: 'toggleSpeed' };
     default:
       return null;
   }
@@ -130,6 +151,7 @@ export interface InputHost {
   isWallMode(): boolean;
   wallPointer(phase: WallPointerPhase, x: number, z: number): void;
   isSailing(): boolean;
+  isCloseView(): boolean;
   getLocationKind(): WorldZoneLocation['kind'];
   getClickProxies(): THREE.Object3D[];
   unlockAudio(): void;
@@ -161,12 +183,21 @@ export class InputController {
   touchOrbitPointerId: number | null = null;
   pinchStartDist: number | null = null;
   readonly aimWorldPos = new THREE.Vector3();
+  // Vista cercana: el ratón queda atrapado para mirar. Escape lo suelta y un clic en el juego lo vuelve a atrapar.
+  private wantsMouse = false;
+  private mouseReleased = false;
+  private lockFailures = 0;
+  private lockPending = false;
+  // Con Alt presionado aparece el cursor para tocar los botones de la pantalla.
+  private altHeld = false;
   private wallDrawPointerId: number | null = null;
 
   private rightDownX = 0;
   private rightDownY = 0;
   private lastPointerX = 0;
+  private lastPointerY = 0;
   private touchOrbitLastX = 0;
+  private touchOrbitLastY = 0;
   private touchOrbitStartX = 0;
   private touchOrbitStartY = 0;
   private pinchStartZoom = 30;
@@ -192,6 +223,8 @@ export class InputController {
     this.dom.addEventListener('touchstart', this.onTouchStart, { passive: true });
     this.dom.addEventListener('touchmove', this.onTouchMove, { passive: true });
     this.dom.addEventListener('touchend', this.onTouchEnd, { passive: true });
+    document.addEventListener('pointerlockchange', this.onLockChange);
+    document.addEventListener('pointerlockerror', this.onLockError);
   }
 
   unbind(): void {
@@ -205,7 +238,73 @@ export class InputController {
     this.dom.removeEventListener('touchstart', this.onTouchStart);
     this.dom.removeEventListener('touchmove', this.onTouchMove);
     this.dom.removeEventListener('touchend', this.onTouchEnd);
+    document.removeEventListener('pointerlockchange', this.onLockChange);
+    document.removeEventListener('pointerlockerror', this.onLockError);
+    this.setMouseLook(false);
   }
+
+  // La ventana perdió el foco: ninguna tecla ni botón queda presionado.
+  releaseAll(): void {
+    this.keysHeld.clear();
+    this.attackHeld = false;
+    this.rightDragging = false;
+    this.altHeld = false;
+  }
+
+  isMouseCaptured(): boolean {
+    return document.pointerLockElement === this.dom;
+  }
+
+  // El jugador soltó el ratón con Escape (o el navegador no lo dejó atrapar) y falta un clic para volver a mirar.
+  isMouseReleased(): boolean {
+    return this.wantsMouse && this.mouseReleased && !this.lockUnavailable();
+  }
+
+  private lockUnavailable(): boolean {
+    return this.lockFailures >= 3;
+  }
+
+  // El motor dice en cada cuadro si la vista pide el ratón; con una ventana abierta se suelta para poder hacer clic.
+  setMouseLook(wantedByGame: boolean): void {
+    const wanted = wantedByGame && !this.altHeld;
+    if (wanted === this.wantsMouse) return;
+    this.wantsMouse = wanted;
+    this.mouseReleased = false;
+    if (wanted) this.captureMouse();
+    else if (this.isMouseCaptured()) document.exitPointerLock();
+  }
+
+  private captureMouse(): void {
+    if (this.isMouseCaptured() || this.lockPending || this.lockUnavailable() || !this.dom.requestPointerLock) return;
+    // Al volver de otra ventana el navegador no deja atraparlo todavía: se espera el clic.
+    if (!document.hasFocus()) {
+      this.mouseReleased = true;
+      return;
+    }
+    this.lockPending = true;
+    // Los navegadores nuevos devuelven una promesa y los viejos avisan por evento; los dos casos llegan a onLockError.
+    const asked = this.dom.requestPointerLock() as unknown as Promise<void> | undefined;
+    asked?.catch?.(() => this.onLockError());
+  }
+
+  private onLockChange = (): void => {
+    this.lockPending = false;
+    if (this.isMouseCaptured()) {
+      this.lockFailures = 0;
+      this.mouseReleased = false;
+      if (!this.wantsMouse) document.exitPointerLock();
+    } else if (this.wantsMouse) {
+      this.mouseReleased = true;
+      this.attackHeld = false;
+    }
+  };
+
+  private onLockError = (): void => {
+    if (!this.lockPending) return;
+    this.lockPending = false;
+    this.lockFailures += 1;
+    this.mouseReleased = true;
+  };
 
   private updatePointerRay(clientX: number, clientY: number): void {
     const rect = this.dom.getBoundingClientRect();
@@ -280,6 +379,16 @@ export class InputController {
 
     if (screen !== 'playing' || this.host.isModalPaused()) return;
 
+    if (e.code === 'AltLeft' || e.code === 'AltRight') {
+      if (!this.host.isCloseView()) return;
+      e.preventDefault();
+      this.altHeld = true;
+      this.attackHeld = false;
+      return;
+    }
+    // Con Alt sostenido, letras y números siguen siendo del juego y no atajos del navegador.
+    if (this.altHeld && /^(Key|Digit)/.test(e.code)) e.preventDefault();
+
     this.keysHeld.add(e.code);
 
     const weaponId = resolveWeaponKey(e.code);
@@ -297,6 +406,10 @@ export class InputController {
   };
 
   private onKeyUp = (e: KeyboardEvent): void => {
+    if (this.altHeld && (e.code === 'AltLeft' || e.code === 'AltRight')) {
+      e.preventDefault();
+      this.altHeld = false;
+    }
     this.keysHeld.delete(e.code);
   };
 
@@ -305,6 +418,24 @@ export class InputController {
       this.host.unlockAudio();
     }
     if (this.host.getScreen() !== 'playing' || this.host.isSailing()) return;
+
+    // Con el ratón atrapado no hay cursor: el clic ataca y el derecho lanza la especial.
+    if (e.pointerType !== 'touch' && this.host.isCloseView() && !this.host.isPlacingFoundation() && !this.host.isWallMode()) {
+      if (!this.isMouseCaptured() && this.wantsMouse && !this.lockUnavailable()) {
+        this.captureMouse();
+        return;
+      }
+      if (this.isMouseCaptured() || this.lockUnavailable()) {
+        if (e.button === 0) {
+          this.attackQueued = true;
+          this.attackHeld = true;
+        } else if (e.button === 2) {
+          if (this.isMouseCaptured()) this.specialQueued = true;
+          else this.startRightDrag(e);
+        }
+        return;
+      }
+    }
     this.updatePointerRay(e.clientX, e.clientY);
 
     // En modo muralla el clic izquierdo o el dedo dibujan; el clic derecho sigue girando la cámara.
@@ -325,6 +456,7 @@ export class InputController {
       if (this.touchOrbitPointerId === null) {
         this.touchOrbitPointerId = e.pointerId;
         this.touchOrbitLastX = e.clientX;
+        this.touchOrbitLastY = e.clientY;
         this.touchOrbitStartX = e.clientX;
         this.touchOrbitStartY = e.clientY;
       }
@@ -343,15 +475,28 @@ export class InputController {
       this.attackQueued = true;
       this.attackHeld = true;
     } else if (e.button === 2) {
-      this.rightDragging = true;
-      this.rightDownX = e.clientX;
-      this.rightDownY = e.clientY;
-      this.lastPointerX = e.clientX;
+      this.startRightDrag(e);
     }
   };
 
+  private startRightDrag(e: PointerEvent): void {
+    this.rightDragging = true;
+    this.rightDownX = e.clientX;
+    this.rightDownY = e.clientY;
+    this.lastPointerX = e.clientX;
+    this.lastPointerY = e.clientY;
+  }
+
   private onPointerMove = (e: PointerEvent): void => {
     if (this.host.getScreen() !== 'playing') return;
+
+    if (this.isMouseCaptured()) {
+      // Algunos navegadores mandan de vez en cuando un salto enorme: se recorta para que la vista no pegue un giro.
+      const cap = 160;
+      if (this.host.isCloseView())
+        this.cameraRig.turnClose(THREE.MathUtils.clamp(e.movementX, -cap, cap), THREE.MathUtils.clamp(e.movementY, -cap, cap));
+      return;
+    }
 
     if (this.host.isWallMode()) {
       this.updatePointerRay(e.clientX, e.clientY);
@@ -368,8 +513,12 @@ export class InputController {
       }
       if (this.touchOrbitPointerId === e.pointerId) {
         const dx = e.clientX - this.touchOrbitLastX;
+        const dy = e.clientY - this.touchOrbitLastY;
         this.touchOrbitLastX = e.clientX;
-        this.cameraRig.yaw -= dx * 0.008;
+        this.touchOrbitLastY = e.clientY;
+        if (this.host.isCloseView()) {
+          if (this.pinchStartDist === null) this.cameraRig.turnClose(dx, dy, 0.006);
+        } else this.cameraRig.yaw -= dx * 0.008;
       }
       return;
     }
@@ -382,8 +531,11 @@ export class InputController {
 
     if (this.rightDragging) {
       const dx = e.clientX - this.lastPointerX;
+      const dy = e.clientY - this.lastPointerY;
       this.lastPointerX = e.clientX;
-      this.cameraRig.yaw -= dx * 0.0075;
+      this.lastPointerY = e.clientY;
+      if (this.host.isCloseView()) this.cameraRig.turnClose(dx, dy, 0.005);
+      else this.cameraRig.yaw -= dx * 0.0075;
     }
   };
 

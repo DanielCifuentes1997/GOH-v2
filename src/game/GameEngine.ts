@@ -3667,6 +3667,7 @@ export class GameEngine {
       isWallMode: () => this.wallDraft !== null,
       wallPointer: (phase, x, z) => this.handleWallPointer(phase, x, z),
       isSailing: () => this.sailing !== null,
+      isCloseView: () => this.cameraRig.isCloseView(),
       getLocationKind: () => this.location.kind,
       getClickProxies: () => [...this.buildings.clickProxies, ...this.buildings.wall.clickTargets()],
       unlockAudio: () => this.audio.unlock(),
@@ -3774,9 +3775,7 @@ export class GameEngine {
   };
 
   private onBlur = (): void => {
-    this.input.keysHeld.clear();
-    this.input.attackHeld = false;
-    this.input.rightDragging = false;
+    this.input.releaseAll();
   };
 
   private onGlobalAudioUnlock = (): void => {
