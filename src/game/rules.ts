@@ -1271,11 +1271,14 @@ export function summarizeWave(wave: WaveDefinition): IncomingWaveSummaryItem[] {
 
 export const CAMPAIGN_EXTRA_SIZE_DAYS = 2;
 
+// Mayor que 1: la mejora casi no se nota los primeros días y pesa más en los últimos.
+const QUALITY_CURVE = 1.9;
+
 // Tamaño del ejército el día que se abre la fortaleza y cuánto mejoran sus soldados entre el primer día y ese.
 const CAMPAIGN_ARMIES: Record<BiomeId, { finalSize: number; quality: [number, number] }> = {
-  emerald: { finalSize: 5, quality: [1, 1.25] },
-  fjord: { finalSize: 6, quality: [1, 1.3] },
-  crater: { finalSize: 7, quality: [1.5, 1.75] },
+  emerald: { finalSize: 5, quality: [1, 1.8] },
+  fjord: { finalSize: 6, quality: [1, 1.45] },
+  crater: { finalSize: 7, quality: [1.3, 1.8] },
 };
 
 // Una campaña más larga no trae más gente: el tamaño crece más despacio y lo que sube es la calidad.
@@ -1290,7 +1293,8 @@ export function getCampaignSizeNight(biomeId: BiomeId, night: number): number {
 export function getCampaignEnemyScale(biomeId: BiomeId, night: number): number {
   const { nights } = BIOMES[biomeId];
   const [from, to] = CAMPAIGN_ARMIES[biomeId].quality;
-  const quality = from + ((to - from) * (Math.min(night, nights) - 1)) / (nights - 1);
+  const progress = (Math.min(night, nights) - 1) / (nights - 1);
+  const quality = from + (to - from) * progress ** QUALITY_CURVE;
   const extra = night - nights - CAMPAIGN_EXTRA_SIZE_DAYS;
   return quality * (1 + Math.min(5, Math.max(0, extra)) * 0.06);
 }
