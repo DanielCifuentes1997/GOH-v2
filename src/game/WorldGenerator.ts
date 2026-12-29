@@ -9,6 +9,8 @@ import { BIOMES, getBiomeMapLayout, getDangerRings } from './config';
 import { getWorldShape } from './maps';
 import { createCaveSystemModel } from './CaveModels';
 import { FINAL_BATTLE } from './FinalBattle';
+import { addGroundGrain } from './closeLook';
+import type { GrassSpot } from './GrassField';
 import { TreeField, type TreeSpot } from './TreeField';
 import { treeLook } from './treeLook';
 import { fortressGateOnWall, fortressGates } from './FortressArchers';
@@ -134,6 +136,9 @@ export interface WorldBoatIsland {
 const _dummy = new THREE.Object3D();
 const _color = new THREE.Color();
 
+const GRASS_DENSITY: Record<BiomeId, number> = { emerald: 1, fjord: 0.16, crater: 0.2 };
+const _dryGrass = new THREE.Color(0x8a7a4e);
+
 export class WorldGenerator {
   public root = new THREE.Group();
   public surfaceGroup = new THREE.Group();
@@ -178,6 +183,7 @@ export class WorldGenerator {
   private lavaClock: LavaClock = { value: 0 };
   private volcanoPlume: VolcanoPlume | null = null;
   private treeFields: TreeField[] = [];
+  private terrain!: { pos: THREE.BufferAttribute; colors: Float32Array; x0: number; z0: number; step: number; segs: number };
   private treeBases: Array<{ x: number; y: number; z: number; scale: number; phase: number; rotY: number }> = [];
 
   private addSolidObstacle(locKey: string, x: number, z: number, radius: number): { x: number; z: number; radius: number } {
@@ -317,6 +323,7 @@ export class WorldGenerator {
 
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
+    this.terrain = { pos, colors, x0: bounds.cx - size / 2, z0: bounds.cz - size / 2, step: size / segs, segs };
 
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true,
@@ -327,6 +334,7 @@ export class WorldGenerator {
       bumpScale: 0.06,
     });
 
+    addGroundGrain(mat);
     const terrain = new THREE.Mesh(geo, mat);
     terrain.receiveShadow = true;
     this.surfaceGroup.add(terrain);
@@ -341,11 +349,48 @@ export class WorldGenerator {
         flatShading: true,
       }),
     );
+    addGroundGrain(plazaRing.material);
     plazaRing.rotation.x = -Math.PI / 2;
     plazaRing.position.y = 1.63;
     plazaRing.receiveShadow = true;
     this.surfaceGroup.add(plazaRing);
   }
+
+  // Pasto de la vista cercana: altura y color exactos de la malla del suelo, y qué tan tupido crece ahí.
+  public grassAt = (x: number, z: number, out: GrassSpot): void => {
+    out.density = 0;
+    const { pos, colors, x0, z0, step, segs } = this.terrain;
+    const gx = (x - x0) / step;
+    const gz = (z - z0) / step;
+    const ix = Math.floor(gx);
+    const iz = Math.floor(gz);
+    if (ix < 0 || iz < 0 || ix >= segs || iz >= segs) return;
+    const u = gx - ix;
+    const v = gz - iz;
+    const row = segs + 1;
+    const a = iz * row + ix;
+    // La malla parte cada cuadro por la diagonal: se interpola en el triángulo que corresponde.
+    const upper = u + v <= 1;
+    const corners = upper ? [a, a + row, a + 1] : [a + row + 1, a + row, a + 1];
+    const weights = upper ? [1 - u - v, v, u] : [u + v - 1, 1 - u, 1 - v];
+    out.y = 0;
+    out.color.setRGB(0, 0, 0);
+    corners.forEach((c, k) => {
+      const w = weights[k];
+      out.y += pos.getY(c) * w;
+      out.color.r += colors[c * 3] * w;
+      out.color.g += colors[c * 3 + 1] * w;
+      out.color.b += colors[c * 3 + 2] * w;
+    });
+    if (out.y < 0.6 || Math.hypot(x, z) < 9.6 || this.distanceToNearestPortalPath(x, z) < 4.4) return;
+    const region = getTerrainRegionAt(x, z, 'main', this.biomeId).id;
+    if (region === 'glacier' || region === 'ash' || (region === 'mountains' && out.y > 4)) return;
+    const f = this.layout.fortress;
+    if (f && Math.abs(x - f.pos.x) < f.width / 2 + 2 && Math.abs(z - f.pos.z) < f.depth / 2 + 2) return;
+    out.density = GRASS_DENSITY[this.biomeId] * (region === 'mountains' ? 0.4 : 1);
+    // Sobre la nieve y la ceniza asoman matas secas.
+    if (this.biomeId !== 'emerald') out.color.lerp(_dryGrass, this.biomeId === 'fjord' ? 0.62 : 0.4);
+  };
 
   private distanceToNearestPortalPath(x: number, z: number): number {
     let minD = 999;

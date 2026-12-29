@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { closeLook } from './closeLook';
 
 export type TreeSpecies = 'oak' | 'pine';
 
@@ -208,6 +209,9 @@ const shared = {
   hero: { value: new THREE.Vector3(0, -999, 0) },
 };
 
+// Ancho del hueco que se abre entre la cámara y el héroe: de cerca basta uno angosto.
+const REVEAL_CLOSE = 0.24;
+
 const WIND_VERTEX = /* glsl */ `
   #include <begin_vertex>
   vec3 treeAt = instanceMatrix[3].xyz;
@@ -240,7 +244,8 @@ const REVEAL_FRAGMENT = /* glsl */ `
     float along = dot(rel, ray);
     if (along < reach - 0.8) {
       float gap = length(rel - ray * along);
-      float hide = (1.0 - smoothstep(1.3, 2.7, gap)) * 0.82;
+      float narrow = mix(1.0, ${REVEAL_CLOSE}, uCloseUp);
+      float hide = (1.0 - smoothstep(1.3 * narrow, 2.7 * narrow, gap)) * mix(0.82, 1.0, uCloseUp);
       float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
       if (grain < hide) discard;
     }
@@ -286,12 +291,13 @@ function patch(mat: THREE.Material, part: TreePart): void {
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = shared.time;
     shader.uniforms.uHero = shared.hero;
+    shader.uniforms.uCloseUp = closeLook.amount;
     // La silueta y el color deben caer en la misma profundidad exacta.
     const head = leaves ? '#define TREE_LEAVES\ninvariant gl_Position;\nattribute float aSnow;\nattribute vec3 aFace;\n' : '';
     shader.vertexShader =
       `${head}uniform float uTime;\n${VARYINGS}` +
       shader.vertexShader.replace('#include <begin_vertex>', `${WIND_VERTEX}\nvTreeUp = normal.y;`);
-    let frag = `uniform vec3 uHero;\n${VARYINGS}${shader.fragmentShader}`;
+    let frag = `uniform vec3 uHero;\nuniform float uCloseUp;\n${VARYINGS}${shader.fragmentShader}`;
     if (part !== 'hojas') frag = frag.replace('#include <clipping_planes_fragment>', REVEAL_FRAGMENT);
     if (part === 'silueta') frag = frag.replace('#include <alphamap_fragment>', LEAF_CUT);
     if (part === 'hojas')
