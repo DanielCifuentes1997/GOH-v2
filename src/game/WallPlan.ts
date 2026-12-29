@@ -42,6 +42,30 @@ export function wallDefenseCounts(
 const CASTLE_CLEAR_RADIUS = 8.4;
 const FOUNDATION_CLEAR_RADIUS = 2.55;
 const MIN_GROUND_HEIGHT = 0.55;
+const WALL_VIEW_MARGIN = 7;
+const WALL_VIEW_MIN_RADIUS = 24;
+
+// Círculo que la cámara debe mostrar al trazar la muralla: el castillo, la muralla actual y los edificios
+// que caben dentro de una muralla con los tramos permitidos. Los más lejanos no se pueden encerrar.
+export function wallViewCircle(
+  castleLevel: number,
+  buildings: Vec2[],
+  segments: WallSegmentGeometry[],
+): { x: number; z: number; radius: number } {
+  const cap = WALL_SEGMENT_CAP[Math.max(0, Math.min(2, castleLevel - 1))];
+  const reach = (cap * WALL_SEGMENT_LENGTH - Math.PI * 2 * CASTLE_CLEAR_RADIUS) / 2;
+  const points: Vec2[] = [
+    { x: 0, z: 0 },
+    ...buildings.filter((b) => Math.hypot(b.x, b.z) <= reach),
+    ...segments.flatMap((s) => [s.a, s.b]),
+  ];
+  const xs = points.map((p) => p.x);
+  const zs = points.map((p) => p.z);
+  const x = (Math.min(...xs) + Math.max(...xs)) / 2;
+  const z = (Math.min(...zs) + Math.max(...zs)) / 2;
+  const far = Math.max(...points.map((p) => Math.hypot(p.x - x, p.z - z)));
+  return { x, z, radius: Math.max(WALL_VIEW_MIN_RADIUS, far + WALL_VIEW_MARGIN) };
+}
 
 export interface WallSegmentGeometry {
   a: Vec2;

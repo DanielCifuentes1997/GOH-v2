@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BookOpen, Compass, Crown, Flame, HelpCircle, Infinity as InfinityIcon, Keyboard, Music, Play, Shield, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { BookOpen, Compass, Crown, Flame, FolderOpen, HelpCircle, Infinity as InfinityIcon, Keyboard, Music, Play, Shield, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { DIFFICULTIES } from '../game/config';
 import { COMMANDERS } from '../game/phase4Data';
 import { getControlKeyLabels } from '../game/rules';
@@ -12,6 +12,7 @@ interface TitleScreenProps {
   muted: boolean;
   musicMuted: boolean;
   onContinueRun: () => void;
+  onOpenSaves: () => void;
   onQuickPlay: () => void;
   onOpenCommanders: () => void;
   onOpenBiomes: () => void;
@@ -31,6 +32,7 @@ export function TitleScreen({
   muted,
   musicMuted,
   onContinueRun,
+  onOpenSaves,
   onQuickPlay,
   onOpenCommanders,
   onOpenBiomes,
@@ -272,6 +274,15 @@ export function TitleScreen({
             <div className="grid grid-cols-2 gap-1.5">
               <button
                 type="button"
+                data-testid="open-saves-btn"
+                onClick={onOpenSaves}
+                className="goh-btn-secondary col-span-2 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+              >
+                <FolderOpen className="w-3.5 h-3.5 text-[#f0c76e] shrink-0" aria-hidden="true" />
+                <span>Partidas guardadas</span>
+              </button>
+              <button
+                type="button"
                 onClick={onOpenBiomes}
                 className="goh-btn-secondary rounded-lg px-2.5 py-1.5 text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
@@ -479,14 +490,25 @@ export function TitleScreen({
             <Shield className="w-5 h-5 shrink-0" aria-hidden="true" />
           </button>
 
-          <button
-            type="button"
-            onClick={onOpenBiomes}
-            className="goh-btn-secondary w-full rounded-lg px-4 py-2 text-xs sm:text-sm font-semibold flex items-center justify-between cursor-pointer whitespace-nowrap"
-          >
-            <span>Selector de Biomas (3)</span>
-            <Compass className="w-4 h-4 text-[#f0c76e] shrink-0" aria-hidden="true" />
-          </button>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              data-testid="open-saves-btn"
+              onClick={onOpenSaves}
+              className="goh-btn-secondary rounded-lg px-3 py-2 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <FolderOpen className="w-4 h-4 text-[#f0c76e] shrink-0" aria-hidden="true" />
+              <span>Partidas</span>
+            </button>
+            <button
+              type="button"
+              onClick={onOpenBiomes}
+              className="goh-btn-secondary rounded-lg px-3 py-2 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <Compass className="w-4 h-4 text-[#f0c76e] shrink-0" aria-hidden="true" />
+              <span>Biomas (3)</span>
+            </button>
+          </div>
 
           <button
             type="button"
@@ -526,7 +548,7 @@ export function TitleScreen({
         </span>
         {save.bestInfiniteNight > 0 && (
           <span className="font-mono-num rounded-md bg-[#0e131b]/88 px-3 py-1.5 border border-[#d6b370]/24 text-[#f3d286]">
-            Récord Infinito: Noche {save.bestInfiniteNight}
+            Récord Infinito: Día {save.bestInfiniteNight}
           </span>
         )}
       </div>

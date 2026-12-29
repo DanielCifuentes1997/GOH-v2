@@ -14,10 +14,14 @@ import {
   DIFFICULTIES,
   ENEMIES,
   FACTIONS,
+  FAST_MARCH_SPEED_MULT,
   PERMANENT_UPGRADES,
   WEAPONS,
   getBiomeMapLayout,
+  getDangerRings,
 } from './config';
+import { getWorldShape } from './maps';
+import { clampToShape, shapeGroundHeight, shapeRegionAt, type AmbushLake } from './maps/worldShape';
 import {
   COMMANDER_ORDER,
   DAWN_EVENTS,
@@ -105,6 +109,27 @@ export function getTerrainRegionAt(
     };
   }
 
+  const shape = getWorldShape(biomeId);
+  if (shape) {
+    const reg = shapeRegionAt(shape, x, z);
+    if (reg) {
+      const style = SHAPE_REGION_STYLE[reg.id];
+      return { ...style, id: reg.id, name: reg.name, description: reg.description ?? style.description };
+    }
+    return {
+      id: 'ruins',
+      name: shape.openLand?.name ?? 'Campiña del Reino',
+      accentColor: '#fbbf24',
+      moveSpeedMult: 1,
+      description: shape.openLand?.description ?? 'Praderas y colinas entre el castillo, los bosques y la meseta enemiga.',
+    };
+  }
+
+  return roundIslandRegionAt(x, z, biomeId);
+}
+
+// Regiones de la isla redonda de antes de los mapas propios.
+export function roundIslandRegionAt(x: number, z: number, biomeId: BiomeId): TerrainRegionInfo {
   // North & Northwest: Highland Mountain Ridges
   if (z < -18 && x < 42) {
     return {
@@ -147,6 +172,39 @@ export function getTerrainRegionAt(
   };
 }
 
+const SHAPE_REGION_STYLE: Record<string, Omit<TerrainRegionInfo, 'id' | 'name'>> = {
+  mountains: {
+    accentColor: '#cbd5e1',
+    moveSpeedMult: 0.96,
+    description: 'Meseta de roca caliza con acantilados al mar; arriba espera la fortaleza enemiga.',
+  },
+  battlefield: {
+    accentColor: '#fca5a5',
+    moveSpeedMult: 1,
+    description: 'Pradera abierta entre el castillo y la meseta: aquí se libran las grandes batallas.',
+  },
+  swamp: {
+    accentColor: '#5eead4',
+    moveSpeedMult: 0.88,
+    description: 'Tierra baja donde se junta el agua de la meseta: aguas turbias, musgo y raíces.',
+  },
+  forest: {
+    accentColor: '#4ade80',
+    moveSpeedMult: 1,
+    description: 'Árboles enormes de raíces profundas sobre suelo fértil.',
+  },
+  glacier: {
+    accentColor: '#7dd3fc',
+    moveSpeedMult: 1,
+    description: 'Hielo azul que baja de los montes.',
+  },
+  ash: {
+    accentColor: '#a8a29e',
+    moveSpeedMult: 0.96,
+    description: 'Tierra gris cubierta por la ceniza del volcán.',
+  },
+};
+
 /**
  * Smooth spatial weight helper (0..1) for blending micro-region elevation without harsh cliffs.
  */
@@ -162,6 +220,11 @@ export const SWAMP_AMBUSH_LAKE = {
   triggerRadius: 11.5,
   waterY: 0.96,
 } as const;
+
+// Lago de la emboscada del mapa; los biomas sin mapa propio usan el de siempre.
+export function getAmbushLake(biomeId: BiomeId): AmbushLake {
+  return getWorldShape(biomeId)?.ambushLake ?? SWAMP_AMBUSH_LAKE;
+}
 
 export interface SolidObstacleCircle {
   x: number;
@@ -214,12 +277,11 @@ export function isInsideSwampLakeAmbush(
   x: number,
   z: number,
   locationKind: 'main' | 'cave' | 'island',
+  biomeId: BiomeId,
 ): boolean {
   if (locationKind !== 'main') return false;
-  return (
-    Math.hypot(x - SWAMP_AMBUSH_LAKE.x, z - SWAMP_AMBUSH_LAKE.z) <=
-    SWAMP_AMBUSH_LAKE.triggerRadius
-  );
+  const lake = getAmbushLake(biomeId);
+  return Math.hypot(x - lake.x, z - lake.z) <= lake.triggerRadius;
 }
 
 /**
@@ -231,6 +293,12 @@ export function isInsideSwampLakeAmbush(
  * - East/SE rolls with Ancient Forest hills (~1.5m–3.2m), keeping main road corridors traversable.
  */
 export function groundHeightAt(x: number, z: number, biomeId: BiomeId): number {
+  const shape = getWorldShape(biomeId);
+  return shape ? shapeGroundHeight(shape, x, z) : roundIslandGroundHeight(x, z, biomeId);
+}
+
+// Isla redonda de antes de los mapas propios (ningún bioma la usa hoy; queda probada por si se vuelve a usar).
+export function roundIslandGroundHeight(x: number, z: number, biomeId: BiomeId): number {
   const biome = BIOMES[biomeId];
   const r = Math.hypot(x, z);
   const angle = Math.atan2(z, x);
@@ -355,6 +423,8 @@ export function clampToPlayableIsland(
   biomeId: BiomeId,
   actorRadius = 0.7,
 ): Vec2 {
+  const shape = getWorldShape(biomeId);
+  if (shape) return clampToShape(shape, x, z, actorRadius);
   const biome = BIOMES[biomeId];
   let cx = x;
   let cz = z;
@@ -468,10 +538,11 @@ export function getDangerZoneAt(
   x: number,
   z: number,
   locationKind: 'main' | 'cave' | 'island',
-  unlockNight = 1,
+  unlockNight: number,
+  biomeId: BiomeId,
 ): DangerZoneInfo {
   if (locationKind === 'cave') {
-    if (unlockNight >= 4) {
+    if (unlockNight > 5) {
       return {
         tier: 3,
         name: 'Caverna Abisal',
@@ -490,7 +561,7 @@ export function getDangerZoneAt(
   }
 
   if (locationKind === 'island') {
-    if (unlockNight >= 4) {
+    if (unlockNight > 5) {
       return {
         tier: 3,
         name: 'Isla Ancestral Hostil',
@@ -508,8 +579,9 @@ export function getDangerZoneAt(
     };
   }
 
+  const rings = getDangerRings(biomeId);
   const r = Math.hypot(x, z);
-  if (r < DANGER_RING_RADII.safeEnd) {
+  if (r < rings.safeEnd) {
     return {
       tier: 0,
       name: 'Tierras del Bastión',
@@ -518,7 +590,7 @@ export function getDangerZoneAt(
       accentColor: '#4ade80',
     };
   }
-  if (r < DANGER_RING_RADII.frontierEnd) {
+  if (r < rings.frontierEnd) {
     return {
       tier: 1,
       name: 'Frontera Exterior',
@@ -527,7 +599,7 @@ export function getDangerZoneAt(
       accentColor: '#facc15',
     };
   }
-  if (r < DANGER_RING_RADII.wildsEnd) {
+  if (r < rings.wildsEnd) {
     return {
       tier: 2,
       name: 'Tierras Salvajes',
@@ -545,8 +617,20 @@ export function getDangerZoneAt(
   };
 }
 
-export function getDistanceDangerMultiplier(x: number, z: number, locationKind: 'main' | 'cave' | 'island'): number {
-  return distanceDangerMultiplier(x, z, locationKind, DANGER_RING_RADII);
+// Velocidad de la marcha de ataque hacia el castillo: rápida dentro de la zona de salida del mapa.
+export function getFastMarchMultiplier(x: number, z: number, biomeId: BiomeId): number {
+  const zone = getWorldShape(biomeId)?.fastMarch;
+  if (!zone) return 1;
+  return Math.hypot(x - zone.x, z - zone.z) <= zone.radius ? FAST_MARCH_SPEED_MULT : 1;
+}
+
+export function getDistanceDangerMultiplier(
+  x: number,
+  z: number,
+  locationKind: 'main' | 'cave' | 'island',
+  biomeId: BiomeId,
+): number {
+  return distanceDangerMultiplier(x, z, locationKind, getDangerRings(biomeId));
 }
 
 export function shouldShowSoloDangerWarning(tier: DangerZoneTier, squadCount: number): boolean {
@@ -1035,10 +1119,13 @@ export function generateWaveDefinition(
   const layout = getBiomeMapLayout(biomeId);
   const portalCount = layout.portals.length;
 
-  const isBossNight = isInfinite ? night % 5 === 0 : night === biome.nights;
+  // En la campaña el señor enemigo solo pelea en la batalla final (FinalBattle.ts).
+  const isBossNight = isInfinite && night % 5 === 0;
   const biomeDiff = biomeId === 'emerald' ? 0 : biomeId === 'fjord' ? 1 : 2;
   const hardExtra = difficulty === 'hard' ? 1 : 0;
-  const effectiveNight = night + biomeDiff;
+  // Pasado el día de la fortaleza, el ejército deja de sumar gente y crece en vida (getCampaignEnemyScale).
+  const sizeNight = isInfinite ? night : getCampaignSizeNight(biomeId, night);
+  const effectiveNight = sizeNight + biomeDiff;
 
   const groups: WaveGroup[] = [];
   const activePortals = Math.min(portalCount, night === 1 ? 1 : night === 2 ? 2 : portalCount);
@@ -1079,7 +1166,7 @@ export function generateWaveDefinition(
         delayBetween: 1.35,
       });
     }
-    if (effectiveNight >= 3 || (difficulty === 'hard' && night >= 2)) {
+    if (effectiveNight >= 3 || (difficulty === 'hard' && sizeNight >= 2)) {
       groups.push({
         type: 'brute',
         count: Math.max(1, Math.floor((effectiveNight - 1) * 0.85) + hardExtra),
@@ -1115,7 +1202,7 @@ export function generateWaveDefinition(
       portalIndex: portalFor(2),
       delayBetween: 0.9,
     });
-    if (night >= 2) {
+    if (sizeNight >= 2) {
       groups.push({
         type: 'shaman',
         count: Math.max(1, Math.floor(effectiveNight * 0.65) + hardExtra),
@@ -1129,7 +1216,7 @@ export function generateWaveDefinition(
         delayBetween: 1.5,
       });
     }
-    if (night >= 3) {
+    if (sizeNight >= 3) {
       groups.push({
         type: 'wraith',
         count: Math.max(2, Math.floor((effectiveNight - 1) * 0.95) + hardExtra),
@@ -1157,7 +1244,7 @@ export function generateWaveDefinition(
       portalIndex: portalFor(2),
       delayBetween: 1.05,
     });
-    if (night >= 2) {
+    if (sizeNight >= 2) {
       groups.push({
         type: 'shaman',
         count: Math.max(1, Math.floor(effectiveNight * 0.6) + hardExtra),
@@ -1171,7 +1258,7 @@ export function generateWaveDefinition(
         delayBetween: 0.95,
       });
     }
-    if (night >= 3) {
+    if (sizeNight >= 3) {
       groups.push({
         type: 'brute',
         count: Math.max(1, Math.floor((effectiveNight - 2) * 0.8) + hardExtra),
@@ -1199,9 +1286,7 @@ export function generateWaveDefinition(
 
   if (isBossNight) {
     const bossTypes: EnemyType[] = ['boss_golem', 'boss_titan', 'boss_obsidian'];
-    const bossType = isInfinite
-      ? bossTypes[(Math.floor(night / 5) - 1) % bossTypes.length]
-      : biome.bossType;
+    const bossType = bossTypes[(Math.floor(night / 5) - 1) % bossTypes.length];
 
     groups.push({
       type: bossType,
@@ -1235,6 +1320,32 @@ export function summarizeWave(wave: WaveDefinition): IncomingWaveSummaryItem[] {
     });
   }
   return result;
+}
+
+export const CAMPAIGN_EXTRA_SIZE_DAYS = 2;
+
+// Tamaño del ejército el día que se abre la fortaleza y cuánto mejoran sus soldados entre el primer día y ese.
+const CAMPAIGN_ARMIES: Record<BiomeId, { finalSize: number; quality: [number, number] }> = {
+  emerald: { finalSize: 5, quality: [1, 1.25] },
+  fjord: { finalSize: 6, quality: [1, 1.3] },
+  crater: { finalSize: 7, quality: [1.5, 1.75] },
+};
+
+// Una campaña más larga no trae más gente: el tamaño crece más despacio y lo que sube es la calidad.
+export function getCampaignSizeNight(biomeId: BiomeId, night: number): number {
+  const { nights } = BIOMES[biomeId];
+  const { finalSize } = CAMPAIGN_ARMIES[biomeId];
+  if (night >= nights) return finalSize + Math.min(night - nights, CAMPAIGN_EXTRA_SIZE_DAYS);
+  return 1 + ((night - 1) * (finalSize - 1)) / (nights - 1);
+}
+
+// Si el jugador espera para atacar la fortaleza, cada batalla es un 6% más dura, hasta un 30%.
+export function getCampaignEnemyScale(biomeId: BiomeId, night: number): number {
+  const { nights } = BIOMES[biomeId];
+  const [from, to] = CAMPAIGN_ARMIES[biomeId].quality;
+  const quality = from + ((to - from) * (Math.min(night, nights) - 1)) / (nights - 1);
+  const extra = night - nights - CAMPAIGN_EXTRA_SIZE_DAYS;
+  return quality * (1 + Math.min(5, Math.max(0, extra)) * 0.06);
 }
 
 export function getInfiniteEnemyScale(night: number, isInfinite: boolean): number {
@@ -1298,6 +1409,7 @@ export function sanitizeSaveData(raw: unknown): SaveData {
       cId && COMMANDER_ORDER.includes(cId) ? cId : 'aldric';
     safe.settings.controlScheme =
       obj.settings.controlScheme === 'classic' ? 'classic' : 'wasd';
+    safe.settings.closeView = obj.settings.closeView === true;
   }
   return safe;
 }
@@ -1712,6 +1824,11 @@ export function sanitizeSavedWall(raw: unknown): SavedWallState | undefined {
   };
 }
 
+function sanitizeCounts(raw: unknown): number[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  return raw.map((n) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0));
+}
+
 export function sanitizeSavedActiveRun(raw: unknown): SavedActiveRun | null {
   if (!raw || typeof raw !== 'object') return null;
   const src = raw as Partial<SavedActiveRun>;
@@ -1796,10 +1913,14 @@ export function sanitizeSavedActiveRun(raw: unknown): SavedActiveRun | null {
       ? src.weatherId
       : 'clear';
 
+  // El amanecer solo sirve si es del mismo día; no lleva otro amanecer adentro.
+  const dawn = src.dawn ? sanitizeSavedActiveRun({ ...src.dawn, dawn: undefined }) : null;
+
   return {
     biomeId: src.biomeId,
     difficulty,
     isInfinite: Boolean(src.isInfinite),
+    ...(dawn && dawn.night === night && dawn.biomeId === src.biomeId ? { dawn } : {}),
     savedAt: typeof src.savedAt === 'number' && Number.isFinite(src.savedAt) ? src.savedAt : Date.now(),
     night,
     gold,
@@ -1835,6 +1956,8 @@ export function sanitizeSavedActiveRun(raw: unknown): SavedActiveRun | null {
         ? Math.max(0, Math.floor(src.queuedLordLevelUps))
         : 0,
     weatherId: validWeather,
+    battleAtNight: typeof src.battleAtNight === 'boolean' ? src.battleAtNight : true,
+    squadFormation: src.squadFormation === 'line' || src.squadFormation === 'wedge' ? src.squadFormation : 'block',
     eventSuppliesBonus: Number(src.eventSuppliesBonus) || 0,
     eventHeroMaxHpBonus: Number(src.eventHeroMaxHpBonus) || 0,
     eventAllyDamageBonus: Number(src.eventAllyDamageBonus) || 0,
@@ -1851,6 +1974,12 @@ export function sanitizeSavedActiveRun(raw: unknown): SavedActiveRun | null {
         : -1,
     equippedWeapon: validWeapon,
     wall: sanitizeSavedWall(src.wall),
+    deadGuardians: sanitizeCounts(src.deadGuardians),
+    nodeHits: sanitizeCounts(src.nodeHits),
+    pendingDawnEventId: DAWN_EVENTS.find((e) => e.id === src.pendingDawnEventId)?.id,
+    seenDawnEventIds: Array.isArray(src.seenDawnEventIds)
+      ? src.seenDawnEventIds.filter((id): id is string => typeof id === 'string')
+      : [],
     runElapsed: typeof src.runElapsed === 'number' && Number.isFinite(src.runElapsed) ? Math.max(0, src.runElapsed) : 0,
     runEnemiesDefeated:
       typeof src.runEnemiesDefeated === 'number' && Number.isFinite(src.runEnemiesDefeated)
@@ -1926,11 +2055,17 @@ export function getControlKeyLabels(scheme: ControlScheme): ControlKeyLabels {
       foundation: 'Q',
       confirmFoundation: 'W',
       army: 'Z',
+      missions: 'O',
       armory: 'T',
       codex: 'G',
       night: 'K',
       mute: 'V',
       camera: 'R / Arrastrar Clic Der.',
+      view: 'Y',
+      dismiss: 'B',
+      wallButton: 'I',
+      speed: 'N',
+      assault: 'Enter',
       orders: {
         follow: 'E',
         charge: 'X',
@@ -1939,7 +2074,7 @@ export function getControlKeyLabels(scheme: ControlScheme): ControlKeyLabels {
         wall: 'U',
       },
       summaryLine:
-        'Flechas Mover · A Atacar · S/Esp Especial · D Dash · F Comandante · E/X/H/J Escolta · U Muralla · Q/W Cimientos · C Interactuar · Z Ejército · G Guía · K Noche',
+        'Flechas Mover · A Atacar · S/Esp Especial · D Dash · F Comandante · E/X/H/J Escolta · B Base · U Defender muralla · Q/W Cimientos · I Muralla · C Interactuar · Z Ejército · O Misiones · G Guía · Y Vista · K Batalla',
     };
   }
 
@@ -1956,11 +2091,17 @@ export function getControlKeyLabels(scheme: ControlScheme): ControlKeyLabels {
     foundation: 'B',
     confirmFoundation: 'E/Clic',
     army: 'Tab',
+    missions: 'O',
     armory: 'T',
     codex: 'G',
     night: 'N',
     mute: 'M',
     camera: 'Arrastrar Clic Der. / [ ]',
+    view: 'Y',
+    dismiss: 'H',
+    wallButton: 'I',
+    speed: 'F',
+    assault: 'Enter',
     orders: {
       follow: 'Z',
       charge: 'X',
@@ -1969,7 +2110,7 @@ export function getControlKeyLabels(scheme: ControlScheme): ControlKeyLabels {
       wall: 'U',
     },
     summaryLine:
-      'WASD Mover · Clic/J Atacar · Esp Dash · Q Especial · R Comandante · E Interactuar · B Cimiento · Z/X/C/V Escolta · U Muralla · Tab Ejército · G Guía · N Noche',
+      'WASD Mover · Clic/J Atacar · Esp Dash · Q Especial · R Comandante · E Interactuar · B Cimiento · I Muralla · Z/X/C/V Escolta · H Base · U Defender muralla · Tab Ejército · O Misiones · G Guía · Y Vista · N Batalla',
   };
 }
 

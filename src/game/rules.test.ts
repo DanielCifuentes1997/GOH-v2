@@ -63,6 +63,7 @@ import {
   groundHeightAt,
   isBuildingUnlocked,
   isInsideSwampLakeAmbush,
+  getAmbushLake,
   pickDawnEvent,
   remoteIslandGroundHeight,
   resolveObstacleCollisions,
@@ -77,7 +78,10 @@ import {
   summarizeWave,
   SWAMP_AMBUSH_LAKE,
   validateFoundationPlacement,
+  roundIslandGroundHeight,
+  roundIslandRegionAt,
 } from './rules';
+import { buildSharedIslandLayout } from './maps/sharedIslandLayout';
 
 test('massive island terrain height keeps buildable plain flat and drops off into coast', () => {
   assert.equal(groundHeightAt(0, 0, 'emerald'), 1.6);
@@ -180,7 +184,7 @@ test('ice tower unlock, max building level null, weapon scaling, and wave boss r
   const critHit = computeDamageWithCrit(40, 0.25, 0.1);
   assert.equal(critHit.isCrit, true);
 
-  const emeraldBoss = generateWaveDefinition('emerald', 5, false, 'normal');
+  const emeraldBoss = generateWaveDefinition('emerald', 5, true, 'normal');
   assert.equal(emeraldBoss.isBossNight, true);
   assert.ok(emeraldBoss.groups.some((g) => g.type === 'boss_golem'));
   assert.ok(summarizeWave(emeraldBoss).length >= 4);
@@ -220,8 +224,10 @@ test('army kennel evolves War Dogs (Lv.1) into War Bears (Lv.2-3) and remote isl
   assert.equal(BUILDINGS.archery_camp.levels[0].unitType, 'archer');
   assert.equal(BUILDINGS.stables.levels[0].unitType, 'scout_rider');
 
-  const layout = getBiomeMapLayout('emerald');
+  // Trazado compartido: la base de la que salen los campamentos y las islas de cada mapa.
+  const layout = buildSharedIslandLayout('crater');
   assert.equal(layout.outerZones.length, 7, 'massive main island should have 7 outer zones');
+  assert.equal(getBiomeMapLayout('emerald').outerZones.length, 10, 'Esmeralda tiene 10 campamentos (boceto v3)');
   assert.equal(layout.caves.length, 3, 'massive main island should have 3 enterable caves');
   assert.ok(layout.outerZones.some((z) => z.chestTier === 'boss'));
   assert.equal(layout.boatIslands.length, 2);
@@ -234,19 +240,21 @@ test('army kennel evolves War Dogs (Lv.1) into War Bears (Lv.2-3) and remote isl
 });
 
 test('distance-based Danger Zones escalate risk, enemy multiplier, and solo danger warning', () => {
-  const safe = getDangerZoneAt(10, 10, 'main');
-  const frontier = getDangerZoneAt(58, 0, 'main');
-  const wilds = getDangerZoneAt(90, 0, 'main');
-  const darklands = getDangerZoneAt(118, 0, 'main');
+  // Anillos del Cráter: seguro hasta 64 m, frontera hasta 160, salvajes hasta 420.
+  const safe = getDangerZoneAt(10, 10, 'main', 1, 'crater');
+  const frontier = getDangerZoneAt(100, 0, 'main', 1, 'crater');
+  const wilds = getDangerZoneAt(0, -250, 'main', 1, 'crater');
+  const darklands = getDangerZoneAt(0, -450, 'main', 1, 'crater');
 
   assert.equal(safe.tier, 0);
   assert.equal(frontier.tier, 1);
   assert.equal(wilds.tier, 2);
   assert.equal(darklands.tier, 3);
 
-  assert.ok(getDistanceDangerMultiplier(10, 10, 'main') < getDistanceDangerMultiplier(58, 0, 'main'));
-  assert.ok(getDistanceDangerMultiplier(58, 0, 'main') < getDistanceDangerMultiplier(90, 0, 'main'));
-  assert.ok(getDistanceDangerMultiplier(90, 0, 'main') < getDistanceDangerMultiplier(118, 0, 'main'));
+  const mult = (x: number, z: number) => getDistanceDangerMultiplier(x, z, 'main', 'crater');
+  assert.ok(mult(10, 10) < mult(100, 0));
+  assert.ok(mult(100, 0) < mult(0, -250));
+  assert.ok(mult(0, -250) < mult(0, -450));
 
   assert.equal(shouldShowSoloDangerWarning(0, 0), false);
   assert.equal(shouldShowSoloDangerWarning(1, 0), false);
@@ -539,29 +547,29 @@ test('Phase 4: computePhase4Modifiers stacks Commander, Relics, Lord Upgrades, B
   assert.equal(invalidSave.settings.commanderId, 'aldric');
 });
 
-test('Phase 5: sculpted 3D terrain regions distinguish village, mountains, sunken swamp, forest, and remote islands', () => {
+test('Phase 5 (trazado redondo del Cráter): sculpted 3D terrain regions distinguish village, mountains, sunken swamp, forest, and remote islands', () => {
   // Central village stays flat and clear for building
-  assert.equal(getTerrainRegionAt(0, 0, 'main', 'emerald').id, 'village');
-  assert.equal(groundHeightAt(0, 0, 'emerald'), 1.6);
-  assert.equal(groundHeightAt(20, -20, 'emerald'), 1.6);
+  assert.equal(getTerrainRegionAt(0, 0, 'main', 'crater').id, 'village');
+  assert.equal(roundIslandGroundHeight(0, 0, 'crater'), 1.6);
+  assert.equal(roundIslandGroundHeight(20, -20, 'crater'), 1.6);
 
   // North / NW Highland Mountain Ridges rise significantly above the 1.6m village plain
-  const northRegion = getTerrainRegionAt(-25, -75, 'main', 'emerald');
+  const northRegion = roundIslandRegionAt(-25, -75, 'crater');
   assert.equal(northRegion.id, 'mountains');
-  const mountainY = groundHeightAt(-25, -75, 'emerald');
+  const mountainY = roundIslandGroundHeight(-25, -75, 'crater');
   assert.ok(mountainY > 2.4, `expected elevated northern mountain terrain > 2.4m, got ${mountainY}`);
 
   // Southwest Sunken Swamp Basin dips cleanly below the plain and applies slight wading slow
-  const swampRegion = getTerrainRegionAt(-60, 60, 'main', 'emerald');
+  const swampRegion = roundIslandRegionAt(-60, 60, 'crater');
   assert.equal(swampRegion.id, 'swamp');
   assert.ok(swampRegion.moveSpeedMult < 0.95);
-  const swampY = groundHeightAt(-60, 60, 'emerald');
+  const swampY = roundIslandGroundHeight(-60, 60, 'crater');
   assert.ok(swampY < 1.15, `expected sunken swamp basin < 1.15m, got ${swampY}`);
 
   // East / SE Ancient Forest hills & Cave/Remote Island region tags
-  assert.equal(getTerrainRegionAt(75, 25, 'main', 'emerald').id, 'forest');
-  assert.equal(getTerrainRegionAt(0, 0, 'cave', 'emerald').id, 'cave');
-  assert.equal(getTerrainRegionAt(0, 0, 'island', 'emerald').id, 'remote_island');
+  assert.equal(roundIslandRegionAt(75, 25, 'crater').id, 'forest');
+  assert.equal(getTerrainRegionAt(0, 0, 'cave', 'crater').id, 'cave');
+  assert.equal(getTerrainRegionAt(0, 0, 'island', 'crater').id, 'remote_island');
 
   // Remote islands have northern highland ridge > southern cove elevation
   const islandNorth = remoteIslandGroundHeight(0, -55, 108);
@@ -604,17 +612,17 @@ test('Anti-cheese combat: weapon range clamping, provoked guardian pursuit, and 
   assert.equal(countRemainingChestGuardians(chestPos, 'boss', 'main', enemies), 0);
 });
 
-test('Walkable Northern Mountain Plateau, solid tree/rock collisions, and Swamp Lake Ambush', () => {
+test('Walkable Northern Mountain Plateau (trazado redondo), solid tree/rock collisions, and Swamp Lake Ambush', () => {
   // 1. Real climbable Northern Mountain Plateau rises high (y > 5.5m) where cave, ravine & dark citadel sit
-  const cavePlateauY = groundHeightAt(-46, -76, 'emerald');
-  const ravinePlateauY = groundHeightAt(38, -90, 'emerald');
-  const citadelPlateauY = groundHeightAt(-92, -84, 'emerald');
+  const cavePlateauY = roundIslandGroundHeight(-46, -76, 'crater');
+  const ravinePlateauY = roundIslandGroundHeight(38, -90, 'crater');
+  const citadelPlateauY = roundIslandGroundHeight(-92, -84, 'crater');
   assert.ok(cavePlateauY > 5.5, `expected northern cave plateau > 5.5m, got ${cavePlateauY}`);
   assert.ok(ravinePlateauY > 5.5, `expected ravine camp plateau > 5.5m, got ${ravinePlateauY}`);
   assert.ok(citadelPlateauY > 5.5, `expected dark citadel plateau > 5.5m, got ${citadelPlateauY}`);
 
   // Smooth ramp connects village (1.6m) to plateau without sudden vertical jump
-  const midSlopeY = groundHeightAt(-20, -45, 'emerald');
+  const midSlopeY = roundIslandGroundHeight(-20, -45, 'crater');
   assert.ok(midSlopeY > 2.2 && midSlopeY < 6.0, `expected smooth climbable ramp at z=-45, got ${midSlopeY}`);
 
   // 2. Solid obstacle collisions block walking through trees, rocks & ruin pillars
@@ -633,16 +641,18 @@ test('Walkable Northern Mountain Plateau, solid tree/rock collisions, and Swamp 
   assert.ok(Math.hypot(exactCenter.x - 44, exactCenter.z - 10) >= 1.94);
 
   // 3. Swamp Ambush Lake has sunken lakebed beneath water surface & triggers only in lake center on 'main'
-  const lakeBedY = groundHeightAt(SWAMP_AMBUSH_LAKE.x, SWAMP_AMBUSH_LAKE.z, 'emerald');
-  assert.ok(
-    lakeBedY < SWAMP_AMBUSH_LAKE.waterY - 0.35,
-    `expected sunken lakebed (${lakeBedY}) cleanly below waterY (${SWAMP_AMBUSH_LAKE.waterY})`,
-  );
-  assert.equal(isInsideSwampLakeAmbush(SWAMP_AMBUSH_LAKE.x, SWAMP_AMBUSH_LAKE.z, 'main'), true);
-  assert.equal(isInsideSwampLakeAmbush(SWAMP_AMBUSH_LAKE.x + 8, SWAMP_AMBUSH_LAKE.z, 'main'), true);
-  assert.equal(isInsideSwampLakeAmbush(SWAMP_AMBUSH_LAKE.x + 15, SWAMP_AMBUSH_LAKE.z, 'main'), false);
-  assert.equal(isInsideSwampLakeAmbush(SWAMP_AMBUSH_LAKE.x, SWAMP_AMBUSH_LAKE.z, 'cave'), false);
-  assert.equal(isInsideSwampLakeAmbush(SWAMP_AMBUSH_LAKE.x, SWAMP_AMBUSH_LAKE.z, 'island'), false);
+  for (const biome of ['emerald', 'fjord', 'crater'] as const) {
+    const lake = getAmbushLake(biome);
+    const lakeBedY = groundHeightAt(lake.x, lake.z, biome);
+    assert.ok(lakeBedY < lake.waterY - 0.35, `${biome}: expected sunken lakebed (${lakeBedY}) below waterY (${lake.waterY})`);
+    assert.equal(isInsideSwampLakeAmbush(lake.x, lake.z, 'main', biome), true);
+    assert.equal(isInsideSwampLakeAmbush(lake.x + 8, lake.z, 'main', biome), true);
+    assert.equal(isInsideSwampLakeAmbush(lake.x + 15, lake.z, 'main', biome), false);
+    assert.equal(isInsideSwampLakeAmbush(lake.x, lake.z, 'cave', biome), false);
+    assert.equal(isInsideSwampLakeAmbush(lake.x, lake.z, 'island', biome), false);
+  }
+  // Los tres mapas tienen su propio lago; el de la isla redonda ya no lo usa nadie.
+  for (const biome of ['emerald', 'fjord', 'crater'] as const) assert.notDeepEqual(getAmbushLake(biome), SWAMP_AMBUSH_LAKE);
 });
 
 test('Progression balance, provisional crown banking, campaign auto-save, and virtual joystick math', () => {

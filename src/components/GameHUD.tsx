@@ -1,10 +1,15 @@
 import { MinimapCanvas } from './MinimapCanvas';
 import { HudStatsPanel } from './hud/HudStatsPanel';
 import { HudPhasePanel } from './hud/HudPhasePanel';
-import { ArmyMissionsModal } from './hud/ArmyMissionsModal';
+import { ArmyModal } from './hud/ArmyModal';
+import { BattleModal } from './hud/BattleModal';
 import { BoatTravelModal } from './hud/BoatTravelModal';
 import { BuildPanel } from './hud/BuildPanel';
+import { Crosshair } from './hud/Crosshair';
 import { DesktopActionBar } from './hud/DesktopActionBar';
+import { FinalBattleModal } from './hud/FinalBattleModal';
+import { MissionCard } from './hud/MissionCard';
+import { MissionsModal } from './hud/MissionsModal';
 import { WallMenu } from './hud/WallMenu';
 import { WallPanel } from './hud/WallPanel';
 import type { GameHUDProps } from './hud/hudProps';
@@ -14,17 +19,23 @@ export function GameHUD({
   save,
   minimap,
   floatingNumbers,
-  missionsOpen,
+  armyOpen,
   touchMode = false,
-  onToggleMissions,
+  onToggleArmy,
+  missionsOpen,
+  onOpenMissions,
+  onCloseMissions,
   onOpenArmory,
   onSetUnitSquadCount,
   onSetAllSquad,
   onSetSquadOrder,
+  onSetSquadFormation,
   onTogglePlacementMode,
   onToggleWallMode,
   onConfirmWall,
   onResetWall,
+  onWallViewArea,
+  onOpenMap,
   onUpgradeWall,
   onRepairWall,
   onWallButton,
@@ -37,6 +48,11 @@ export function GameHUD({
   onSailTo,
   onCloseBoatMenu,
   onStartNight,
+  onOpenBattleMenu,
+  onCloseBattleMenu,
+  onOpenAssaultMenu,
+  onCloseAssaultMenu,
+  onStartAssault,
   onSelectWeapon,
   onAttack,
   onTriggerSpecial,
@@ -46,15 +62,14 @@ export function GameHUD({
   onConfirmPlacement,
   onOpenLordLevelUp,
   onToggleSpeed,
-  onToggleAutoAttack,
+  onToggleView,
   onTogglePause,
-  onToggleMute,
-  onToggleMusic,
   onOpenCodex,
   onBuildOnFoundation,
   onUpgradeFoundation,
   onCloseFoundation,
 }: GameHUDProps) {
+  const drawingWall = hud.wallDraft !== null;
   const heroPct = Math.max(0, Math.min(100, (hud.heroHp / Math.max(1, hud.heroMaxHp)) * 100));
 
   return (
@@ -68,6 +83,8 @@ export function GameHUD({
           }}
         />
       )}
+
+      <Crosshair hud={hud} />
 
       {/* Floating Screen-Projected Numbers */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden">
@@ -94,51 +111,77 @@ export function GameHUD({
         })}
       </div>
 
-      <div
-        className={`flex flex-col sm:flex-row sm:items-start sm:justify-between gap-1.5 ${
-          touchMode ? 'p-2' : 'sm:gap-4 p-2.5 sm:p-5'
-        }`}
-        style={
-          touchMode
-            ? {
-                paddingLeft: 'max(0.5rem, env(safe-area-inset-left))',
-                paddingRight: 'max(0.5rem, env(safe-area-inset-right))',
-              }
-            : undefined
-        }
-      >
-        <HudStatsPanel
-          hud={hud}
-          touchMode={touchMode}
-          onToggleMissions={onToggleMissions}
-          onOpenArmory={onOpenArmory}
-          onOpenLordLevelUp={onOpenLordLevelUp}
-        />
+      {/* Al trazar la muralla solo queda su panel, para que el terreno se vea completo */}
+      {!drawingWall && (
+        <div
+          className={`grid grid-cols-[1fr_auto_1fr] items-start gap-2 ${touchMode ? 'p-2' : 'p-4'}`}
+          style={
+            touchMode
+              ? {
+                  paddingLeft: 'max(0.5rem, env(safe-area-inset-left))',
+                  paddingRight: 'max(0.5rem, env(safe-area-inset-right))',
+                }
+              : undefined
+          }
+        >
+          <div className={touchMode ? 'max-sm:col-span-3 max-sm:row-start-2' : ''}>
+            <div className="flex flex-col items-start gap-1.5">
+              <HudStatsPanel hud={hud} touchMode={touchMode} onToggleArmy={onToggleArmy} onOpenLordLevelUp={onOpenLordLevelUp} />
+              {touchMode && <MissionCard hud={hud} touchMode onOpenMissions={onOpenMissions} />}
+            </div>
+          </div>
 
-        <HudPhasePanel
-          hud={hud}
-          touchMode={touchMode}
-          onToggleSpeed={onToggleSpeed}
-          onToggleAutoAttack={onToggleAutoAttack}
-          onTogglePause={onTogglePause}
-          onToggleMute={onToggleMute}
-          onToggleMusic={onToggleMusic}
-          onOpenCodex={onOpenCodex}
-        />
+          <div className={touchMode ? 'max-sm:col-span-3 max-sm:flex max-sm:justify-center' : ''}>
+            <HudPhasePanel
+              hud={hud}
+              touchMode={touchMode}
+              onToggleSpeed={onToggleSpeed}
+              onToggleView={onToggleView}
+              onTogglePause={onTogglePause}
+              onOpenCodex={onOpenCodex}
+            />
+          </div>
 
-        {/* TOP-RIGHT: Real-Time 2D Canvas Minimap */}
-        <div className="hidden sm:block sm:order-3">
-          <MinimapCanvas data={minimap} compact={touchMode} />
+          <div className={`flex justify-end ${touchMode ? 'max-sm:hidden' : ''}`}>
+            {touchMode ? (
+              <MinimapCanvas data={minimap} compact onOpen={onOpenMap} />
+            ) : (
+              <MissionCard hud={hud} onOpenMissions={onOpenMissions} />
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
-      {missionsOpen && (
-        <ArmyMissionsModal
+      {/* En pantallas angostas el minimapa sube para no quedar debajo de la barra de acciones */}
+      {!touchMode && !drawingWall && (
+        <div className="fixed right-4 bottom-28 min-[1500px]:bottom-4">
+          <MinimapCanvas data={minimap} onOpen={onOpenMap} />
+        </div>
+      )}
+
+      {missionsOpen && <MissionsModal hud={hud} onClose={onCloseMissions} />}
+
+      <BattleModal hud={hud} onStartNight={onStartNight} onCloseBattleMenu={onCloseBattleMenu} />
+
+      {armyOpen && (
+        <ArmyModal
           hud={hud}
-          onToggleMissions={onToggleMissions}
+          onToggleArmy={onToggleArmy}
           onSetUnitSquadCount={onSetUnitSquadCount}
           onSetAllSquad={onSetAllSquad}
           onSetSquadOrder={onSetSquadOrder}
+          onSetSquadFormation={onSetSquadFormation}
+        />
+      )}
+
+      {!armyOpen && (
+        <FinalBattleModal
+          hud={hud}
+          onSetUnitSquadCount={onSetUnitSquadCount}
+          onSetAllSquad={onSetAllSquad}
+          onSetSquadFormation={onSetSquadFormation}
+          onStartAssault={onStartAssault}
+          onCloseAssaultMenu={onCloseAssaultMenu}
         />
       )}
 
@@ -146,7 +189,7 @@ export function GameHUD({
         <BoatTravelModal hud={hud} onSailTo={onSailTo} onCloseBoatMenu={onCloseBoatMenu} />
       )}
 
-      {hud.selectedFoundation && !missionsOpen && (
+      {hud.selectedFoundation && !armyOpen && (
         <BuildPanel
           hud={hud}
           save={save}
@@ -176,20 +219,22 @@ export function GameHUD({
         onToggleWallMode={onToggleWallMode}
         onConfirmWall={onConfirmWall}
         onResetWall={onResetWall}
+        onViewArea={onWallViewArea}
       />
 
-      {!touchMode && (
+      {!touchMode && !drawingWall && (
         <DesktopActionBar
           hud={hud}
           save={save}
-          missionsOpen={missionsOpen}
-          onToggleMissions={onToggleMissions}
+          armyOpen={armyOpen}
+          onToggleArmy={onToggleArmy}
           onOpenArmory={onOpenArmory}
           onSetAllSquad={onSetAllSquad}
           onSetSquadOrder={onSetSquadOrder}
           onTogglePlacementMode={onTogglePlacementMode}
           onWallButton={onWallButton}
-          onStartNight={onStartNight}
+          onOpenBattleMenu={onOpenBattleMenu}
+          onOpenAssaultMenu={onOpenAssaultMenu}
           onSelectWeapon={onSelectWeapon}
           onAttack={onAttack}
           onTriggerSpecial={onTriggerSpecial}

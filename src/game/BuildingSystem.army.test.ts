@@ -45,6 +45,31 @@ test('al amanecer vuelven las tropas de un edificio de ejército que sobrevivió
   assert.ok(slot.soldiers.every((s) => s.homeFoundationId === slot.id && s.level === 1));
 });
 
+test('al amanecer las tropas vivas siguen con el héroe y curadas; solo las caídas vuelven a su edificio', () => {
+  system.phase4Mods.extraSupplies = 100;
+  const first = build(system, 'stables', 12, 0).slot;
+  const second = build(system, 'stables', -12, 0).slot;
+  const type = first.soldiers[0].unitType;
+  const riders = () => system.getAllAliveSoldiers().filter((s) => s.unitType === type);
+  const total = riders().length;
+  system.setAllExpedition(true, 'main');
+  system.getAllAliveSoldiers().forEach((s, i) => s.pos.set(150 + i, 0, -200));
+
+  const fallen = first.soldiers.filter((s) => s.unitType === type);
+  for (const s of fallen) system.damageSoldier(s, 99999, combat);
+  const survivor = second.soldiers.find((s) => s.unitType === type)!;
+  system.damageSoldier(survivor, survivor.maxHp / 2, combat);
+  const places = riders().map((s) => [s.pos.x, s.pos.z]);
+
+  system.repairAllAtDawn('normal', combat);
+
+  const away = riders().filter((s) => s.pos.z === -200);
+  assert.deepEqual(away.map((s) => [s.pos.x, s.pos.z]), places);
+  assert.ok(away.every((s) => s.isExpedition && s.hp === s.maxHp && s.mesh.position.x === s.pos.x));
+  assert.equal(riders().length, total);
+  assert.ok(first.soldiers.filter((s) => s.unitType === type).every((s) => !s.isExpedition && s.pos.distanceTo(s.homePos) < 0.01));
+});
+
 test('si destruyen el edificio de ejército, sus tropas se pierden y no vuelven al amanecer', () => {
   system.phase4Mods.extraSupplies = 100;
   const { slot } = build(system, 'stables', 12, 0);

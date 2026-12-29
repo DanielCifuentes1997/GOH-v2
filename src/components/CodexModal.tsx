@@ -20,13 +20,15 @@ import {
   RELICS,
   WEATHERS,
 } from '../game/phase4Data';
-import type { CommanderId, EnemyType, FactionId, RelicId, WeatherId } from '../game/types';
+import { getControlKeyLabels } from '../game/rules';
+import type { CommanderId, ControlKeyLabels, ControlScheme, EnemyType, FactionId, RelicId, WeatherId } from '../game/types';
 
 type CodexTabId = 'tactics' | 'army' | 'enemies' | 'world';
 
 interface CodexModalProps {
   ownedRelics: RelicId[];
   activeCommanderId: CommanderId;
+  controlScheme: ControlScheme;
   onClose: () => void;
 }
 
@@ -76,18 +78,27 @@ const COUNTER_CARDS = [
   },
 ];
 
-const QUICK_KEYS: Array<[string, string]> = [
-  ['Flechas (↑↓←→)', 'Mover al Héroe (o mover cimiento con [Q])'],
-  ['A / Clic / Auto', 'Atacar objetivo o picar vetas de oro'],
-  ['S / Espacio', 'Habilidad Especial del arma equipada'],
-  ['D', 'Dash rápido con invulnerabilidad'],
-  ['F', 'Habilidad Única de tu Comandante'],
-  ['E · X · H · J', 'Escolta: Seguir [E] · Cargar [X] · Mantener [H] · Retirada [J]'],
-  ['Q → Flechas → W', 'Colocar cimientos libremente (Q de nuevo cancela)'],
-  ['C / Clic', 'Construir, mejorar Castillo, cofres, cuevas o barco'],
-  ['Z · L · T', 'Ejército y Misiones [Z] · Nivel Señor [L] · Armería [T]'],
-  ['G · K · V · R', 'Guía Rápida [G] · Iniciar Noche [K] · Audio [V] · Cámara [R]'],
-];
+function quickKeys(kl: ControlKeyLabels): Array<[string, string]> {
+  const o = kl.orders;
+  return [
+    [kl.move, 'Mover al héroe, o el cimiento mientras lo colocas'],
+    [kl.attack, 'Atacar o picar vetas de oro'],
+    [kl.special, 'Habilidad especial del arma equipada'],
+    [kl.dash, 'Dash rápido con invulnerabilidad'],
+    [kl.commander, 'Habilidad única de tu comandante'],
+    [kl.interact, 'Construir, mejorar el castillo, cofres, cuevas o barco'],
+    [kl.view, 'Cambiar entre la vista de arriba y la cercana'],
+    ['Alt', 'En la vista cercana, mantener para tocar los botones con el ratón'],
+    [kl.dismiss, 'Mandar la escolta a la base'],
+    [kl.foundation, `Colocar un cimiento; se confirma con ${kl.confirmFoundation}`],
+    [
+      `${o.follow} · ${o.charge} · ${o.hold} · ${o.retreat} · ${o.wall}`,
+      'Escolta: seguir, cargar, mantener, retirada y a la muralla',
+    ],
+    [`${kl.missions} · ${kl.army} · ${kl.armory}`, `Misiones [${kl.missions}] · Ejército [${kl.army}] · Armería [${kl.armory}]`],
+    [`${kl.night} · L · ${kl.codex} · ${kl.mute}`, `Batalla [${kl.night}] · Nivel del Señor [L] · Guía [${kl.codex}] · Sonido [${kl.mute}]`],
+  ];
+}
 
 const ENEMY_HIGHLIGHT_TYPES: EnemyType[] = [
   'skirmisher',
@@ -123,7 +134,7 @@ const TERRAIN_REGIONS = [
   },
 ];
 
-export function CodexModal({ ownedRelics, activeCommanderId, onClose }: CodexModalProps) {
+export function CodexModal({ ownedRelics, activeCommanderId, controlScheme, onClose }: CodexModalProps) {
   const [activeTab, setActiveTab] = useState<CodexTabId>('tactics');
 
   return (
@@ -227,7 +238,7 @@ export function CodexModal({ ownedRelics, activeCommanderId, onClose }: CodexMod
                   </h3>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                  {QUICK_KEYS.map(([keys, desc]) => (
+                  {quickKeys(getControlKeyLabels(controlScheme)).map(([keys, desc]) => (
                     <div
                       key={keys}
                       className="rounded-lg bg-[#11161f] border border-white/8 px-3 py-2 flex items-center justify-between gap-3 text-xs"
@@ -346,7 +357,7 @@ export function CodexModal({ ownedRelics, activeCommanderId, onClose }: CodexMod
                   })}
                 </div>
                 <div className="mt-2.5 rounded-lg bg-[#2b1512] border border-[#f59e0b]/40 px-3.5 py-2 text-xs text-[#fde68a]">
-                  <span className="font-bold">Adaptación Enemiga (desde Noche 2):</span> Si abusas de una sola defensa (ej. solo arqueros, solo murallas o solo cañones), la facción ajusta ~30% de la siguiente horda para contrarrestarte y te avisa al amanecer.
+                  <span className="font-bold">Adaptación Enemiga (desde el Día 2):</span> Si abusas de una sola defensa (ej. solo arqueros, solo murallas o solo cañones), la facción ajusta ~30% de la siguiente horda para contrarrestarte y te avisa al amanecer.
                 </div>
               </section>
 

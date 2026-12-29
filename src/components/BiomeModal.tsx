@@ -94,7 +94,7 @@ export function BiomeModal({ save, onSelectBiome, onChangeDifficulty, onClose }:
                 <span>Modo de Juego</span>
               </div>
               <p className="text-[11px] text-[#b8ae9c] mt-0.5">
-                Récord Infinito: Noche {save.bestInfiniteNight}
+                Récord Infinito: Día {save.bestInfiniteNight}
               </p>
             </div>
             <div className="flex items-center gap-1 p-1 rounded-lg bg-[#0d1117] border border-white/10 shrink-0">
@@ -154,7 +154,7 @@ export function BiomeModal({ save, onSelectBiome, onChangeDifficulty, onClose }:
 
                   <div className="p-4">
                     <div className="text-xs text-[#f0c76e] font-medium">
-                      {infiniteMode ? 'Oleadas Infinitas · Jefe cada 5 Noches' : b.subtitle}
+                      {infiniteMode ? 'Oleadas Infinitas · Jefe cada 5 Días' : b.subtitle}
                     </div>
                     <p className="text-xs text-[#b8ae9c] mt-2 leading-relaxed">{b.description}</p>
                     {(() => {

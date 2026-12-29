@@ -5,11 +5,25 @@
 // ============================================================================
 
 import * as THREE from 'three';
+import {
+  ARMY,
+  buildFormation,
+  createArmy,
+  departureDelays,
+  hurryFactors,
+  pathLength,
+  pointAlongPath,
+  progressAlongPath,
+  slotPosition,
+  type NightArmy,
+} from './ArmyFormation';
 import type { AudioManager } from './AudioManager';
 import type { AlliedSoldier, BuildingSystem, FoundationSlot } from './BuildingSystem';
 import type { CombatAndFX } from './CombatAndFX';
 import { BUILDINGS, DIFFICULTIES, ENEMIES } from './config';
-import { createEnemyModel, type EnemyModelRig } from './ProceduralModels';
+import { FINAL_BATTLE, structureDamage, type StructureKind } from './FinalBattle';
+import { WALL_TOP, battlementPost, courtyardPost, fortressStep, gateNormal, isInsideFortress, wallBetween } from './FortressArchers';
+import { createEnemyModel, createStructureRig, type EnemyModelRig } from './ProceduralModels';
 import {
   BOSS_LEAP,
   applyEnemyDamageMitigation,
@@ -18,7 +32,9 @@ import {
   predictLeapTarget,
   getChestCycleScaling,
   getDistanceDangerMultiplier,
+  getFastMarchMultiplier,
   getGuardianPursuitRanges,
+  getCampaignEnemyScale,
   getInfiniteEnemyScale,
   groundHeightAt,
   remoteIslandGroundHeight,
@@ -33,6 +49,7 @@ import type {
   DifficultyId,
   EnemyDamageSource,
   EnemyType,
+  FortressLayout,
   OuterZoneLayout,
   Vec2,
   WaveDefinition,
@@ -50,6 +67,8 @@ export interface ActiveEnemy {
   isBoss: boolean;
   isFlying: boolean;
   isWildGuardian: boolean;
+  // Número de guardián por orden de aparición; -1 si no es un guardián del mapa.
+  guardianIndex: number;
   leashRadius: number;
   homePos: THREE.Vector3;
   pos: THREE.Vector3;
@@ -72,6 +91,20 @@ export interface ActiveEnemy {
   knockbackVel: THREE.Vector3;
   waypoints: Vec2[];
   waypointIndex: number;
+  // Ejército de la noche y su número en la formación; sin ejército camina por su cuenta.
+  army: NightArmy | null;
+  armyKey: number;
+  formed: boolean;
+  // Batalla final: puerta, castillo o arquero de la muralla (no se mueven); grueso del ejército; en retirada; cuida el patio.
+  structure: StructureKind | null;
+  structureIndex: number;
+  box: { hx: number; hz: number } | null;
+  mainForce: boolean;
+  retreating: boolean;
+  guard: boolean;
+  reserve: boolean;
+  // Subido a la muralla de su fortaleza: solo le llegan las flechas y la magia.
+  onBattlement: boolean;
   rig: EnemyModelRig;
   walkCycle: number;
   // Role AI state
@@ -104,6 +137,8 @@ interface PendingSpawn {
   type: EnemyType;
   portalIndex: number;
   spawnAt: number;
+  key: number;
+  mainForce: boolean;
 }
 
 type NightTarget = {
@@ -128,6 +163,13 @@ const _blackColor = new THREE.Color(0x000000);
 const _iceTint = new THREE.Color(0x7ee8ff);
 const _rageColor = new THREE.Color(0xff2b3a);
 
+// Una bomba golpea como mucho a las 6 tropas más cercanas, para que un ejército grande no caiga de un solo tiro.
+export function troopsInBlast<T extends { alive: boolean; pos: Vec2 }>(troops: T[], at: Vec2, radius: number, max = 6): T[] {
+  const dist = (s: T) => Math.hypot(s.pos.x - at.x, s.pos.z - at.z);
+  const hit = troops.filter((s) => s.alive && dist(s) <= radius);
+  return hit.length <= max ? hit : hit.sort((a, b) => dist(a) - dist(b)).slice(0, max);
+}
+
 export class EnemyManager {
   public root = new THREE.Group();
   public enemies: ActiveEnemy[] = [];
@@ -137,7 +179,21 @@ export class EnemyManager {
   private portals: WorldPortal[];
   private spawnQueue: PendingSpawn[] = [];
   private waveElapsed = 0;
+  private armies = new Map<number, NightArmy>();
+  // Los frentes se esperan para llegar juntos, salvo que el jugador ataque a uno.
+  private frontsAlerted = false;
+  private finalBattle = false;
+  // Aviso cuando un ejército termina de formarse y empieza a avanzar.
+  public onArmyAdvance: (() => void) | null = null;
+  // Fortaleza durante la batalla final: puertas (locales) y cuáles ya cayeron.
+  private fortress: { layout: FortressLayout; gates: Vec2[]; open: Vec2[] } | null = null;
+  // Puerta cerrada que ataca el jugador y el puesto de cada refugiado para defenderla.
+  private siegedGate: Vec2 | null = null;
+  private siegePosts = new Map<number, { climb: boolean; index: number }>();
+  // Metros de la ruta donde arranca el grueso del ejército; sin valor, sale del patio.
+  private departure: { at: number | null; ranks: Map<number, number> } | null = null;
   private nextEnemyId = 1;
+  private guardianCount = 0;
   private waveScale = 1;
   public weatherSpeedMult = 1;
   public weatherDamageMult = 1;
@@ -156,8 +212,8 @@ export class EnemyManager {
     for (const z of outerZones) {
       for (const g of z.guardians) {
         const y = groundHeightAt(g.pos.x, g.pos.z, this.biomeId);
-        const distMult = getDistanceDangerMultiplier(g.pos.x, g.pos.z, 'main');
-        this.spawnEnemyAt(
+        const distMult = getDistanceDangerMultiplier(g.pos.x, g.pos.z, 'main', this.biomeId);
+        const e = this.spawnEnemyAt(
           g.type,
           g.pos.x,
           y,
@@ -169,6 +225,7 @@ export class EnemyManager {
           z.tier === 'boss' ? 26 : 21,
           g.customName,
         );
+        e.guardianIndex = this.guardianCount++;
       }
     }
   }
@@ -188,6 +245,7 @@ export class EnemyManager {
           g.leashRadius ?? cave.roomRadius - 2.5,
           g.customName,
         );
+        e.guardianIndex = this.guardianCount++;
         e.rig.root.visible = false;
       }
     }
@@ -211,6 +269,7 @@ export class EnemyManager {
           g.leashRadius ?? 19,
           g.customName,
         );
+        e.guardianIndex = this.guardianCount++;
         e.rig.root.visible = false;
       }
       // Also spawn guardians inside every cave located on this Remote Island!
@@ -232,14 +291,31 @@ export class EnemyManager {
     const { guardianScaleMult } = getChestCycleScaling(cycle);
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       if (this.enemies[i].isWildGuardian) {
-        this.root.remove(this.enemies[i].rig.root);
+        this.removeModel(this.enemies[i]);
         this.enemies.splice(i, 1);
       }
     }
+    this.guardianCount = 0;
     this.spawnWildGuardians(layout.outerZones, guardianScaleMult);
     this.spawnCaveGuardians(layout.caves, guardianScaleMult);
     this.spawnBoatIslandGuardians(layout.boatIslands, guardianScaleMult);
     this.setActiveLocation(currentLocationKey);
+  }
+
+  public deadGuardians(): number[] {
+    const alive = new Set(this.enemies.filter((e) => e.alive).map((e) => e.guardianIndex));
+    return Array.from({ length: this.guardianCount }, (_, i) => i).filter((i) => !alive.has(i));
+  }
+
+  // Vuelve a poner a los guardianes como estaban: con la fuerza del ciclo y sin los que ya habían muerto.
+  public restoreGuardians(layout: BiomeMapLayout, cycle: number, dead: number[], currentLocationKey: string): void {
+    this.respawnGuardiansForCycle(layout, cycle, currentLocationKey);
+    const gone = new Set(dead);
+    for (let i = this.enemies.length - 1; i >= 0; i--) {
+      if (!gone.has(this.enemies[i].guardianIndex)) continue;
+      this.removeModel(this.enemies[i]);
+      this.enemies.splice(i, 1);
+    }
   }
 
   /**
@@ -247,10 +323,12 @@ export class EnemyManager {
    */
   public clearNightEnemies(): void {
     this.spawnQueue = [];
+    this.armies.clear();
+    this.fortress = null;
     this.waveElapsed = 0;
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       if (!this.enemies[i].isWildGuardian) {
-        this.root.remove(this.enemies[i].rig.root);
+        this.removeModel(this.enemies[i]);
         this.enemies.splice(i, 1);
       }
     }
@@ -308,29 +386,216 @@ export class EnemyManager {
     }
   }
 
-  public startWave(wave: WaveDefinition, isInfinite: boolean): void {
+  public startWave(wave: WaveDefinition, isInfinite: boolean, finalBattle = false): void {
     this.spawnQueue = [];
     this.waveElapsed = 0;
-    this.waveScale = getInfiniteEnemyScale(wave.night, isInfinite);
+    this.frontsAlerted = false;
+    this.finalBattle = finalBattle;
+    this.waveScale = isInfinite ? getInfiniteEnemyScale(wave.night, true) : getCampaignEnemyScale(this.biomeId, wave.night);
 
     let groupOffset = 0.6;
     for (const grp of wave.groups) {
+      // En la batalla final el grueso ya espera formado en el campo, no sale en fila.
+      const mainForce = finalBattle && grp.portalIndex === 0;
       for (let i = 0; i < grp.count; i++) {
         this.spawnQueue.push({
           type: grp.type,
           portalIndex: grp.portalIndex % this.portals.length,
-          spawnAt: groupOffset + i * grp.delayBetween,
+          spawnAt: mainForce ? 0 : groupOffset + i * grp.delayBetween,
+          key: this.spawnQueue.length,
+          mainForce,
         });
       }
-      groupOffset += 1.3;
+      if (!mainForce) groupOffset += 1.3;
     }
     this.spawnQueue.sort((a, b) => a.spawnAt - b.spawnAt);
+    this.formArmies();
+    this.departure = null;
+    this.siegedGate = null;
+  }
+
+  // El grueso sale en columna por su ruta, donde el jugador no lo ve aparecer; si está cerca, sale por la puerta.
+  private planDeparture(army: NightArmy, players: Vec2[]): void {
+    const muster = pathLength(army.waypoints.slice(0, army.musterIndex + 1));
+    let at: number | null = Math.max(20, muster - FINAL_BATTLE.departDistance);
+    const seen = (s: number) => {
+      const p = pointAlongPath(army.waypoints, s);
+      return players.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < FINAL_BATTLE.departUnseen);
+    };
+    while (at !== null && seen(at)) at = at <= 20 ? null : Math.max(20, at - 10);
+    const back = (key: number) => army.slots.get(key)?.back ?? 0;
+    const main = this.spawnQueue.filter((s) => s.mainForce).sort((a, b) => back(a.key) - back(b.key));
+    this.departure = { at, ranks: new Map(main.map((s, i) => [s.key, i])) };
+    if (at !== null) return;
+    main.forEach((s, i) => (s.spawnAt = this.waveElapsed + i * 0.2));
+    this.spawnQueue.sort((a, b) => a.spawnAt - b.spawnAt);
+  }
+
+  // Un ejército por ruta con punto de reunión.
+  private formArmies(): void {
+    this.armies.clear();
+    this.portals.forEach((portal, index) => {
+      const units = this.spawnQueue.filter((s) => s.portalIndex === index);
+      if (portal.musterIndex === undefined || units.length === 0) return;
+      this.armies.set(index, createArmy(portal.waypoints, portal.musterIndex, units, DIFFICULTIES[this.difficulty].enemySpeedMult));
+    });
+    const fronts = [...this.armies.values()].filter((a) => this.waitsForOthers(a));
+    hurryFactors(fronts).forEach((h, i) => (fronts[i].hurry = h));
+  }
+
+  // Todavía falta gente por salir de la fortaleza, o vuelve corriendo a ella.
+  public isArmyLeaving(): boolean {
+    if (this.spawnQueue.length > 0) return true;
+    const f = this.fortress;
+    if (!f) return false;
+    return this.enemies.some(
+      (e) =>
+        e.alive &&
+        !e.structure &&
+        !e.guard &&
+        (e.retreating ? isInsideFortress(f.layout, e.pos.x, e.pos.z, 30) : isInsideFortress(f.layout, e.pos.x, e.pos.z)),
+    );
+  }
+
+  // Batalla final: la puerta, el castillo y los arqueros se pueden atacar, y una guardia espera en el patio.
+  public setupFortress(
+    layout: FortressLayout,
+    gates: Vec2[],
+    structures: Array<{ kind: StructureKind; index: number; name: string; pos: Vec2; y: number; box: { hx: number; hz: number } | null; maxHp: number }>,
+    reserve: EnemyType[],
+  ): void {
+    this.fortress = { layout, gates, open: [] };
+    for (const s of structures) {
+      const e = this.spawnEnemyAt(s.kind === 'archer' ? 'crossbowman' : 'brute', s.pos.x, s.y, s.pos.z, [], false, 1, 'main', 0, s.name);
+      this.removeModel(e);
+      e.rig = createStructureRig(s.kind === 'archer' ? 2.7 : s.kind === 'gate' ? 6.5 : 13, s.kind === 'archer' ? 1 : 4);
+      e.rig.root.position.copy(e.pos);
+      this.root.add(e.rig.root);
+      e.structure = s.kind;
+      e.structureIndex = s.index;
+      e.box = s.box;
+      e.maxHp = s.maxHp;
+      e.hp = s.maxHp;
+      // A lo alto de la muralla solo llegan las flechas y la magia.
+      e.isFlying = s.kind === 'archer';
+      e.radius = s.kind === 'castle' ? 7 : s.kind === 'gate' ? 3 : 0.6;
+      e.goldReward = s.kind === 'archer' ? 1 : 0;
+    }
+    reserve.forEach((type, i) => {
+      const p = courtyardPost(layout, gates[0], i);
+      const e = this.spawnEnemyAt(type, p.x, groundHeightAt(p.x, p.z, this.biomeId), p.z, this.portals[0].waypoints, false, this.waveScale, 'main', 999);
+      e.guard = true;
+      e.reserve = true;
+    });
+  }
+
+  public openFortressGate(index: number): void {
+    const f = this.fortress;
+    if (!f?.gates[index] || f.open.includes(f.gates[index])) return;
+    f.open.push(f.gates[index]);
+    // Los de la muralla bajan a pelear; a quien estaba en el tramo caído la caída lo deja herido.
+    const g = f.gates[index];
+    for (const e of this.enemies) {
+      if (!e.alive || !e.onBattlement) continue;
+      if (Math.hypot(e.pos.x - f.layout.pos.x - g.x, e.pos.z - f.layout.pos.z - g.z) < FINAL_BATTLE.breachHalfWidth + 1.5) {
+        e.hp = Math.max(1, Math.round(e.hp / 2));
+        this.updateEnemyHpBar(e);
+      }
+      this.leaveBattlement(e);
+    }
+  }
+
+  private leaveBattlement(e: ActiveEnemy): void {
+    const f = this.fortress?.layout;
+    if (!e.onBattlement || !f) return;
+    e.onBattlement = false;
+    // Al pie, por dentro.
+    const dx = e.pos.x - f.pos.x;
+    const dz = e.pos.z - f.pos.z;
+    e.pos.x = f.pos.x + Math.max(3 - f.width / 2, Math.min(f.width / 2 - 3, dx));
+    e.pos.z = f.pos.z + Math.max(3 - f.depth / 2, Math.min(f.depth / 2 - 3, dz));
+    e.pos.y = groundHeightAt(e.pos.x, e.pos.z, this.biomeId);
+  }
+
+  // La muralla de la fortaleza lo cubre de un ataque hecho desde (x, z).
+  public isCovered(e: ActiveEnemy, x: number, z: number): boolean {
+    const f = this.fortress;
+    if (!f || e.locationKey !== 'main' || e.isFlying || e.onBattlement || e.structure === 'gate' || e.structure === 'archer') return false;
+    return wallBetween(f.layout, f.open, { x, z }, e.pos, FINAL_BATTLE.breachHalfWidth);
+  }
+
+  // Cayó alguna puerta: ya se puede entrar.
+  public isFortressBreached(): boolean {
+    return Boolean(this.fortress?.open.length);
+  }
+
+  public getStructures(kind: StructureKind): ActiveEnemy[] {
+    return this.enemies.filter((e) => e.structure === kind);
+  }
+
+  // Quita una estructura sin contarla como baja (los arqueros que caen con su tramo de muralla).
+  public removeStructure(e: ActiveEnemy): void {
+    e.alive = false;
+    e.dyingTimer = 0;
+  }
+
+  public mainForceCount(): number {
+    let n = this.spawnQueue.filter((s) => s.mainForce).length;
+    for (const e of this.enemies) if (e.alive && e.mainForce) n++;
+    return n;
+  }
+
+  // El grueso del ejército corre a la fortaleza y deja una retaguardia frenando a quien persigue.
+  // Los que ya están encima del castillo se quedan peleando.
+  public orderRetreat(pursuer?: Vec2): number {
+    this.spawnQueue = this.spawnQueue.filter((s) => !s.mainForce);
+    const leaving = this.enemies.filter((e) => e.alive && e.mainForce && Math.hypot(e.pos.x, e.pos.z) >= 45);
+    const from = pursuer ?? { x: 0, z: 0 };
+    const rear = leaving
+      .filter((e) => !e.isBoss && !e.isFlying && (ENEMIES[e.type].role === 'vanguard' || ENEMIES[e.type].role === 'melee'))
+      .sort((a, b) => Math.hypot(a.pos.x - from.x, a.pos.z - from.z) - Math.hypot(b.pos.x - from.x, b.pos.z - from.z))
+      .slice(0, Math.floor(leaving.length * FINAL_BATTLE.rearGuardShare));
+    let fleeing = 0;
+    for (const e of leaving) {
+      if (rear.includes(e)) {
+        e.army = null;
+        continue;
+      }
+      e.retreating = true;
+      e.army = null;
+      e.bossLeap = null;
+      fleeing++;
+    }
+    this.armies.delete(0);
+    return fleeing;
+  }
+
+  // Los que se refugiaron salen otra vez, formados, si el jugador abandona el asedio. La reserva se queda.
+  public orderSally(): number {
+    const portal = this.portals[0];
+    const units = this.enemies.filter((e) => e.alive && e.guard && !e.reserve);
+    if (units.length === 0 || portal.musterIndex === undefined) return 0;
+    const army = createArmy(
+      portal.waypoints,
+      portal.musterIndex,
+      units.map((e) => ({ key: e.armyKey, type: e.type })),
+      DIFFICULTIES[this.difficulty].enemySpeedMult,
+    );
+    this.armies.set(0, army);
+    for (const e of units) {
+      this.leaveBattlement(e);
+      e.guard = false;
+      e.army = army;
+      e.formed = false;
+      e.waypointIndex = 0;
+    }
+    return units.length;
   }
 
   public getRemainingNightEnemies(): number {
     let aliveNight = 0;
     for (const e of this.enemies) {
-      if (e.alive && !e.isWildGuardian && e.locationKey === 'main') aliveNight++;
+      if (e.alive && !e.isWildGuardian && !e.structure && e.locationKey === 'main') aliveNight++;
     }
     return aliveNight + this.spawnQueue.length;
   }
@@ -471,6 +736,7 @@ export class EnemyManager {
       isBoss: cfg.isBoss,
       isFlying: cfg.isFlying,
       isWildGuardian,
+      guardianIndex: -1,
       leashRadius,
       homePos: new THREE.Vector3(x, y, z),
       pos: new THREE.Vector3(x, y, z),
@@ -493,6 +759,17 @@ export class EnemyManager {
       knockbackVel: new THREE.Vector3(),
       waypoints,
       waypointIndex: 1,
+      army: null,
+      armyKey: 0,
+      formed: false,
+      structure: null,
+      structureIndex: 0,
+      box: null,
+      mainForce: false,
+      retreating: false,
+      guard: false,
+      reserve: false,
+      onBattlement: false,
       rig,
       walkCycle: Math.random() * Math.PI * 2,
       healCooldown: 2.6 + Math.random() * 1.4,
@@ -540,11 +817,18 @@ export class EnemyManager {
   ): void {
     if (!enemy.alive) return;
 
-    const { amount: finalDmg, mitigated } = applyEnemyDamageMitigation(damage, enemy.type, damageSource);
+    const { amount: finalDmg, mitigated } = enemy.structure
+      ? { amount: structureDamage(enemy.structure, damage, damageSource), mitigated: false }
+      : applyEnemyDamageMitigation(damage, enemy.type, damageSource);
 
     enemy.hp = Math.max(0, enemy.hp - finalDmg);
     enemy.flashTimer = 0.09;
     enemy.timeSinceDamaged = 0;
+    // Si le pegan a uno mientras se forman, el ejército sale de una vez.
+    if (enemy.army?.state === 'gather' && enemy.waypointIndex >= enemy.army.musterIndex) {
+      if (this.waitsForOthers(enemy.army)) this.frontsAlerted = true;
+      this.advanceArmy(enemy.army);
+    }
 
     // Provoke damaged wild guardian AND alert nearby packmates so ranged sniping wakes the camp
     if (enemy.isWildGuardian && enemy.hp > 0) {
@@ -563,12 +847,12 @@ export class EnemyManager {
       );
     }
 
-    if (slowFactor && slowDuration) {
+    if (slowFactor && slowDuration && !enemy.structure) {
       enemy.slowFactor = Math.min(enemy.slowFactor, slowFactor);
       enemy.slowTimer = Math.max(enemy.slowTimer, slowDuration);
     }
 
-    if (knockbackDir && knockbackStrength > 0) {
+    if (knockbackDir && knockbackStrength > 0 && !enemy.structure) {
       const resist = enemy.isBoss
         ? 0.12
         : enemy.type === 'brute'
@@ -582,7 +866,7 @@ export class EnemyManager {
     this.updateEnemyHpBar(enemy);
 
     const textPos = enemy.pos.clone();
-    textPos.y += enemy.isBoss ? 6.2 : enemy.isFlying ? 3.8 : 2.1;
+    textPos.y += enemy.isBoss || enemy.box ? 6.2 : enemy.isFlying ? 3.8 : 2.1;
     combat.emitFloatingText(
       textPos,
       mitigated ? `${finalDmg} (-45%)` : isCrit ? `${finalDmg}!` : `${finalDmg}`,
@@ -633,22 +917,45 @@ export class EnemyManager {
     // 1. Spawn scheduled wave enemies during Night on Main Island
     if (isNight && currentLocationKey === 'main' && this.spawnQueue.length > 0) {
       this.waveElapsed += dt;
+      const mainArmy = this.armies.get(0);
+      if (!this.departure && mainArmy && this.spawnQueue.some((s) => s.mainForce)) {
+        this.planDeparture(mainArmy, [hero.pos, ...buildings.getExpeditionSoldiers().map((s) => s.pos)]);
+      }
       while (this.spawnQueue.length > 0 && this.spawnQueue[0].spawnAt <= this.waveElapsed) {
         const next = this.spawnQueue.shift()!;
         const portal = this.portals[next.portalIndex] || this.portals[0];
+        const army = this.armies.get(next.portalIndex) ?? null;
+        const rank = this.departure?.ranks.get(next.key) ?? 0;
+        const start =
+          next.mainForce && army && this.departure?.at != null
+            ? pointAlongPath(army.waypoints, Math.max(2, this.departure.at - Math.floor(rank / 4) * 1.6))
+            : null;
+        const post = start ? slotPosition(start, { side: ((rank % 4) - 1.5) * 1.8, back: 0 }) : null;
         const jitterX = (Math.random() - 0.5) * 2.6;
         const jitterZ = (Math.random() - 0.5) * 2.6;
-        const sx = portal.pos.x + jitterX;
-        const sz = portal.pos.z + jitterZ;
+        const origin = portal.spawnPos ?? portal.pos;
+        const sx = post?.x ?? origin.x + jitterX;
+        const sz = post?.z ?? origin.z + jitterZ;
         const sy = groundHeightAt(sx, sz, this.biomeId);
 
-        this.spawnEnemyAt(next.type, sx, sy, sz, portal.waypoints, false, this.waveScale, 'main', 999);
+        const unit = this.spawnEnemyAt(next.type, sx, sy, sz, portal.waypoints, false, this.waveScale, 'main', 999);
+        unit.army = army;
+        unit.armyKey = next.key;
+        unit.mainForce = next.mainForce;
+        // Quien sale del patio pasa primero por la puerta.
+        if (portal.spawnPos) unit.waypointIndex = 0;
+        if (start) {
+          unit.waypointIndex = start.next;
+          continue;
+        }
         combat.spawnBurst(new THREE.Vector3(sx, sy + 1.8, sz), 0xff2957, 8, 5, 0.8, 0.4, 2);
       }
     }
 
     const soldiers = buildings.getAllAliveSoldiers().filter((s) => s.locationKey === currentLocationKey);
     this.trackHeroVelocity(hero, dt);
+    this.updateArmies(dt);
+    this.planSiegeDefense(hero, soldiers);
 
     // 2. Update enemies in the active location
     for (let i = this.enemies.length - 1; i >= 0; i--) {
@@ -660,7 +967,7 @@ export class EnemyManager {
         e.rig.visualGroup.rotation.x = (1 - t) * 1.4;
         e.rig.visualGroup.scale.setScalar(Math.max(0.01, t));
         if (e.dyingTimer <= 0) {
-          this.root.remove(e.rig.root);
+          this.removeModel(e);
           this.enemies.splice(i, 1);
         }
         continue;
@@ -671,8 +978,11 @@ export class EnemyManager {
       if (!inActiveLoc) continue;
 
       if (e.rig.hpBarBg.visible) {
-        e.rig.hpBarBg.quaternion.copy(camera.quaternion);
+        // Se descuenta el giro del enemigo para que la barra mire siempre de frente a la cámara.
+        e.rig.hpBarBg.quaternion.copy(e.rig.root.quaternion).invert().multiply(camera.quaternion);
       }
+
+      if (e.structure) continue;
 
       // Hit-flash, frost tint & Phase 3 Boss rage glow
       if (e.flashTimer > 0) {
@@ -733,7 +1043,9 @@ export class EnemyManager {
       }
 
       // 3-Phase Boss Specials (Night Horde Bosses AND Fleeable Boss-Chest Mini-Bosses!)
-      if (e.isBoss) {
+      // En retirada, o tras la puerta cerrada, el señor no pisotea ni dispara.
+      const sheltered = e.retreating || (e.guard && !this.fortress?.open.length);
+      if (e.isBoss && !sheltered) {
         const pausedForStomp = this.updateBossPhasesAndSpecials(
           e,
           dt,
@@ -760,6 +1072,20 @@ export class EnemyManager {
       // Wild / Cave / Boat Island Guardians with strict leash
       if (e.isWildGuardian) {
         this.updateLeashedGuardian(e, dt, elapsed, hero, soldiers, buildings, combat, audio, getGroundY, clampPos);
+        continue;
+      }
+
+      if (e.retreating || e.guard) {
+        if (e.retreating) this.updateRetreat(e, dt, hero, soldiers, buildings, combat, audio, onBuildingPermanentLoss);
+        else this.updateCourtyardGuard(e, dt, hero, soldiers, buildings, combat, audio, onBuildingPermanentLoss);
+        if (e.onBattlement) {
+          e.rig.root.position.copy(e.pos);
+          continue;
+        }
+        const p = clampPos(e.pos.x, e.pos.z, e.isFlying ? -0.6 : e.radius * 0.55);
+        e.pos.set(p.x, getGroundY(p.x, p.z), p.z);
+        const hop = e.isFlying ? Math.sin(elapsed * 4.2 + e.id) * 0.35 : Math.abs(Math.sin(e.walkCycle)) * 0.12;
+        e.rig.root.position.set(e.pos.x, e.pos.y + hop, e.pos.z);
         continue;
       }
 
@@ -811,7 +1137,8 @@ export class EnemyManager {
         let moveX = target.pos.x;
         let moveZ = target.pos.z;
 
-        if (!e.isFlying && target.kind === 'castle' && e.waypointIndex < e.waypoints.length) {
+        const order = target.kind === 'castle' && !wallPlan ? this.armyOrder(e) : null;
+        if (!order && !e.isFlying && target.kind === 'castle' && e.waypointIndex < e.waypoints.length) {
           const wp = e.waypoints[e.waypointIndex];
           const dWp = Math.hypot(wp.x - e.pos.x, wp.z - e.pos.z);
           if (dWp < 3.4) {
@@ -826,15 +1153,24 @@ export class EnemyManager {
           moveZ = wallPlan.goal.z;
         }
 
+        if (order) {
+          moveX = order.x;
+          moveZ = order.z;
+        }
+
         const mdx = moveX - e.pos.x;
         const mdz = moveZ - e.pos.z;
         const mDist = Math.hypot(mdx, mdz) || 1;
-        const moveStep = e.speed * e.slowFactor * this.weatherSpeedMult * dt;
+        // Marcha rápida solo mientras van hacia el castillo; si pelean con el héroe o los soldados, paso normal.
+        const march = (order || !e.isFlying) && target.kind === 'castle' ? getFastMarchMultiplier(e.pos.x, e.pos.z, this.biomeId) : 1;
+        const moveStep = (order?.speed ?? e.speed) * e.slowFactor * this.weatherSpeedMult * march * dt;
 
-        e.pos.x += (mdx / mDist) * Math.min(moveStep, mDist);
-        e.pos.z += (mdz / mDist) * Math.min(moveStep, mDist);
-        e.rig.root.rotation.y = Math.atan2(mdx, mdz);
-        e.walkCycle += moveStep * 1.8;
+        const stepLen = Math.min(moveStep, mDist);
+        e.pos.x += (mdx / mDist) * stepLen;
+        e.pos.z += (mdz / mDist) * stepLen;
+        // En su puesto mira al frente en vez de girar con cada ajuste.
+        e.rig.root.rotation.y = order && mDist < 1 ? order.yaw : Math.atan2(mdx, mdz);
+        e.walkCycle += stepLen * 1.8;
       }
 
       const clamped = clampPos(e.pos.x, e.pos.z, e.isFlying ? -0.6 : e.radius * 0.55);
@@ -848,6 +1184,288 @@ export class EnemyManager {
       e.rig.root.position.set(e.pos.x, e.pos.y + bob, e.pos.z);
       e.rig.visualGroup.rotation.z = e.isFlying ? Math.sin(elapsed * 3 + e.id) * 0.14 : Math.sin(e.walkCycle) * 0.08;
     }
+  }
+
+  // Corre de vuelta por la ruta del centro hasta entrar al patio.
+  private updateRetreat(
+    e: ActiveEnemy,
+    dt: number,
+    hero: HeroDamageInterface,
+    soldiers: AlliedSoldier[],
+    buildings: BuildingSystem,
+    combat: CombatAndFX,
+    audio: AudioManager,
+    onBuildingPermanentLoss: (name: string) => void,
+  ): void {
+    // Si lo alcanzan, devuelve el golpe sin dejar de correr.
+    e.attackTimer = Math.max(0, e.attackTimer - dt);
+    if (e.attackTimer <= 0) {
+      const foe = this.nearestPlayerUnit(e.pos, hero, soldiers, e.attackRange);
+      if (foe) {
+        e.attackTimer = e.attackCooldown;
+        this.performEnemyAttack(e, foe, buildings, soldiers, hero, combat, audio, onBuildingPermanentLoss);
+      }
+    }
+    const portal = this.portals[0];
+    const f = this.fortress;
+    const home = portal.spawnPos ?? portal.pos;
+    if (!f || Math.hypot(home.x - e.pos.x, home.z - e.pos.z) < 3.5) {
+      e.retreating = false;
+      e.guard = true;
+      if (f) {
+        const post = courtyardPost(f.layout, f.gates[0], this.enemies.filter((o) => o.alive && o.guard).length - 1);
+        e.homePos.set(post.x, e.pos.y, post.z);
+      }
+      return;
+    }
+    const progress = progressAlongPath(portal.waypoints, e.pos.x, e.pos.z);
+    const back = pointAlongPath(portal.waypoints, progress - 8);
+    const goal = progress <= 5 ? home : { x: back.x - back.dz * ((e.armyKey % 3) - 1) * 1.8, z: back.z + back.dx * ((e.armyKey % 3) - 1) * 1.8 };
+    const speed = Math.max(e.speed, FINAL_BATTLE.retreatSpeed) * getFastMarchMultiplier(e.pos.x, e.pos.z, this.biomeId);
+    this.stepToward(e, goal.x, goal.z, (dt * speed) / e.speed);
+  }
+
+  private nearestPlayerUnit(
+    from: Vec2,
+    hero: HeroDamageInterface,
+    soldiers: AlliedSoldier[],
+    range: number,
+    accept: (pos: Vec2) => boolean = () => true,
+  ): NightTarget | null {
+    let best: NightTarget | null = null;
+    let bestD = Infinity;
+    const consider = (t: NightTarget) => {
+      const d = Math.hypot(t.pos.x - from.x, t.pos.z - from.z);
+      if (d >= bestD || d > range + t.extraRadius || !accept(t.pos)) return;
+      bestD = d;
+      best = t;
+    };
+    if (hero.isAlive()) consider({ kind: 'hero', pos: hero.pos, extraRadius: 0.8 });
+    for (const s of soldiers) if (s.alive) consider({ kind: 'soldier', pos: s.pos, extraRadius: 0.7, soldier: s });
+    return best;
+  }
+
+  // Con las puertas en pie: qué puerta ataca el jugador, quién sube a la muralla y quién espera detrás.
+  private planSiegeDefense(hero: HeroDamageInterface, soldiers: AlliedSoldier[]): void {
+    this.siegePosts.clear();
+    const f = this.fortress;
+    if (!f || f.open.length > 0) {
+      this.siegedGate = null;
+      return;
+    }
+    const near = this.nearestPlayerUnit(f.layout.pos, hero, soldiers, Infinity, (p) =>
+      isInsideFortress(f.layout, p.x, p.z, FINAL_BATTLE.siegeAlert),
+    );
+    if (near) {
+      const gap = (g: Vec2) => Math.hypot(near.pos.x - f.layout.pos.x - g.x, near.pos.z - f.layout.pos.z - g.z);
+      const closest = f.gates.reduce((a, b) => (gap(b) < gap(a) ? b : a));
+      // Solo cambian de puerta si la otra está claramente más cerca.
+      if (!this.siegedGate || gap(closest) < gap(this.siegedGate) - 6) this.siegedGate = closest;
+    } else {
+      this.siegedGate = null;
+    }
+    let up = 0;
+    let down = 0;
+    for (const e of this.enemies) {
+      if (!e.alive || !e.guard || e.isFlying) continue;
+      const climb = !e.isBoss && Boolean(ENEMIES[e.type].projectileKind) && up < FINAL_BATTLE.battlementCap;
+      this.siegePosts.set(e.id, { climb, index: climb ? up++ : down++ });
+    }
+  }
+
+  // Defiende la puerta cerrada: los tiradores desde arriba y el resto en filas detrás.
+  private updateGateDefender(
+    e: ActiveEnemy,
+    dt: number,
+    hero: HeroDamageInterface,
+    soldiers: AlliedSoldier[],
+    buildings: BuildingSystem,
+    combat: CombatAndFX,
+    audio: AudioManager,
+    onBuildingPermanentLoss: (name: string) => void,
+  ): void {
+    const f = this.fortress;
+    const post = this.siegePosts.get(e.id);
+    const gate = this.siegedGate;
+    if (!f || !gate || !post) {
+      this.leaveBattlement(e);
+      if (Math.hypot(e.homePos.x - e.pos.x, e.homePos.z - e.pos.z) > 1) this.stepToward(e, e.homePos.x, e.homePos.z, dt);
+      return;
+    }
+    const n = gateNormal(f.layout, gate);
+    if (!post.climb) {
+      this.leaveBattlement(e);
+      const p = courtyardPost(f.layout, gate, post.index);
+      if (Math.hypot(p.x - e.pos.x, p.z - e.pos.z) > 1) this.stepToward(e, p.x, p.z, dt);
+      else e.rig.root.rotation.y = Math.atan2(n.x, n.z);
+      return;
+    }
+    const { top, foot } = battlementPost(f.layout, gate, post.index);
+    if (e.onBattlement && Math.hypot(top.x - e.pos.x, top.z - e.pos.z) > 3) this.leaveBattlement(e);
+    if (!e.onBattlement) {
+      if (Math.hypot(foot.x - e.pos.x, foot.z - e.pos.z) > 1.2) {
+        this.stepToward(e, foot.x, foot.z, dt);
+        return;
+      }
+      e.onBattlement = true;
+    }
+    e.pos.set(top.x, groundHeightAt(top.x, top.z, this.biomeId) + WALL_TOP, top.z);
+    const foe = this.nearestPlayerUnit(e.pos, hero, soldiers, e.attackRange * FINAL_BATTLE.battlementRange);
+    e.rig.root.rotation.y = foe ? Math.atan2(foe.pos.x - e.pos.x, foe.pos.z - e.pos.z) : Math.atan2(n.x, n.z);
+    if (foe && e.attackTimer <= 0) {
+      e.attackTimer = e.attackCooldown;
+      this.performEnemyAttack(e, foe, buildings, soldiers, hero, combat, audio, onBuildingPermanentLoss);
+    }
+  }
+
+  // Dentro de la fortaleza: defienden la puerta y, si cae, pelean con quien esté en la brecha o cerca.
+  private updateCourtyardGuard(
+    e: ActiveEnemy,
+    dt: number,
+    hero: HeroDamageInterface,
+    soldiers: AlliedSoldier[],
+    buildings: BuildingSystem,
+    combat: CombatAndFX,
+    audio: AudioManager,
+    onBuildingPermanentLoss: (name: string) => void,
+  ): void {
+    e.attackTimer = Math.max(0, e.attackTimer - dt);
+    const f = this.fortress;
+    // Los que vuelan pasan por encima de la muralla sin esperar a que caiga la puerta.
+    if (f && f.open.length === 0 && !e.isFlying) {
+      this.updateGateDefender(e, dt, hero, soldiers, buildings, combat, audio, onBuildingPermanentLoss);
+      return;
+    }
+    const found = f
+      ? this.nearestPlayerUnit(e.pos, hero, soldiers, Infinity, (p) => isInsideFortress(f.layout, p.x, p.z, FINAL_BATTLE.breachReach))
+      : null;
+    if (!found || !f) {
+      if (Math.hypot(e.homePos.x - e.pos.x, e.homePos.z - e.pos.z) > 1) this.stepToward(e, e.homePos.x, e.homePos.z, dt);
+      return;
+    }
+    const dist = Math.hypot(found.pos.x - e.pos.x, found.pos.z - e.pos.z);
+    const blocked = !e.isFlying && wallBetween(f.layout, f.open, e.pos, found.pos, FINAL_BATTLE.breachHalfWidth);
+    if (dist <= e.attackRange + found.extraRadius && !blocked) {
+      e.rig.root.rotation.y = Math.atan2(found.pos.x - e.pos.x, found.pos.z - e.pos.z);
+      if (e.attackTimer <= 0) {
+        e.attackTimer = e.attackCooldown;
+        this.performEnemyAttack(e, found, buildings, soldiers, hero, combat, audio, onBuildingPermanentLoss);
+      }
+      return;
+    }
+    const step = e.isFlying ? found.pos : fortressStep(f.layout, f.open, e.pos, found.pos);
+    this.stepToward(e, step.x, step.z, dt);
+  }
+
+  private advanceArmy(army: NightArmy): void {
+    army.state = 'march';
+    // Se rehacen las filas con los que quedan, para no marchar con huecos.
+    const units = this.enemies.filter((e) => e.alive && e.army === army).map((e) => ({ key: e.armyKey, type: e.type }));
+    const waiting = this.spawnQueue.filter((s) => this.armies.get(s.portalIndex) === army);
+    army.slots = buildFormation([...units, ...waiting]);
+    this.onArmyAdvance?.();
+  }
+
+  // En la batalla final el grueso del centro va por su cuenta: lo espera el jugador en el campo.
+  private waitsForOthers(army: NightArmy): boolean {
+    return !(this.finalBattle && this.armies.get(0) === army);
+  }
+
+  // Con todos los frentes formados, reparte las salidas; si uno ya fue atacado, nadie espera más.
+  private scheduleFronts(dt: number): void {
+    const fronts = [...this.armies.values()].filter((a) => a.state === 'gather' && this.waitsForOthers(a));
+    const ready = fronts.filter((a) => a.ready);
+    if (this.frontsAlerted) {
+      ready.forEach((a) => this.advanceArmy(a));
+      return;
+    }
+    if (ready.length === fronts.length && ready.some((a) => a.departIn === null)) {
+      const delays = departureDelays(ready);
+      ready.forEach((a, i) => (a.departIn = delays[i]));
+    }
+    for (const army of ready) {
+      if (army.departIn === null) continue;
+      army.departIn -= dt;
+      if (army.departIn <= 0) this.advanceArmy(army);
+    }
+  }
+
+  private updateArmies(dt: number): void {
+    for (const [index, army] of this.armies) {
+      const members = this.enemies.filter((e) => e.alive && e.army === army);
+      const leaving = this.spawnQueue.some((s) => s.portalIndex === index);
+      if (members.length === 0 && !leaving) {
+        this.armies.delete(index);
+        continue;
+      }
+      if (army.state === 'gather') {
+        const formed = members.filter((e) => e.formed).length;
+        army.waiting = formed > army.formedCount || formed === 0 ? 0 : army.waiting + dt;
+        army.formedCount = formed;
+        if (!leaving && (formed === members.length || army.waiting > ARMY.gatherPatience)) army.ready = true;
+        if (army.ready && !this.waitsForOthers(army)) this.advanceArmy(army);
+        continue;
+      }
+      // El guía avanza al paso común y espera cuando el grupo se queda atrás.
+      const guide = pointAlongPath(army.path, army.progress);
+      const gaps = members
+        .map((e) => {
+          const goal = slotPosition(guide, army.slots.get(e.armyKey) ?? { side: 0, back: 0 });
+          return Math.hypot(goal.x - e.pos.x, goal.z - e.pos.z);
+        })
+        .filter((gap) => gap < ARMY.rejoinDistance);
+      const lag = gaps.reduce((sum, g) => sum + g, 0) / Math.max(1, gaps.length);
+      const hold = Math.min(1, Math.max(0.25, 1 - (lag - 2.5) / 8));
+      army.progress += army.pace * this.weatherSpeedMult * hold * dt;
+      if (pathLength(army.path) - army.progress <= ARMY.breakDistance) {
+        // Rompen filas: cada uno sigue la ruta que falta y ataca por su cuenta.
+        army.state = 'broken';
+        const next = army.musterIndex + pointAlongPath(army.path, army.progress).next;
+        for (const e of members) {
+          if (e.formed) e.waypointIndex = next;
+          e.army = null;
+        }
+        this.armies.delete(index);
+      }
+    }
+    this.scheduleFronts(dt);
+  }
+
+  // A dónde camina un soldado del ejército: por su carril hasta el punto de reunión, luego a su puesto en la fila.
+  private armyOrder(e: ActiveEnemy): { x: number; z: number; yaw: number; speed: number } | null {
+    const army = e.army;
+    if (!army) return null;
+    if (e.waypointIndex < army.musterIndex) {
+      const from = army.waypoints[Math.max(0, e.waypointIndex - 1)];
+      const to = army.waypoints[e.waypointIndex];
+      const ahead = army.waypoints[e.waypointIndex + 1];
+      const dx = ahead.x - (e.waypointIndex > 0 ? from.x : to.x);
+      const dz = ahead.z - (e.waypointIndex > 0 ? from.z : to.z);
+      const len = Math.hypot(dx, dz) || 1;
+      const lane = ((e.armyKey % 3) - 1) * ARMY.laneOffset;
+      const x = to.x - (dz / len) * lane;
+      const z = to.z + (dx / len) * lane;
+      if (Math.hypot(x - e.pos.x, z - e.pos.z) < 3.4) e.waypointIndex++;
+      return { x, z, yaw: Math.atan2(dx, dz), speed: army.pace * army.hurry };
+    }
+
+    const slot = army.slots.get(e.armyKey) ?? { side: 0, back: 0 };
+    const guide = pointAlongPath(army.path, army.progress);
+    const goal = slotPosition(guide, slot);
+    const yaw = Math.atan2(guide.dx, guide.dz);
+    const gap = Math.hypot(goal.x - e.pos.x, goal.z - e.pos.z);
+    if (army.state === 'gather') {
+      if (gap < 1.5) e.formed = true;
+      return { ...goal, yaw, speed: army.pace };
+    }
+    e.waypointIndex = Math.min(e.waypoints.length - 1, army.musterIndex + guide.next);
+    e.formed = gap < ARMY.rejoinDistance;
+    // El que se quedó peleando vuelve por la ruta, sin cortar por el agua ni los campamentos.
+    if (!e.formed) {
+      const back = pointAlongPath(army.path, progressAlongPath(army.path, e.pos.x, e.pos.z) + 8);
+      return { x: back.x, z: back.z, yaw, speed: army.pace * ARMY.catchUpMult };
+    }
+    return { ...goal, yaw, speed: army.pace * (gap > 1 ? ARMY.catchUpMult : 1.05) };
   }
 
   /**
@@ -864,7 +1482,7 @@ export class EnemyManager {
 
     for (const ally of this.enemies) {
       if (!ally.alive || ally.locationKey !== e.locationKey || ally.hp >= ally.maxHp) continue;
-      if (ally.isWildGuardian !== e.isWildGuardian) continue;
+      if (ally.isWildGuardian !== e.isWildGuardian || ally.structure) continue;
       const d = Math.hypot(ally.pos.x - e.pos.x, ally.pos.z - e.pos.z);
       if (d <= radius) {
         candidates.push(ally);
@@ -945,7 +1563,7 @@ export class EnemyManager {
         const mz = e.pos.z + Math.sin(ang) * 4.6;
         const my = getGroundY(mx, mz);
         const minionType = factionPair[s % 2];
-        this.spawnEnemyAt(
+        const minion = this.spawnEnemyAt(
           minionType,
           mx,
           my,
@@ -956,6 +1574,11 @@ export class EnemyManager {
           e.locationKey,
           e.isWildGuardian ? e.leashRadius : 999,
         );
+        // Los refuerzos siguen la ruta desde donde va el jefe, no desde la fortaleza.
+        minion.waypointIndex = e.waypointIndex;
+        minion.mainForce = e.mainForce;
+        minion.guard = e.guard;
+        minion.retreating = e.retreating;
         combat.spawnBurst(new THREE.Vector3(mx, my + 1.2, mz), 0xff4d6d, 10, 6, 0.9, 0.45);
       }
       onBossPhaseChange?.(e, 2);
@@ -1037,11 +1660,7 @@ export class EnemyManager {
               if (hero.isAlive() && Math.hypot(hero.pos.x - pos.x, hero.pos.z - pos.z) <= splash) {
                 hero.takeDamage(volleyDmg);
               }
-              for (const sol of soldiers) {
-                if (sol.alive && Math.hypot(sol.pos.x - pos.x, sol.pos.z - pos.z) <= splash) {
-                  buildings.damageSoldier(sol, volleyDmg, combat, true);
-                }
-              }
+              for (const sol of troopsInBlast(soldiers, pos, splash)) buildings.damageSoldier(sol, volleyDmg, combat, true);
               if (!e.isWildGuardian && projKind === 'fireBomb') {
                 for (const f of buildings.foundations) {
                   if (f.buildingType && Math.hypot(f.pos.x - pos.x, f.pos.z - pos.z) <= splash + 1.4) {
@@ -1443,6 +2062,28 @@ export class EnemyManager {
     const priority = cfg.targetPriority;
     const shoots = Boolean(cfg.projectileKind);
 
+    // En la batalla final el grueso del ejército busca pelea en campo abierto, lejos de la aldea.
+    if (e.mainForce && Math.hypot(e.pos.x, e.pos.z) > 60) {
+      let near: NightTarget | null = null;
+      let nearD = shoots ? 21 : 16;
+      if (hero.isAlive()) {
+        const dh = Math.hypot(hero.pos.x - e.pos.x, hero.pos.z - e.pos.z);
+        if (dh < nearD) {
+          nearD = dh;
+          near = { kind: 'hero', pos: hero.pos, extraRadius: 0.8 };
+        }
+      }
+      for (const s of soldiers) {
+        if (!s.alive) continue;
+        const ds = Math.hypot(s.pos.x - e.pos.x, s.pos.z - e.pos.z);
+        if (ds < nearD) {
+          nearD = ds;
+          near = { kind: 'soldier', pos: s.pos, extraRadius: 0.7, soldier: s };
+        }
+      }
+      if (near) return near;
+    }
+
     // Berserkers aggressively dive Hero & Allied Archers/Soldiers!
     if (e.type === 'berserker') {
       if (hero.isAlive()) {
@@ -1594,11 +2235,7 @@ export class EnemyManager {
           if (hero.isAlive() && Math.hypot(hero.pos.x - pos.x, hero.pos.z - pos.z) <= splash) {
             hero.takeDamage(e.damage);
           }
-          for (const sol of soldiers) {
-            if (sol.alive && Math.hypot(sol.pos.x - pos.x, sol.pos.z - pos.z) <= splash) {
-              buildings.damageSoldier(sol, e.damage, combat, true);
-            }
-          }
+          for (const sol of troopsInBlast(soldiers, pos, splash)) buildings.damageSoldier(sol, e.damage, combat, true);
           if (!e.isWildGuardian && onBuildingPermanentLoss) {
             for (const f of buildings.foundations) {
               if (f.buildingType && Math.hypot(f.pos.x - pos.x, f.pos.z - pos.z) <= splash + 1.5) {
@@ -1677,6 +2314,12 @@ export class EnemyManager {
       buildings.damageCastle(dmg, combat);
       combat.spawnBurst(new THREE.Vector3(0, buildings.castlePos.y + 2.4, 0), 0xf87171, 7, 5, 0.7, 0.32);
     }
+  }
+
+  // Quita el modelo y libera su geometría. Los materiales no: comparten programa y habría que recompilarlo.
+  private removeModel(e: ActiveEnemy): void {
+    this.root.remove(e.rig.root);
+    e.rig.root.traverse((obj) => (obj as THREE.Mesh).geometry?.dispose());
   }
 
   public dispose(): void {

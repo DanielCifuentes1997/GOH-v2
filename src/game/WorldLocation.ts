@@ -8,6 +8,7 @@ import {
   remoteIslandGroundHeight,
   resolveObstacleCollisions,
 } from './rules';
+import { clampToCaveSystem } from './maps/caveSystem';
 import type { BiomeId, Vec2, WorldZoneLocation } from './types';
 import { distancePointToSegment, type WallSegmentGeometry } from './WallPlan';
 import type { WorldCave, WorldChest, WorldGenerator } from './WorldGenerator';
@@ -73,6 +74,8 @@ export function clampToLocation(
 
   if (location.kind === 'cave') {
     const cave = world.getCaveById(location.caveId);
+    // Cueva de varias salas: se camina por salas y pasillos, con 1,2 m de holgura contra las rocas.
+    if (cave?.layout.system) return clampToCaveSystem(cave.layout.system, cx, cz, effectivePad + 1.2);
     const r = cave ? cave.layout.roomRadius - 1.5 - effectivePad : 21;
     return clampToCircleArea(cx, cz, 0, 0, r);
   }
@@ -121,7 +124,9 @@ export function findInteractTarget(search: InteractSearch): InteractTarget | nul
 
   if (location.kind === 'cave') {
     const cave = world.getCaveById(location.caveId);
-    return cave && near(cave.exitPortalPos, 5.5) ? { kind: 'caveExit', cave } : null;
+    if (!cave) return null;
+    const exits = [cave.exitPortalPos, ...(cave.extraExits ?? []).map((e) => e.pos)];
+    return exits.some((p) => near(p, 5.5)) ? { kind: 'caveExit', cave } : null;
   }
 
   for (const cave of world.caves) {

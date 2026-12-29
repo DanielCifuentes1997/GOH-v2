@@ -1,21 +1,28 @@
-import type { AllyUnitType, BuildingType, FloatingNumberItem, HudSnapshot, MinimapSnapshot, SaveData, SquadOrder, WeaponId } from '../../game/types';
+import type { ViewArea } from '../../game/CameraRig';
+import type { AllyUnitType, BuildingType, FloatingNumberItem, HudSnapshot, MinimapSnapshot, SaveData, SquadFormation, SquadOrder, WeaponId } from '../../game/types';
 
 export interface GameHUDProps {
   hud: HudSnapshot;
   save: SaveData;
   minimap: MinimapSnapshot | null;
   floatingNumbers: FloatingNumberItem[];
-  missionsOpen: boolean;
+  armyOpen: boolean;
   touchMode?: boolean;
-  onToggleMissions: () => void;
+  onToggleArmy: () => void;
+  missionsOpen: boolean;
+  onOpenMissions: () => void;
+  onCloseMissions: () => void;
   onOpenArmory: () => void;
   onSetUnitSquadCount: (unitType: AllyUnitType, count: number) => void;
   onSetAllSquad: (all: boolean) => void;
   onSetSquadOrder: (order: SquadOrder) => void;
+  onSetSquadFormation: (formation: SquadFormation) => void;
   onTogglePlacementMode: () => void;
   onToggleWallMode: () => void;
   onConfirmWall: () => void;
   onResetWall: () => void;
+  onWallViewArea: (area: ViewArea | null) => void;
+  onOpenMap: () => void;
   onUpgradeWall: () => void;
   onRepairWall: () => void;
   onWallButton: () => void;
@@ -28,6 +35,11 @@ export interface GameHUDProps {
   onSailTo: (destId: 'main' | string) => void;
   onCloseBoatMenu: () => void;
   onStartNight: () => void;
+  onOpenBattleMenu: () => void;
+  onCloseBattleMenu: () => void;
+  onOpenAssaultMenu: () => void;
+  onCloseAssaultMenu: () => void;
+  onStartAssault: () => void;
   onSelectWeapon: (id: WeaponId) => void;
   onAttack: () => void;
   onTriggerSpecial: () => void;
@@ -37,10 +49,8 @@ export interface GameHUDProps {
   onConfirmPlacement: () => void;
   onOpenLordLevelUp: () => void;
   onToggleSpeed: () => void;
-  onToggleAutoAttack: () => void;
+  onToggleView: () => void;
   onTogglePause: () => void;
-  onToggleMute: () => void;
-  onToggleMusic: () => void;
   onOpenCodex: () => void;
   onBuildOnFoundation: (type: BuildingType) => void;
   onUpgradeFoundation: () => void;

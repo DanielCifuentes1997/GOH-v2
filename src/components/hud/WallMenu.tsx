@@ -131,7 +131,7 @@ export function WallMenu({
 
         <div className="overflow-y-auto px-3.5 py-3 flex flex-col gap-2.5">
           {!isDay && (
-            <div className="text-[11px] text-[#fcd34d]">De noche no se puede reparar, mejorar, reorganizar ni mover torreones.</div>
+            <div className="text-[11px] text-[#fcd34d]">En plena batalla no se puede reparar, mejorar, reorganizar ni mover torreones.</div>
           )}
 
           <Section title="Mantenimiento" hint={`Reparar cobra solo los tramos dañados. ${upgradeHint}`}>

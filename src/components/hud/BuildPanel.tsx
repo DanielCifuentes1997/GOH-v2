@@ -58,7 +58,7 @@ export function BuildPanel({
               {selected.isCastle
                 ? 'Mejorarlo aumenta vida, oro por amanecer, suministros y torreta.'
                 : selected.buildingType
-                  ? `Vida: ${selected.hp}/${selected.maxHp} · Si cae en la noche se pierde.`
+                  ? `Vida: ${selected.hp}/${selected.maxHp} · Si cae en la batalla se pierde.`
                   : `Suministros: ${hud.suppliesUsed}/${hud.suppliesMax} · Oro disponible: ${hud.gold}g`}
             </p>
           </div>

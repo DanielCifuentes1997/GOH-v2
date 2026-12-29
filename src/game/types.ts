@@ -138,6 +138,7 @@ export interface DangerZoneInfo {
 }
 
 export type SquadOrder = 'follow' | 'charge' | 'hold' | 'retreat' | 'wall';
+export type SquadFormation = 'block' | 'line' | 'wedge';
 
 export interface Vec2 {
   x: number;
@@ -352,6 +353,9 @@ export type TerrainRegionId =
   | 'mountains'
   | 'swamp'
   | 'forest'
+  | 'battlefield'
+  | 'glacier'
+  | 'ash'
   | 'ruins'
   | 'cave'
   | 'remote_island';
@@ -461,6 +465,16 @@ export interface Phase4RuntimeModifiers {
 
 export type ControlScheme = 'wasd' | 'classic';
 
+export interface ViewInfo {
+  // Vista que eligió el jugador.
+  close: boolean;
+  // La vista cercana está en pantalla ahora; al construir o abrir el mapa se pasa sola a la de arriba.
+  active: boolean;
+  firstPerson: boolean;
+  // Falta un clic en el juego para volver a mirar con el ratón.
+  mouseReleased: boolean;
+}
+
 export interface ControlKeyLabels {
   scheme: ControlScheme;
   schemeName: string;
@@ -474,11 +488,17 @@ export interface ControlKeyLabels {
   foundation: string;
   confirmFoundation: string;
   army: string;
+  missions: string;
   armory: string;
   codex: string;
   night: string;
   mute: string;
   camera: string;
+  view: string;
+  dismiss: string;
+  wallButton: string;
+  speed: string;
+  assault: string;
   orders: Record<SquadOrder, string>;
   summaryLine: string;
 }
@@ -500,6 +520,8 @@ export interface SaveData {
     difficulty: DifficultyId;
     commanderId: CommanderId;
     controlScheme: ControlScheme;
+    // Cámara cerca del héroe en vez de la vista de arriba.
+    closeView: boolean;
   };
 }
 
@@ -551,6 +573,39 @@ export interface CaveEntranceLayout {
   chests: ChestLayoutDef[];
   resourceNodes: Array<{ localPos: Vec2; kind: 'gold' | 'crystal'; hits: number; goldPerHit: number }>;
   monsters: GuardianSpawnDef[];
+  // Cueva de varias salas unidas por pasillos; sin esto es la sala redonda clásica de radio roomRadius.
+  system?: CaveSystemLayout;
+}
+
+// Sala de forma irregular: elipse girada con el borde deformado (nunca redonda ni cuadrada).
+export interface CaveChamber {
+  name: string;
+  x: number;
+  z: number;
+  rx: number;
+  rz: number;
+  rot: number;
+  seed: number;
+  kind?: 'side' | 'boss';
+}
+
+export interface CaveTunnel {
+  pts: Vec2[];
+  width: number;
+}
+
+export interface CaveSystemLayout {
+  theme: 'cenote' | 'crypt' | 'limestone' | 'seacave' | 'crevasse' | 'glacier' | 'mine' | 'sulfur' | 'lavatube' | 'magma';
+  chambers: CaveChamber[];
+  tunnels: CaveTunnel[];
+  // Donde aparece el héroe al entrar; ahí mismo está la salida de regreso.
+  spawn: Vec2;
+  entranceExit: Vec2;
+  // Salida al fondo, en la sala del jefe.
+  exit: Vec2;
+  pillars: Array<{ x: number; z: number; r: number }>;
+  pools: Array<{ x: number; z: number; rx: number; rz: number; rot: number }>;
+  river?: CaveTunnel;
 }
 
 export interface BoatIslandLayout {
@@ -562,6 +617,8 @@ export interface BoatIslandLayout {
   center: Vec2; // World coordinates out in the sea
   radius: number;
   dockPos: Vec2; // Local offset from center
+  // Puntos por el mar entre el muelle principal y esta isla, para no cruzar tierra.
+  seaRoute?: Vec2[];
   chests: ChestLayoutDef[];
   resourceNodes: Array<{ localPos: Vec2; kind: 'gold' | 'crystal'; hits: number; goldPerHit: number }>;
   guardians: GuardianSpawnDef[];
@@ -573,14 +630,30 @@ export interface PortalLayout {
   index: number;
   pos: Vec2;
   waypoints: Vec2[];
+  // Punto de la ruta donde el ejército se reúne y se forma antes de avanzar.
+  musterIndex?: number;
+}
+
+export interface FortressLayout {
+  name: string;
+  pos: Vec2;
+  // Medidas del recinto amurallado (ancho en x, fondo en z).
+  width: number;
+  depth: number;
 }
 
 export interface BiomeMapLayout {
   dockPos: Vec2;
+  // Hacia dónde mira el muelle (0 = sur). Sin valor, mira lejos del centro de la isla.
+  dockYaw?: number;
   outerZones: OuterZoneLayout[];
   caves: CaveEntranceLayout[];
   boatIslands: BoatIslandLayout[];
+  // Rutas de ataque de la noche. Sin fortaleza son portales; con fortaleza son sus puertas.
   portals: PortalLayout[];
+  fortress?: FortressLayout;
+  // Sin barco: se planea a las islas desde un saliente y se vuelve por un portal que deja junto al castillo.
+  glide?: { launch: Vec2; returnPoint: Vec2 };
 }
 
 export interface MissionDefinition {
@@ -605,8 +678,12 @@ export interface MissionProgressItem {
   rewardGold: number;
   rewardCrowns: number;
   completed: boolean;
-  claimed: boolean;
-  progressText: string;
+  steps: MissionStep[];
+}
+
+export interface MissionStep {
+  text: string;
+  done: boolean;
 }
 
 export interface ArmySquadSummary {
@@ -637,6 +714,7 @@ export interface DayCheckpoint {
   completedMissionIds: string[];
   chestRespawnCycle: number;
   squadOrder?: SquadOrder;
+  squadFormation?: SquadFormation;
   commanderId?: CommanderId;
   relics?: RelicId[];
   lordLevel?: number;
@@ -645,6 +723,8 @@ export interface DayCheckpoint {
   pendingLordChoices?: LordUpgradeId[];
   queuedLordLevelUps?: number;
   weatherId?: WeatherId;
+  // La batalla de ese día es de noche (true) o de día.
+  battleAtNight?: boolean;
   eventSuppliesBonus?: number;
   eventHeroMaxHpBonus?: number;
   eventAllyDamageBonus?: number;
@@ -655,6 +735,12 @@ export interface DayCheckpoint {
   lakeAmbushTriggeredCycle?: number;
   equippedWeapon?: WeaponId;
   wall?: SavedWallState;
+  // Guardianes muertos (por orden de aparición) y golpes que le quedan a cada mina.
+  deadGuardians?: number[];
+  nodeHits?: number[];
+  // Decisión del amanecer que falta por tomar y las que ya salieron.
+  pendingDawnEventId?: string;
+  seenDawnEventIds?: string[];
 }
 
 export interface SavedWallState {
@@ -684,6 +770,8 @@ export interface SavedActiveRun extends DayCheckpoint {
   runChestsOpened: number;
   runGoldEarned: number;
   runCrownsEarned: number;
+  // Cómo empezó el día, para poder repetirlo después de cerrar el juego.
+  dawn?: SavedActiveRun;
 }
 
 export interface SavedRunSummary {
@@ -694,6 +782,18 @@ export interface SavedRunSummary {
   night: number;
   gold: number;
   pendingCrowns: number;
+}
+
+export type SaveSlotId = 1 | 2 | 3;
+
+export interface SaveSlotInfo {
+  slot: SaveSlotId;
+  active: boolean;
+  empty: boolean;
+  run: SavedRunSummary | null;
+  savedAt: number | null;
+  kingdoms: number;
+  crowns: number;
 }
 
 export interface SelectedFoundationInfo {
@@ -744,6 +844,8 @@ export interface FloatingNumberItem {
 export interface MinimapEntity {
   x: number;
   z: number;
+  // Nombre del lugar; solo se dibuja en el mapa completo.
+  label?: string;
   kind:
     | 'hero'
     | 'castle'
@@ -770,9 +872,21 @@ export interface MinimapSnapshot {
   centerX: number;
   centerZ: number;
   entities: MinimapEntity[];
-  activePaths: Vec2[][];
   dangerRings?: number[];
   holdFlag?: Vec2 | null;
+  // Destino de la misión de hoy; si queda fuera de la vista se dibuja en el borde.
+  missionTarget?: Vec2 | null;
+  // Solo en un mapa con forma propia: costa real y fortaleza enemiga (coordenadas del mundo).
+  coast?: Vec2[];
+  fortress?: { name: string; x: number; z: number; width: number; depth: number; archerRange: number };
+  // Fiordos (agua que entra en la isla) y puentes que los cruzan.
+  waterways?: Array<{ pts: Vec2[]; width: number }>;
+  bridges?: Array<{ a: Vec2; b: Vec2; width: number }>;
+  // Ríos y lago de lava del volcán.
+  lavaways?: Array<{ pts: Vec2[]; width: number }>;
+  lavaLake?: { x: number; z: number; radius: number };
+  // Solo en una cueva de varias salas: contorno de cada sala y pasillos.
+  caveMap?: { chambers: Vec2[][]; tunnels: CaveTunnel[] };
 }
 
 export interface BoatTravelOption {
@@ -783,6 +897,25 @@ export interface BoatTravelOption {
   difficultyLabel: string;
   description: string;
   isHome?: boolean;
+}
+
+export interface AssaultInfo {
+  open: boolean;
+  openDay: number;
+  menuOpen: boolean;
+  fortressName: string;
+  lordName: string;
+  enemies: IncomingWaveSummaryItem[];
+  hasWall: boolean;
+}
+
+export interface FinalBattleInfo {
+  stage: 'field' | 'siege' | 'breach' | 'won';
+  objective: string;
+  // Barra de lo que hay que derribar ahora: la puerta o el castillo.
+  targetName: string;
+  targetHp: number;
+  targetMaxHp: number;
 }
 
 export interface HudSnapshot {
@@ -808,6 +941,7 @@ export interface HudSnapshot {
   crowns: number;
   pendingCrowns: number;
   savedRunSummary: SavedRunSummary | null;
+  saveFailed: boolean;
   foundationCost: number;
   placingFoundation: boolean;
   placementValid: boolean;
@@ -817,6 +951,8 @@ export interface HudSnapshot {
   isSailing: boolean;
   boatMenuOpen: boolean;
   boatOptions: BoatTravelOption[];
+  // Barco o planeador (el Cráter planea a las islas y vuelve por un portal).
+  travelMode?: 'boat' | 'glide';
   squadCount: number;
   totalSoldiersAvailable: number;
   suppliesUsed: number;
@@ -824,12 +960,23 @@ export interface HudSnapshot {
   warBannerBuffPct: number;
   armySquad: ArmySquadSummary[];
   squadOrder: SquadOrder;
+  squadFormation: SquadFormation;
   hasHoldAnchor: boolean;
   dangerZone: DangerZoneInfo;
   soloDangerWarning: boolean;
   missions: MissionProgressItem[];
+  // null en modo infinito y desde que se abre la fortaleza.
+  // Misión obligatoria del día; mientras no se cumpla, no se puede iniciar la batalla.
+  missionOfDay: MissionProgressItem | null;
+  battleMenuOpen: boolean;
+  view: ViewInfo;
+  canRepeatDay: boolean;
   enemiesRemaining: number;
   incomingSummary: IncomingWaveSummaryItem[];
+  battleAtNight: boolean;
+  // Ataque a la fortaleza: null cuando no aplica (modo infinito).
+  assault: AssaultInfo | null;
+  finalBattle: FinalBattleInfo | null;
   adaptationNotice: string | null;
   equippedWeapon: WeaponId;
   specialCooldown: number;

@@ -5,8 +5,10 @@
 // ============================================================================
 
 import * as THREE from 'three';
+import { gapToBox } from './FinalBattle';
 import type { AudioManager } from './AudioManager';
 import type { CombatAndFX } from './CombatAndFX';
+import { CLOSE_VIEW } from './CameraRig';
 import { WEAPONS } from './config';
 import type { ActiveEnemy, EnemyManager } from './EnemyManager';
 import { getLoadedHeroModel, HeroAnimatedBody, type GltfHeroAsset } from './HeroGltfBody';
@@ -33,6 +35,44 @@ export interface HeroInputState {
   specialPressed: boolean;
   cameraYaw: number;
   aimWorldPos: THREE.Vector3 | null;
+  // Vista cercana: hacia dónde se mira en el suelo. Con null (vista de arriba) se ataca al enemigo más cercano.
+  lookDir?: Vec2 | null;
+  // Desde los ojos del héroe el cuerpo mira siempre al frente.
+  firstPerson?: boolean;
+}
+
+// De cerca se ataca a lo que está en la mira, con un margen para no exigir puntería perfecta.
+const AIM_SIDE_MARGIN = 1.3;
+const AIM_SPREAD = 0.09;
+const SWORD_ARC_COS = 0.2;
+
+// Dónde queda la base del cuello respecto a los ojos en primera persona, con la mirada al frente.
+// Cada arma se corre lo justo para que se vea sin tapar la mira.
+const NECK_FROM_EYES: Record<WeaponId, THREE.Vector3> = {
+  sword: new THREE.Vector3(0.2, -0.2, 0.3),
+  bow: new THREE.Vector3(-0.06, -0.24, 0.08),
+  staff: new THREE.Vector3(0.24, -0.2, 0.3),
+};
+const _neck = new THREE.Vector3();
+const _eyes = new THREE.Vector3();
+const _tiltAxis = new THREE.Vector3(1, 0, 0);
+
+export interface AimCandidate {
+  dx: number;
+  dz: number;
+  dist: number;
+  radius: number;
+}
+
+// Qué tan centrado está un enemigo en la mira: 0 es justo al frente; null si queda fuera.
+export function aimOffset(c: AimCandidate, look: Vec2, melee: boolean): number | null {
+  const flat = Math.hypot(c.dx, c.dz);
+  if (flat < 0.4) return 0;
+  const ahead = c.dx * look.x + c.dz * look.z;
+  if (melee) return ahead / flat >= SWORD_ARC_COS || c.dist < 1.6 ? c.dist * (1.6 - ahead / flat) : null;
+  if (ahead <= 0) return null;
+  const side = Math.max(0, Math.abs(c.dx * look.z - c.dz * look.x) - c.radius);
+  return side <= AIM_SIDE_MARGIN + ahead * AIM_SPREAD ? side + ahead * 0.03 : null;
 }
 
 const _moveDir = new THREE.Vector3();
@@ -81,6 +121,8 @@ export class HeroController {
   }> = [];
 
   private biomeId: BiomeId;
+  private lookDir: Vec2 | null = null;
+  private firstPerson = false;
 
   constructor(biomeId: BiomeId, save: SaveData) {
     this.biomeId = biomeId;
@@ -113,6 +155,31 @@ export class HeroController {
     this.rig.weaponSlots.sword.visible = weaponId === 'sword';
     this.rig.weaponSlots.bow.visible = weaponId === 'bow';
     this.rig.weaponSlots.staff.visible = weaponId === 'staff';
+    this.body?.setWeapon(weaponId);
+  }
+
+  // Desde los ojos del héroe el cuerpo se inclina con la mirada, para que las manos y el arma queden siempre a la vista.
+  public setFirstPerson(on: boolean, pitch: number): void {
+    const pivot = this.rig.bodyPivot;
+    if (!on && !this.firstPerson) return;
+    this.firstPerson = on;
+    this.body?.setFirstPerson(on);
+    if (!this.body) {
+      // El modelo por piezas no tiene huesos: se dejan solo los brazos con el arma.
+      const { leftArm, rightArm } = this.rig;
+      for (const child of pivot.children) child.visible = !on || child === leftArm || child === rightArm;
+    }
+    pivot.position.set(0, 0, 0);
+    pivot.rotation.set(0, 0, 0);
+    if (!on) return;
+    // Ancla el cuello a los ojos para que, aunque el cuerpo se agache o embista, las manos sigan en su sitio en la pantalla.
+    pivot.rotation.x = this.isAlive() ? pitch : 0;
+    this.rig.root.updateWorldMatrix(true, false);
+    pivot.updateMatrix();
+    const neck = this.body?.neckIn(this.rig.root, _neck) ?? _neck.set(0, 1.62, 0).applyAxisAngle(_tiltAxis, pivot.rotation.x);
+    _eyes.copy(NECK_FROM_EYES[this.equippedWeapon]).applyAxisAngle(_tiltAxis, pivot.rotation.x);
+    _eyes.y += CLOSE_VIEW.eyeHeight;
+    pivot.position.copy(_eyes).sub(neck);
   }
 
   public isAlive(): boolean {
@@ -260,13 +327,14 @@ export class HeroController {
     onGoldHarvested: (gold: number, pos: THREE.Vector3) => void,
     onRespawnAtCastle: () => void,
   ): void {
+    this.lookDir = input.lookDir ?? null;
     this.attackCooldown = Math.max(0, this.attackCooldown - dt);
     this.specialCooldown = Math.max(0, this.specialCooldown - dt);
     this.dashCooldown = Math.max(0, this.dashCooldown - dt);
     this.invulnTimer = Math.max(0, this.invulnTimer - dt);
     this.swingAnimTimer = Math.max(0, this.swingAnimTimer - dt);
     this.spinAnimTimer = Math.max(0, this.spinAnimTimer - dt);
-    this.body?.update(dt);
+    this.body?.update(dt, this.rig.root.rotation.y);
 
     this.updateArrowRain(dt, currentLocationKey, enemyManager, combat, audio, camera, vw, vh, onEnemyKilled);
 
@@ -312,6 +380,8 @@ export class HeroController {
       this.invulnTimer = Math.max(this.invulnTimer, 0.34);
       if (hasMove) {
         this.dashDir.copy(_moveDir);
+      } else if (this.lookDir) {
+        this.dashDir.set(this.lookDir.x, 0, this.lookDir.z);
       } else {
         this.dashDir.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
       }
@@ -340,6 +410,8 @@ export class HeroController {
       while (diff < -Math.PI) diff += Math.PI * 2;
       this.yaw += diff * (1 - Math.exp(-14 * dt));
     }
+
+    if (input.firstPerson && this.lookDir) this.yaw = Math.atan2(this.lookDir.x, this.lookDir.z);
 
     // Location-aware clamping & terrain elevation
     const clamped = clampPos(this.pos.x, this.pos.z, 0.75);
@@ -384,7 +456,10 @@ export class HeroController {
     }
 
     // Filter targets strictly to current location
-    const localEnemies = enemyManager.enemies.filter((e) => e.alive && e.locationKey === currentLocationKey);
+    // La muralla enemiga cubre a los de adentro.
+    const localEnemies = enemyManager.enemies.filter(
+      (e) => e.alive && e.locationKey === currentLocationKey && !enemyManager.isCovered(e, this.pos.x, this.pos.z),
+    );
     const localNodes = resourceNodes.filter((n) => n.hitsLeft > 0 && n.locationKey === currentLocationKey);
 
     const weaponCfg = WEAPONS[this.equippedWeapon];
@@ -415,7 +490,7 @@ export class HeroController {
         this.hitResourceNode(nearestResource, combat, audio, onGoldHarvested);
         this.attackCooldown = weaponCfg.attackCooldown;
         this.swingAnimTimer = 0.22;
-        if (this.equippedWeapon === 'sword') this.body?.triggerAttack();
+        this.body?.triggerAttack();
       } else if (input.attackPressed || input.attackHeld) {
         this.performPrimaryAttack(
           null,
@@ -473,7 +548,7 @@ export class HeroController {
     const cfg = WEAPONS[this.equippedWeapon];
     this.attackCooldown = cfg.attackCooldown;
     this.swingAnimTimer = 0.22;
-    if (this.equippedWeapon === 'sword') this.body?.triggerAttack();
+    this.body?.triggerAttack();
 
     const weaponAffinityMult =
       this.equippedWeapon === 'staff'
@@ -488,7 +563,7 @@ export class HeroController {
     );
     const aimPoint = target
       ? target.pos
-      : aimWorldPos || this.pos.clone().add(new THREE.Vector3(Math.sin(this.yaw) * 8, 0, Math.cos(this.yaw) * 8));
+      : (this.lookDir && this.equippedWeapon === 'sword' ? null : aimWorldPos) || this.pointAhead(8);
 
     const dx = aimPoint.x - this.pos.x;
     const dz = aimPoint.z - this.pos.z;
@@ -511,7 +586,7 @@ export class HeroController {
       );
 
       for (const e of localEnemies) {
-        if (!e.alive) continue;
+        if (!e.alive || e.structure === 'archer' || e.onBattlement) continue;
         const ex = e.pos.x - this.pos.x;
         const ez = e.pos.z - this.pos.z;
         const dist = Math.hypot(ex, ez);
@@ -560,7 +635,7 @@ export class HeroController {
       const clampedAim = clampPointToRange(this.pos.x, this.pos.z, aimPoint.x, aimPoint.z, cfg.range);
       const dest = new THREE.Vector3(
         clampedAim.x,
-        target ? target.pos.y + (target.isFlying ? 2.6 : 1.1) : this.pos.y + 1.1,
+        target ? target.pos.y + (target.isFlying ? 2.6 : 1.1) : this.freeShotHeight(aimPoint, 1.1),
         clampedAim.z,
       );
 
@@ -609,7 +684,7 @@ export class HeroController {
       const clampedAim = clampPointToRange(this.pos.x, this.pos.z, aimPoint.x, aimPoint.z, cfg.range);
       const dest = new THREE.Vector3(
         clampedAim.x,
-        target ? target.pos.y + (target.isFlying ? 2.6 : 1.1) : this.pos.y + 1.0,
+        target ? target.pos.y + (target.isFlying ? 2.6 : 1.1) : this.freeShotHeight(aimPoint, 1.0),
         clampedAim.z,
       );
 
@@ -679,6 +754,7 @@ export class HeroController {
     const specialDmg = Math.round(baseDmg * cfg.specialDamageMult * this.damageMultiplier * weaponAffinityMult);
 
     audio.playSpecialAbility();
+    this.body?.triggerSpecial();
     combat.addShake(0.32);
 
     if (this.equippedWeapon === 'sword') {
@@ -687,7 +763,7 @@ export class HeroController {
       combat.spawnBurst(this.pos.clone().add(new THREE.Vector3(0, 1.1, 0)), 0xfde047, 26, 10.5, 1.15, 0.5, 6);
 
       for (const e of localEnemies) {
-        if (!e.alive) continue;
+        if (!e.alive || e.structure === 'archer' || e.onBattlement) continue;
         const dx = e.pos.x - this.pos.x;
         const dz = e.pos.z - this.pos.z;
         const d = Math.hypot(dx, dz);
@@ -716,7 +792,7 @@ export class HeroController {
         ? nearestEnemy.pos.clone()
         : aimWorldPos
           ? aimWorldPos.clone()
-          : this.pos.clone().add(new THREE.Vector3(Math.sin(this.yaw) * 10, 0, Math.cos(this.yaw) * 10));
+          : this.pointAhead(10);
       const clampedCenter = clampPointToRange(this.pos.x, this.pos.z, rawCenter.x, rawCenter.z, cfg.range);
       const cy = getGroundY(clampedCenter.x, clampedCenter.z);
       combat.spawnGroundRing(clampedCenter.x, cy, clampedCenter.z, cfg.specialRadius, 0x38bdf8, 2.4);
@@ -798,7 +874,7 @@ export class HeroController {
           });
         }
         for (const e of enemyManager.enemies) {
-          if (!e.alive || e.locationKey !== z.locationKey) continue;
+          if (!e.alive || e.locationKey !== z.locationKey || enemyManager.isCovered(e, this.pos.x, this.pos.z)) continue;
           if (Math.hypot(e.pos.x - z.x, e.pos.z - z.z) <= 6.5 + e.radius) {
             enemyManager.applyDamage(e, z.damage, false, null, 0, combat, audio, camera, vw, vh, onEnemyKilled, undefined, undefined, 'ranged');
           }
@@ -833,15 +909,42 @@ export class HeroController {
   private findNearestEnemy(enemies: ActiveEnemy[], maxRange: number): ActiveEnemy | null {
     let best: ActiveEnemy | null = null;
     let bestDist = maxRange;
+    let bestOffset = Infinity;
     for (const e of enemies) {
       if (!e.alive) continue;
-      const d = Math.hypot(e.pos.x - this.pos.x, e.pos.z - this.pos.z);
-      if (d < bestDist) {
+      // Puertas y castillo: distancia a la pared, y solo si no hay un enemigo más a mano.
+      const d = e.box
+        ? gapToBox(e.box, e.pos, this.pos.x, this.pos.z).gap + 1.5
+        : Math.hypot(e.pos.x - this.pos.x, e.pos.z - this.pos.z);
+      if (this.equippedWeapon === 'sword' && (e.structure === 'archer' || e.onBattlement)) continue;
+      if (this.lookDir) {
+        if (d >= maxRange) continue;
+        const offset = aimOffset(
+          { dx: e.pos.x - this.pos.x, dz: e.pos.z - this.pos.z, dist: d, radius: e.radius },
+          this.lookDir,
+          this.equippedWeapon === 'sword',
+        );
+        if (offset !== null && offset < bestOffset) {
+          bestOffset = offset;
+          best = e;
+        }
+      } else if (d < bestDist) {
         bestDist = d;
         best = e;
       }
     }
     return best;
+  }
+
+  private pointAhead(dist: number): THREE.Vector3 {
+    const x = this.lookDir ? this.lookDir.x : Math.sin(this.yaw);
+    const z = this.lookDir ? this.lookDir.z : Math.cos(this.yaw);
+    return new THREE.Vector3(this.pos.x + x * dist, this.pos.y, this.pos.z + z * dist);
+  }
+
+  // Altura a la que llega un tiro sin objetivo: de cerca, donde apunta la mira; desde arriba, a la altura del pecho.
+  private freeShotHeight(aim: THREE.Vector3, chest: number): number {
+    return this.lookDir ? THREE.MathUtils.clamp(aim.y, this.pos.y - 6, this.pos.y + 9) : this.pos.y + chest;
   }
 
   private findNearestResource(nodes: WorldResourceNode[], maxRange: number): WorldResourceNode | null {
@@ -850,6 +953,8 @@ export class HeroController {
     for (const n of nodes) {
       if (n.hitsLeft <= 0) continue;
       const d = Math.hypot(n.pos.x - this.pos.x, n.pos.z - this.pos.z);
+      // De cerca solo cuenta la veta que está al frente.
+      if (this.lookDir && (n.pos.x - this.pos.x) * this.lookDir.x + (n.pos.z - this.pos.z) * this.lookDir.z < 0) continue;
       if (d < bestDist) {
         bestDist = d;
         best = n;

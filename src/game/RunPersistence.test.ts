@@ -12,14 +12,19 @@ const meta: RunMeta = {
   difficulty: 'hard',
   isInfinite: false,
   runElapsed: 312.6,
-  runEnemiesDefeated: 40,
-  runChestsOpened: 3,
-  runGoldEarned: 500,
-  runCrownsEarned: 12,
 };
 
-function dayCheckpoint(overrides: Partial<DayCheckpoint> = {}): DayCheckpoint {
+function dayCheckpoint(overrides: Partial<SavedActiveRun> = {}): SavedActiveRun {
   return {
+    biomeId: 'emerald',
+    difficulty: 'normal',
+    isInfinite: false,
+    savedAt: 0,
+    runElapsed: 200,
+    runEnemiesDefeated: 40,
+    runChestsOpened: 3,
+    runGoldEarned: 500,
+    runCrownsEarned: 12,
     night: 3,
     gold: 120,
     castleLevel: 2,
@@ -33,7 +38,7 @@ function dayCheckpoint(overrides: Partial<DayCheckpoint> = {}): DayCheckpoint {
   };
 }
 
-test('de noche se guarda el checkpoint del inicio del día con las estadísticas actualizadas', () => {
+test('de noche se guarda el checkpoint del inicio del día y solo sigue contando el tiempo jugado', () => {
   let builtCurrent = false;
   const saved = chooseRunToPersist(
     'night',
@@ -57,10 +62,11 @@ test('de noche se guarda el checkpoint del inicio del día con las estadísticas
   assert.equal(saved.runEnemiesDefeated, 40);
 });
 
-test('de día, o de noche sin checkpoint, se guarda el estado actual', () => {
+test('de día se guarda el estado actual junto con el inicio del día, para poder repetirlo', () => {
   const current = { night: 5, gold: 999 } as SavedActiveRun;
-  assert.equal(chooseRunToPersist('day', dayCheckpoint(), () => current, meta, 0), current);
-  assert.equal(chooseRunToPersist('dawn', dayCheckpoint(), () => current, meta, 0), current);
+  const dawn = dayCheckpoint();
+  assert.deepEqual(chooseRunToPersist('day', dawn, () => current, meta, 0), { ...current, dawn });
+  assert.equal(chooseRunToPersist('day', null, () => current, meta, 0), current);
   assert.equal(chooseRunToPersist('night', null, () => current, meta, 0), current);
 });
 
@@ -75,13 +81,15 @@ test('una partida antigua sin datos de comandante, reliquias ni Señor carga con
     pendingLordChoices: [],
     queuedLordLevelUps: 0,
     weatherId: 'clear',
+    battleAtNight: true,
+    squadFormation: 'block',
     eventBonuses: { supplies: 0, heroMaxHp: 0, allyDamage: 0, allyHp: 0, towerDamage: 0 },
     nextWaveHpReduction: 0,
     pendingCrowns: 0,
     lakeAmbushTriggeredCycle: -1,
     equippedWeapon: null,
   });
-  assert.deepEqual(readRunStats({ ...dayCheckpoint() } as SavedActiveRun), {
+  assert.deepEqual(readRunStats({ night: 3 } as SavedActiveRun), {
     runElapsed: 0,
     runEnemiesDefeated: 0,
     runChestsOpened: 0,
@@ -127,4 +135,18 @@ test('exportar y restaurar los edificios del día deja la aldea igual', () => {
   assert.equal(restored.castleHp, 700);
   assert.equal(restored.squadOrder, 'charge');
   assert.equal(restored.getAllAliveSoldiers().length, original.getAllAliveSoldiers().length);
+});
+
+test('al reintentar o continuar, la batalla sigue siendo de día o de noche como se anunció', () => {
+  assert.equal(readRunProgress(dayCheckpoint({ battleAtNight: false }), 'aldric').battleAtNight, false);
+  assert.equal(readRunProgress(dayCheckpoint({ battleAtNight: true }), 'aldric').battleAtNight, true);
+});
+
+test('Restaurar el castillo conserva la vida extra del comandante y las reliquias', () => {
+  const castle = new BuildingSystem('emerald');
+  const base = castle.castleMaxHp;
+  castle.phase4Mods.castleHpBonus = 150;
+  castle.restoreFromCheckpoint(1, base + 150, [], castle.squadDesiredByType, combat, audio);
+  assert.equal(castle.castleMaxHp, base + 150);
+  assert.equal(castle.castleHp, base + 150);
 });

@@ -12,8 +12,10 @@ import {
 import type { ControlScheme, GameScreenState } from './types';
 
 let modalOpen = false;
+let focused = true;
 (globalThis as { document?: unknown }).document = {
   querySelector: () => (modalOpen ? {} : null),
+  hasFocus: () => focused,
 };
 
 interface FakeState {
@@ -22,6 +24,8 @@ interface FakeState {
   placing: boolean;
   sailing: boolean;
   modalPaused: boolean;
+  wallMode?: boolean;
+  closeView?: boolean;
   calls: string[];
 }
 
@@ -32,9 +36,10 @@ function fakeHost(state: FakeState): InputHost {
     isModalPaused: () => state.modalPaused,
     getControlScheme: () => state.scheme,
     isPlacingFoundation: () => state.placing,
-    isWallMode: () => false,
-    wallPointer: () => {},
+    isWallMode: () => state.wallMode ?? false,
+    wallPointer: (phase) => state.calls.push(`muro:${phase}`),
     isSailing: () => state.sailing,
+    isCloseView: () => state.closeView ?? false,
     getLocationKind: () => 'main',
     getClickProxies: () => [],
     unlockAudio: () => {},
@@ -82,7 +87,7 @@ beforeEach(() => {
   input = new InputController(dom, camera, rig, fakeHost(state));
 });
 
-test('esquema WASD: cada tecla dispara la misma acción que en el código original', () => {
+test('esquema WASD: cada tecla dispara la acción esperada', () => {
   const expected: Record<string, string> = {
     Space: 'dash',
     ShiftLeft: 'dash',
@@ -98,17 +103,21 @@ test('esquema WASD: cada tecla dispara la misma acción que en el código origin
     KeyC: 'squadOrder:hold',
     KeyV: 'squadOrder:retreat',
     KeyU: 'squadOrder:wall',
+    KeyH: 'dismissSquad',
+    KeyF: 'toggleSpeed',
+    KeyI: 'wallButton',
+    Enter: 'openAssault',
   };
   for (const [code, action] of Object.entries(expected)) {
     const r = resolveGameplayKey(code, 'wasd');
     assert.equal(r && (r.kind === 'squadOrder' ? `squadOrder:${r.order}` : r.kind), action, code);
   }
-  for (const code of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyK', 'KeyH']) {
+  for (const code of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyK']) {
     assert.equal(resolveGameplayKey(code, 'wasd'), null, code);
   }
 });
 
-test('esquema Flechas: cada tecla dispara la misma acción que en el código original', () => {
+test('esquema Flechas: cada tecla dispara la acción esperada', () => {
   const expected: Record<string, string> = {
     KeyA: 'attack',
     KeyS: 'special',
@@ -124,12 +133,16 @@ test('esquema Flechas: cada tecla dispara la misma acción que en el código ori
     KeyH: 'squadOrder:hold',
     KeyJ: 'squadOrder:retreat',
     KeyU: 'squadOrder:wall',
+    KeyB: 'dismissSquad',
+    KeyN: 'toggleSpeed',
+    KeyI: 'wallButton',
+    Enter: 'openAssault',
   };
   for (const [code, action] of Object.entries(expected)) {
     const r = resolveGameplayKey(code, 'classic');
     assert.equal(r && (r.kind === 'squadOrder' ? `squadOrder:${r.order}` : r.kind), action, code);
   }
-  for (const code of ['KeyR', 'KeyB', 'KeyN', 'KeyZ', 'ShiftLeft']) {
+  for (const code of ['KeyR', 'KeyZ', 'ShiftLeft']) {
     assert.equal(resolveGameplayKey(code, 'classic'), null, code);
   }
 });
@@ -249,4 +262,145 @@ test('táctil: un toque corto sin cimiento debajo limpia la selección; arrastra
   touch('onPointerUp', 450);
   assert.equal(rig.yaw, yawBefore - 50 * 0.008);
   assert.deepEqual(state.calls, ['clearSelection']);
+});
+
+test('en modo muralla, el segundo dedo cancela el trazo y acerca la vista sin volver a dibujar', () => {
+  state.wallMode = true;
+  rig.startOverview({ x: 0, z: 0, radius: 30, pitch: 1, panLimit: 50 });
+  const touches = (gap: number) => ({ touches: [{ clientX: 300, clientY: 300 }, { clientX: 300 + gap, clientY: 300 }] });
+  pointer('onPointerDown', { pointerType: 'touch', pointerId: 7 });
+  pointer('onPointerDown', { pointerType: 'touch', pointerId: 8, isPrimary: false });
+  handlers().onTouchStart(touches(100));
+  handlers().onTouchMove(touches(200));
+  pointer('onPointerMove', { pointerType: 'touch', pointerId: 7 });
+  pointer('onPointerUp', { pointerType: 'touch', pointerId: 7 });
+  assert.deepEqual(state.calls, ['muro:down', 'muro:cancel', 'muro:hover']);
+  assert.equal(rig.getPinchBase(), 0.5);
+  assert.equal(rig.distance, 30);
+});
+
+// Imita el bloqueo de puntero del navegador: `falla` simula que lo rechaza.
+function lockable(falla = false) {
+  const doc = document as unknown as Record<string, unknown>;
+  const priv = input as unknown as { dom: Record<string, unknown> };
+  doc.pointerLockElement = null;
+  doc.exitPointerLock = () => {
+    doc.pointerLockElement = null;
+    handlers().onLockChange(null);
+  };
+  priv.dom.requestPointerLock = () => {
+    if (falla) return handlers().onLockError(null);
+    doc.pointerLockElement = priv.dom;
+    handlers().onLockChange(null);
+  };
+  return doc;
+}
+
+test('Y cambia de vista en los dos esquemas y no se repite al dejarla presionada', () => {
+  for (const scheme of ['wasd', 'classic'] as const) {
+    state.scheme = scheme;
+    state.calls = [];
+    key('KeyY');
+    key('KeyY', true);
+    assert.deepEqual(state.calls, ['toggleView']);
+  }
+});
+
+test('en la vista cercana el ratón mira y los clics atacan sin tocar edificios', () => {
+  lockable();
+  state.closeView = true;
+  input.setMouseLook(true);
+  assert.ok(input.isMouseCaptured());
+  const yaw = rig.yaw;
+  const pitch = rig.lookPitch;
+  pointer('onPointerMove', { movementX: 50, movementY: 20 });
+  assert.ok(rig.yaw < yaw && rig.lookPitch > pitch);
+  pointer('onPointerDown', { button: 0 });
+  assert.ok(input.attackQueued && input.attackHeld);
+  pointer('onPointerUp', { button: 0 });
+  assert.equal(input.attackHeld, false);
+  pointer('onPointerDown', { button: 2 });
+  assert.ok(input.specialQueued);
+  assert.deepEqual(state.calls, []);
+});
+
+test('Escape suelta el ratón y el siguiente clic lo atrapa sin atacar', () => {
+  const doc = lockable();
+  state.closeView = true;
+  input.setMouseLook(true);
+  (doc.exitPointerLock as () => void)();
+  assert.ok(input.isMouseReleased());
+  pointer('onPointerDown', { button: 0 });
+  assert.ok(input.isMouseCaptured() && !input.isMouseReleased());
+  assert.equal(input.attackQueued, false);
+});
+
+test('al abrir una ventana el ratón se suelta solo y no se avisa', () => {
+  lockable();
+  state.closeView = true;
+  input.setMouseLook(true);
+  input.setMouseLook(false);
+  assert.equal(input.isMouseCaptured(), false);
+  assert.equal(input.isMouseReleased(), false);
+});
+
+test('si el navegador no deja atrapar el ratón, se ataca con clic y se mira arrastrando el derecho', () => {
+  lockable(true);
+  state.closeView = true;
+  input.setMouseLook(true);
+  for (let i = 0; i < 2; i++) pointer('onPointerDown', { button: 0 });
+  assert.equal(input.attackQueued, false);
+  pointer('onPointerDown', { button: 0 });
+  assert.ok(input.attackQueued);
+  assert.equal(input.isMouseReleased(), false, 'no pide un clic que no sirve');
+  const pitch = rig.lookPitch;
+  pointer('onPointerDown', { button: 2 });
+  pointer('onPointerMove', { clientX: 430, clientY: 340 });
+  assert.ok(rig.lookPitch > pitch);
+});
+
+test('en la vista cercana todas las órdenes de tropa y los botones de pantalla tienen tecla', () => {
+  const expected = ['order:follow', 'order:charge', 'order:hold', 'order:retreat', 'order:wall', 'dismissSquad', 'wallButton', 'toggleSpeed', 'openAssault'];
+  const keys = {
+    wasd: ['KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyU', 'KeyH', 'KeyI', 'KeyF', 'Enter'],
+    classic: ['KeyE', 'KeyX', 'KeyH', 'KeyJ', 'KeyU', 'KeyB', 'KeyI', 'KeyN', 'Enter'],
+  };
+  lockable();
+  state.closeView = true;
+  input.setMouseLook(true);
+  for (const scheme of ['wasd', 'classic'] as const) {
+    state.scheme = scheme;
+    state.calls = [];
+    for (const code of keys[scheme]) key(code);
+    assert.deepEqual(state.calls, expected, scheme);
+  }
+});
+
+test('con Alt sostenido aparece el cursor; al soltarlo se vuelve a mirar', () => {
+  lockable();
+  state.closeView = true;
+  input.setMouseLook(true);
+  key('AltLeft');
+  input.setMouseLook(true);
+  assert.equal(input.isMouseCaptured(), false);
+  assert.equal(input.isMouseReleased(), false);
+  handlers().onKeyUp({ code: 'AltLeft', preventDefault: () => {} });
+  input.setMouseLook(true);
+  assert.ok(input.isMouseCaptured());
+});
+
+test('al cambiar de ventana con Alt no queda nada presionado y se espera un clic', () => {
+  const doc = lockable();
+  state.closeView = true;
+  input.setMouseLook(true);
+  key('AltLeft');
+  input.setMouseLook(true);
+  focused = false;
+  input.releaseAll();
+  for (let i = 0; i < 5; i++) input.setMouseLook(true);
+  assert.equal(doc.pointerLockElement, null);
+  assert.ok(input.isMouseReleased());
+  focused = true;
+  pointer('onPointerDown', { button: 0 });
+  assert.ok(input.isMouseCaptured());
 });

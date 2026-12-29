@@ -1,22 +1,22 @@
 import { type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, useRef, useState } from 'react';
 import {
+  Anvil,
   Bell,
-  Castle,
   Check,
-  Hammer,
   Hand,
   Lock,
-  ScrollText,
   Sparkles,
   Sword,
   Swords,
   Target,
+  Users,
   Wind,
   X,
   Zap,
 } from 'lucide-react';
 import { WEAPONS, WEAPON_ORDER } from '../game/config';
 import { computeJoystickVector } from '../game/rules';
+import { BuildButton } from './hud/BuildButton';
 import type { HudSnapshot, SaveData, WeaponId } from '../game/types';
 
 interface TouchControlsProps {
@@ -32,8 +32,10 @@ interface TouchControlsProps {
   onTogglePlacementMode: () => void;
   onWallButton: () => void;
   onSelectWeapon: (id: WeaponId) => void;
-  onToggleMissions: () => void;
-  onStartNight: () => void;
+  onToggleArmy: () => void;
+  onOpenArmory: () => void;
+  onOpenBattleMenu: () => void;
+  onOpenAssaultMenu: () => void;
 }
 
 const MAX_JOYSTICK_RADIUS = 46;
@@ -51,8 +53,10 @@ export function TouchControls({
   onTogglePlacementMode,
   onWallButton,
   onSelectWeapon,
-  onToggleMissions,
-  onStartNight,
+  onToggleArmy,
+  onOpenArmory,
+  onOpenBattleMenu,
+  onOpenAssaultMenu,
 }: TouchControlsProps) {
   const padRef = useRef<HTMLDivElement | null>(null);
   const activePointerId = useRef<number | null>(null);
@@ -121,6 +125,7 @@ export function TouchControls({
     onMove(0, 0);
   };
 
+  const missionPending = !!hud.missionOfDay && !hud.missionOfDay.completed;
   const shortInteractLabel = hud.nearbyInteractHint
     ? hud.nearbyInteractHint
         .replace(/^\[[A-Z]\]\s*/i, '')
@@ -134,7 +139,10 @@ export function TouchControls({
     return <Sparkles className="w-4 h-4" aria-hidden="true" />;
   };
 
-  const utilityBlock = (
+  // Al trazar la muralla solo queda la palanca, que mueve la vista.
+  const drawingWall = hud.wallDraft !== null;
+
+  const utilityBlock = drawingWall ? null : (
     <div className="flex flex-col items-center gap-1.5 pointer-events-none">
       {(hud.placingFoundation || shortInteractLabel) && (
         <div className="flex justify-center pointer-events-auto">
@@ -203,58 +211,56 @@ export function TouchControls({
           })}
         </div>
 
-        {hud.phase === 'day' && hud.locationKind === 'main' && (
-          <button
-            type="button"
-            onClick={onTogglePlacementMode}
-            aria-label="Colocar cimiento"
-            className={`h-9 rounded-lg px-2.5 text-[11px] font-bold flex items-center gap-1 border ${
-              hud.placingFoundation
-                ? 'bg-[#065f46] text-[#d1fae5] border-[#34d399]'
-                : 'bg-[#151c26]/92 text-[#fde68a] border-[#d6b370]/35'
-            }`}
-          >
-            <Hammer className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{hud.foundationCost}g</span>
-          </button>
-        )}
-
-        {hud.phase === 'day' && hud.locationKind === 'main' && (
-          <button
-            type="button"
-            data-testid="touch-wall-mode-btn"
-            onClick={onWallButton}
-            aria-label={hud.wall.exists ? 'Abrir el menú de la muralla' : 'Construir la muralla'}
-            className={`h-9 rounded-lg px-2.5 text-[11px] font-bold flex items-center gap-1 border ${
-              hud.wallDraft || hud.wall.menuOpen
-                ? 'bg-[#065f46] text-[#d1fae5] border-[#34d399]'
-                : 'bg-[#151c26]/92 text-[#fde68a] border-[#d6b370]/35'
-            }`}
-          >
-            <Castle className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Muralla</span>
-          </button>
-        )}
+        <BuildButton hud={hud} touchMode onTogglePlacementMode={onTogglePlacementMode} onWallButton={onWallButton} />
 
         <button
           type="button"
-          onClick={onToggleMissions}
-          aria-label="Abrir Ejército y Misiones"
+          onClick={onToggleArmy}
+          aria-label="Abrir Ejército"
           className="h-9 rounded-lg bg-[#151c26]/92 border border-white/15 px-2.5 text-[11px] font-bold text-[#93c5fd] flex items-center gap-1"
         >
-          <ScrollText className="w-3.5 h-3.5" aria-hidden="true" />
+          <Users className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Ejército</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenArmory}
+          aria-label="Abrir Armería"
+          className="h-9 rounded-lg bg-[#151c26]/92 border border-[#d6b370]/35 px-2.5 text-[11px] font-bold text-[#fde68a] flex items-center gap-1"
+        >
+          <Anvil className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Armería</span>
         </button>
 
         {hud.phase === 'day' && hud.locationKind === 'main' && (
           <button
             type="button"
-            onClick={onStartNight}
-            aria-label="Iniciar la Noche"
-            className="goh-btn-primary h-9 rounded-lg px-2.5 text-[11px] font-extrabold flex items-center gap-1"
+            onClick={onOpenBattleMenu}
+            aria-label={missionPending ? 'Batalla: falta la misión de hoy' : 'Preparar la batalla'}
+            className={`h-9 rounded-lg px-2.5 text-[11px] font-extrabold flex items-center gap-1 ${
+              missionPending ? 'goh-btn-secondary opacity-70' : 'goh-btn-primary'
+            }`}
           >
-            <Bell className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Noche</span>
+            {missionPending ? (
+              <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+            ) : (
+              <Bell className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+            <span>Batalla</span>
+          </button>
+        )}
+
+        {hud.phase === 'day' && hud.locationKind === 'main' && hud.assault?.open && (
+          <button
+            type="button"
+            data-testid="touch-assault-btn"
+            onClick={onOpenAssaultMenu}
+            aria-label="Atacar la fortaleza enemiga"
+            className="h-9 rounded-lg bg-[#991b1b] border border-[#f87171]/70 px-2.5 text-[11px] font-extrabold text-white flex items-center gap-1"
+          >
+            <Swords className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Fortaleza</span>
           </button>
         )}
       </div>
@@ -278,9 +284,9 @@ export function TouchControls({
       <div className="flex items-end justify-between gap-2">
         {/* LEFT: Virtual Movement Joystick */}
         <div className="flex flex-col items-center gap-1 pointer-events-auto shrink-0">
-          {hud.placingFoundation && (
+          {(hud.placingFoundation || drawingWall) && (
             <span className="rounded bg-[#0e131b]/90 border border-[#34d399]/50 px-2 py-0.5 text-[10px] font-bold text-[#6ee7b7]">
-              Mover Cimiento
+              {drawingWall ? 'Mover vista' : 'Mover Cimiento'}
             </span>
           )}
           <div
@@ -335,7 +341,7 @@ export function TouchControls({
         </div>
 
         {/* RIGHT: Ergonomic Thumb Action Arc (Attack + Special + Dash + Commander) */}
-        <div className="relative w-[132px] h-[120px] sm:w-[116px] sm:h-[104px] pointer-events-auto shrink-0">
+        <div className={`${drawingWall ? 'hidden' : 'relative'} w-[132px] h-[120px] sm:w-[116px] sm:h-[104px] pointer-events-auto shrink-0`}>
           {/* Special Skill (Top-Left of arc) — immediate multi-touch pointerdown */}
           <button
             type="button"

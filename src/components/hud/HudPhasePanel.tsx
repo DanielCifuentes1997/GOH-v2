@@ -1,70 +1,55 @@
-import {
-  BookOpen,
-  FastForward,
-  Moon,
-  Music,
-  Pause,
-  Sun,
-  Volume2,
-  VolumeX,
-} from 'lucide-react';
+import { BookOpen, Eye, FastForward, Moon, Mountain, Pause, Sun } from 'lucide-react';
 import { getControlKeyLabels } from '../../game/rules';
 import type { GameHUDProps } from './hudProps';
 
-type HudPhasePanelProps = Pick<
-  GameHUDProps,
-  | 'hud'
-  | 'touchMode'
-  | 'onToggleSpeed'
-  | 'onToggleAutoAttack'
-  | 'onTogglePause'
-  | 'onToggleMute'
-  | 'onToggleMusic'
-  | 'onOpenCodex'
->;
+type HudPhasePanelProps = Pick<GameHUDProps, 'hud' | 'touchMode' | 'onToggleSpeed' | 'onToggleView' | 'onTogglePause' | 'onOpenCodex'>;
 
-// Panel superior central: día o noche, velocidad y sonido, oleada que viene, barra del jefe y avisos.
-export function HudPhasePanel({
-  hud,
-  touchMode,
-  onToggleSpeed,
-  onToggleAutoAttack,
-  onTogglePause,
-  onToggleMute,
-  onToggleMusic,
-  onOpenCodex,
-}: HudPhasePanelProps) {
+// Panel superior central: el día o la batalla, la barra del jefe o del asedio y un solo aviso a la vez.
+export function HudPhasePanel({ hud, touchMode, onToggleSpeed, onToggleView, onTogglePause, onOpenCodex }: HudPhasePanelProps) {
+  const fb = hud.finalBattle;
   const kl = getControlKeyLabels(hud.controlScheme);
-  const bossPct = Math.max(0, Math.min(100, (hud.bossHp / Math.max(1, hud.bossMaxHp)) * 100));
+  // Desde que se abre la fortaleza ya no hay límite de días.
+  const dayLimit = hud.isInfinite || hud.assault?.open ? '' : ` de ${hud.totalNights}`;
+  const buttonClass = `${touchMode ? 'h-7 min-w-7' : 'h-8 min-w-8'} rounded-md bg-[#1c232e] hover:bg-[#273040] text-[#e2d8c5] flex items-center justify-center gap-1 px-1.5 cursor-pointer`;
+  // Con un jefe en pantalla solo se muestran los avisos sobre él.
+  const banner = !hud.bossActive || fb || /FASE|JEFE/i.test(hud.bannerMessage ?? '') ? hud.bannerMessage : null;
 
   return (
-    <div className="flex flex-col items-center gap-1.5 sm:gap-2 w-full sm:w-auto max-w-[560px] order-1 sm:order-2">
-      <div className="goh-panel-soft pointer-events-auto rounded-xl px-2.5 py-1.5 sm:px-4 sm:py-2 w-full sm:w-auto flex items-center justify-between sm:justify-center gap-2 sm:gap-3">
-        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-          {hud.phase === 'night' ? (
+    <div className="flex flex-col items-center gap-2 min-w-0 max-w-[460px]">
+      <div className={`goh-panel-soft pointer-events-auto rounded-xl flex items-center gap-3 ${touchMode ? 'px-2 py-1' : 'pl-5 pr-2 py-1.5'}`}>
+        <span
+          data-testid="day-label"
+          className={`font-display font-bold tracking-wide text-[#fbf5e8] whitespace-nowrap flex items-center gap-2 ${touchMode ? 'text-xs' : 'text-base'}`}
+        >
+          {hud.phase === 'night' && hud.battleAtNight ? (
             <Moon className="w-4 h-4 text-[#93c5fd] shrink-0" aria-hidden="true" />
           ) : (
             <Sun className="w-4 h-4 text-[#facc15] shrink-0" aria-hidden="true" />
           )}
-          <span className="font-display text-xs sm:text-base font-bold tracking-wide text-[#fbf5e8] whitespace-nowrap truncate">
-            {hud.phase === 'day' ? (
-              <>
-                DÍA {hud.night}
-                {hud.isInfinite ? '' : `/${hud.totalNights}`}
-                {!touchMode && <span className="hidden sm:inline"> — Prepárate</span>}
-              </>
-            ) : hud.phase === 'dawn' ? (
-              `AMANECER ${hud.night}`
-            ) : (
-              <>
-                NOCHE {hud.night}
-                {hud.isInfinite ? '' : `/${hud.totalNights}`} · {hud.enemiesRemaining}
-              </>
-            )}
-          </span>
-        </div>
+          {hud.phase === 'day'
+            ? `Día ${hud.night}${dayLimit}`
+            : hud.phase === 'dawn'
+              ? 'Amanece'
+              : `${fb ? 'Batalla final' : `Batalla ${hud.night}${dayLimit}`} · quedan ${hud.enemiesRemaining}`}
+        </span>
 
-        <div className="flex items-center gap-1 sm:gap-1.5 pl-2 border-l border-white/12 shrink-0">
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            tabIndex={-1}
+            data-testid="view-btn"
+            data-close={hud.view.close ? 'true' : 'false'}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              onToggleView();
+            }}
+            aria-label={hud.view.close ? 'Volver a la vista de arriba' : 'Ver de cerca, detrás del héroe o por sus ojos'}
+            title={`${hud.view.close ? 'Volver a la vista de arriba' : 'Ver de cerca'} [${kl.view}]`}
+            className={`${buttonClass} text-xs font-semibold whitespace-nowrap ${hud.view.close ? 'text-[#fde047]' : ''}`}
+          >
+            {hud.view.close ? <Mountain className="w-3.5 h-3.5" aria-hidden="true" /> : <Eye className="w-3.5 h-3.5" aria-hidden="true" />}
+            {touchMode ? null : `${hud.view.close ? 'Desde arriba' : 'De cerca'} [${kl.view}]`}
+          </button>
           <button
             type="button"
             tabIndex={-1}
@@ -73,36 +58,12 @@ export function HudPhasePanel({
               onToggleSpeed();
             }}
             aria-label={`Velocidad ${hud.gameSpeed}x`}
-            className={`h-7 sm:h-8 px-1.5 sm:px-2 rounded-md text-xs font-mono-num font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap ${
-              hud.gameSpeed === 2
-                ? 'bg-[#c88d2c] text-[#161108]'
-                : 'bg-[#1c232e] text-[#e2d8c5] hover:bg-[#273040]'
-            }`}
+            title={`Velocidad del juego [${kl.speed}]`}
+            className={`${buttonClass} font-mono-num text-xs font-bold ${hud.gameSpeed === 2 ? 'text-[#fde047]' : ''}`}
           >
             <FastForward className="w-3.5 h-3.5" aria-hidden="true" />
-            {hud.gameSpeed}x
+            {hud.gameSpeed}x{!touchMode && hud.view.active ? ` [${kl.speed}]` : ''}
           </button>
-
-          {!touchMode && (
-            <button
-              type="button"
-              tabIndex={-1}
-              onClick={(e) => {
-                e.currentTarget.blur();
-                onToggleAutoAttack();
-              }}
-              aria-label={hud.autoAttack ? 'Desactivar auto-ataque' : 'Activar auto-ataque'}
-              title="Auto-ataque inteligente"
-              className={`hidden sm:inline-flex items-center h-8 px-2 rounded-md text-[11px] font-semibold cursor-pointer whitespace-nowrap ${
-                hud.autoAttack
-                  ? 'bg-[#1f4d36] text-[#86efac] border border-[#4ade80]/35'
-                  : 'bg-[#1c232e] text-[#94a3b8]'
-              }`}
-            >
-              Auto
-            </button>
-          )}
-
           <button
             type="button"
             tabIndex={-1}
@@ -111,16 +72,12 @@ export function HudPhasePanel({
               e.currentTarget.blur();
               onOpenCodex();
             }}
-            aria-label="Abrir Guía Rápida y Códice (Tecla G)"
-            title="Guía Rápida y Códice (Tecla G)"
-            className={`rounded-md bg-[#231d14] hover:bg-[#32291c] border border-[#d6b370]/35 text-[#fde68a] text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${
-              touchMode ? 'h-7 w-7' : 'h-7 sm:h-8 px-2'
-            }`}
+            aria-label="Abrir la guía (tecla G)"
+            title="Guía [G]"
+            className={buttonClass}
           >
-            <BookOpen className="w-3.5 h-3.5 text-[#f0c76e]" aria-hidden="true" />
-            {!touchMode && <span className="hidden sm:inline">[G] Guía</span>}
+            <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
-
           <button
             type="button"
             tabIndex={-1}
@@ -129,129 +86,82 @@ export function HudPhasePanel({
               onTogglePause();
             }}
             aria-label="Pausar juego"
-            className="h-7 w-7 sm:h-8 sm:w-8 rounded-md bg-[#1c232e] hover:bg-[#273040] text-[#e2d8c5] flex items-center justify-center cursor-pointer"
+            title="Pausa, sonido y opciones [Esc]"
+            className={buttonClass}
           >
-            <Pause className="w-3.5 h-3.5" />
-          </button>
-
-          <button
-            type="button"
-            tabIndex={-1}
-            data-testid="toggle-music-btn"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              onToggleMusic();
-            }}
-            aria-label={hud.musicMuted ? 'Activar música' : 'Silenciar música'}
-            title={hud.musicMuted ? 'Activar música adaptativa' : 'Silenciar música adaptativa'}
-            className={`hidden sm:flex h-8 w-8 rounded-md items-center justify-center cursor-pointer ${
-              hud.musicMuted
-                ? 'bg-[#2a181b] text-[#f87171]'
-                : 'bg-[#1c232e] hover:bg-[#273040] text-[#f0c76e]'
-            }`}
-          >
-            <Music className="w-3.5 h-3.5" />
-          </button>
-
-          <button
-            type="button"
-            tabIndex={-1}
-            onClick={(e) => {
-              e.currentTarget.blur();
-              onToggleMute();
-            }}
-            aria-label={hud.muted ? `Activar sonido (Tecla ${kl.mute})` : `Silenciar sonido (Tecla ${kl.mute})`}
-            className="h-7 w-7 sm:h-8 sm:w-8 rounded-md bg-[#1c232e] hover:bg-[#273040] text-[#e2d8c5] flex items-center justify-center cursor-pointer"
-          >
-            {hud.muted ? <VolumeX className="w-3.5 h-3.5 text-[#f87171]" /> : <Volume2 className="w-3.5 h-3.5" />}
+            <Pause className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      {/* Incoming Night Wave Preview — ONLY shown on desktop while in safe village (Tier 0) & no Boss active! */}
-      {!touchMode &&
-        hud.phase === 'day' &&
-        hud.incomingSummary.length > 0 &&
-        hud.locationKind === 'main' &&
-        hud.dangerZone.tier === 0 &&
-        !hud.bossActive && (
-          <div className="hidden sm:flex flex-col items-center gap-1">
-            <div className="rounded-md bg-[#0e131b]/88 border border-[#d6b370]/22 px-3 py-1 text-[11px] text-[#f3ead8] text-center flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5">
-              <span>
-                <span className="text-[#fca5a5] font-semibold">Próxima horda: </span>
-                {hud.incomingSummary.map((item, idx) => (
-                  <span key={item.type}>
-                    {idx > 0 && <span aria-hidden="true"> · </span>}
-                    <span>{item.name}</span>{' '}
-                    <span className="font-mono-num font-bold text-[#fde047]">×{item.count}</span>
-                  </span>
-                ))}
-              </span>
-              <span className="text-[#93c5fd] font-semibold">· Cofres en {hud.chestRespawnInDays}d</span>
-            </div>
+      {!touchMode && hud.view.active && !hud.view.mouseReleased && (
+        <p data-testid="alt-hint" className="goh-panel-soft rounded-md px-2.5 py-1 text-[11px] text-[#d6cbb8] whitespace-nowrap">
+          Mantén <span className="font-mono-num font-bold text-[#f0c76e]">Alt</span> para tocar los botones con el ratón
+        </p>
+      )}
 
-            {hud.adaptationNotice && (
-              <div
-                data-testid="adaptation-notice"
-                className="rounded-md bg-[#3b1510]/92 border border-[#f59e0b]/55 px-3 py-0.5 text-[11px] font-semibold text-[#fde68a] text-center"
-              >
-                Adaptación (~30%): {hud.adaptationNotice}
-              </div>
+      {fb && fb.stage !== 'won' && (
+        <div data-testid="final-battle-objective" data-stage={fb.stage} className="goh-panel w-full rounded-lg px-3.5 py-1.5">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-bold text-[#fde68a] truncate">{fb.objective}</span>
+            {fb.stage !== 'field' && (
+              <span className="font-mono-num font-bold text-white shrink-0">
+                {fb.targetHp}/{fb.targetMaxHp}
+              </span>
             )}
           </div>
-        )}
+          {fb.stage !== 'field' && <TargetBar label={fb.targetName} value={fb.targetHp} max={fb.targetMaxHp} color="bg-[#f59e0b]" />}
+        </div>
+      )}
 
-      {/* Slim 3-Phase Boss HP Bar (Only shows for Night Boss or Nearby Wild Boss <=28m!) */}
       {hud.bossActive && (
-        <div data-testid="boss-hp-bar" className="goh-panel w-full max-w-[420px] rounded-lg px-3.5 py-2">
-          <div className="flex items-center justify-between gap-2 text-xs mb-1">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="font-display font-bold tracking-wider text-[#fca5a5] truncate">
-                {hud.bossName.toUpperCase()}
-              </span>
-              <span
-                data-testid="boss-phase-badge"
-                className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider shrink-0 ${
-                  hud.bossPhase === 3
-                    ? 'bg-[#991b1b] text-[#fef08a] border border-[#f87171]/60'
-                    : hud.bossPhase === 2
-                      ? 'bg-[#78350f] text-[#fde68a] border border-[#f59e0b]/50'
-                      : 'bg-[#29171a] text-[#fca5a5] border border-[#ef4444]/35'
-                }`}
-              >
-                F{hud.bossPhase}/3{hud.bossPhase === 3 ? ' · FURIA' : ''}
-              </span>
-            </div>
-            <span className="font-mono-num font-bold text-white shrink-0">
-              {hud.bossHp}/{hud.bossMaxHp}
+        <div data-testid="boss-hp-bar" className="goh-panel w-full rounded-lg px-3.5 py-2">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-display font-bold text-[#fca5a5] truncate">{hud.bossName}</span>
+            <span data-testid="boss-phase-badge" className="shrink-0 text-[11px] font-bold text-[#fde68a]">
+              {hud.bossPhase === 3 ? 'Furia · ' : ''}Fase {hud.bossPhase} de 3
             </span>
           </div>
-          <div className="relative h-2.5 w-full rounded-sm bg-[#160b0d] border border-[#ef4444]/40 overflow-hidden">
-            <div
-              className={`h-full transition-all duration-150 ${
-                hud.bossPhase === 3 ? 'bg-[#ef4444]' : hud.bossPhase === 2 ? 'bg-[#ea580c]' : 'bg-[#dc2626]'
-              }`}
-              style={{ width: `${bossPct}%` }}
+          <div className="relative">
+            <TargetBar
+              label={hud.bossName}
+              value={hud.bossHp}
+              max={hud.bossMaxHp}
+              color={hud.bossPhase === 3 ? 'bg-[#ef4444]' : hud.bossPhase === 2 ? 'bg-[#ea580c]' : 'bg-[#dc2626]'}
             />
-            <div className="absolute inset-y-0 left-[33.3%] w-px bg-black/75 pointer-events-none" />
-            <div className="absolute inset-y-0 left-[66.6%] w-px bg-black/75 pointer-events-none" />
+            <div className="absolute inset-y-0 left-[33.3%] w-px bg-black/75" />
+            <div className="absolute inset-y-0 left-[66.6%] w-px bg-black/75" />
           </div>
         </div>
       )}
 
-      {/* Compact Single-Line Transient Notification (suppressed during boss fights unless boss-phase!) */}
-      {hud.bannerMessage &&
-        (!hud.bossActive || /FASE|JEFE/i.test(hud.bannerMessage)) && (
-          <div
-            className={`goh-panel-soft rounded-md font-semibold text-[#f7e5b7] tracking-wide text-center ${
-              touchMode
-                ? 'px-2.5 py-0.5 text-[10px] max-w-[300px] truncate'
-                : 'px-3.5 py-1 text-[11px]'
-            }`}
-          >
-            {hud.bannerMessage}
-          </div>
-        )}
+      {banner && (
+        <div
+          data-testid="hud-banner"
+          role="status"
+          className={`goh-panel-soft rounded-lg font-semibold text-[#f7e5b7] text-center text-balance leading-snug ${
+            touchMode ? 'px-2.5 py-1 text-[10px] line-clamp-2' : 'px-3.5 py-1.5 text-xs'
+          }`}
+        >
+          {banner}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TargetBar({ label, value, max, color }: { label: string; value: number; max: number; color: string }) {
+  const pct = Math.max(0, Math.min(100, (value / Math.max(1, max)) * 100));
+  return (
+    <div
+      className="mt-1 h-2 w-full rounded-sm bg-[#17120a] border border-white/15 overflow-hidden"
+      role="progressbar"
+      aria-label={label}
+      aria-valuenow={Math.round(pct)}
+      aria-valuemin={0}
+      aria-valuemax={100}
+    >
+      <div className={`h-full transition-all duration-150 ${color}`} style={{ width: `${pct}%` }} />
     </div>
   );
 }

@@ -14,6 +14,7 @@ import {
   wallSegmentMaxHp,
   wallDefenseCounts,
   wallUpgradeCost,
+  wallViewCircle,
   type WallSiteContext,
 } from './WallPlan';
 
@@ -182,4 +183,22 @@ test('la facción enemiga ve la muralla nueva y reacciona con brutos y pirómano
   assert.equal(turretsDominate.adaptation?.id, 'anti_archer', 'si dominan los arqueros, la reacción es a los arqueros');
 
   assert.equal(generateWaveDefinition('emerald', 3, false, 'normal', { farm: 2 }).adaptation, null);
+});
+
+test('la vista de la muralla cubre todos los edificios que se pueden encerrar y la muralla actual', () => {
+  const buildings = [{ x: 30, z: 5 }, { x: -22, z: 18 }, { x: 4, z: -35 }];
+  const { gate, path } = circlePath(20);
+  const { segments } = buildWallSegments(gate, path);
+  const c = wallViewCircle(1, buildings, segments);
+  for (const p of [{ x: 0, z: 0 }, ...buildings, ...segments.map((s) => s.a)]) {
+    assert.ok(Math.hypot(p.x - c.x, p.z - c.z) <= c.radius - 5, `${p.x},${p.z} queda con margen`);
+  }
+});
+
+test('un edificio al otro lado de la isla no aleja la vista de la muralla', () => {
+  const near = wallViewCircle(1, [{ x: 10, z: 0 }], []);
+  assert.deepEqual(wallViewCircle(1, [{ x: 10, z: 0 }, { x: -180, z: 90 }], []), near);
+  assert.ok(near.radius >= 24);
+  // Con más tramos permitidos, un edificio más lejano sí cuenta.
+  assert.ok(wallViewCircle(3, [{ x: 90, z: 0 }], []).radius > wallViewCircle(1, [{ x: 90, z: 0 }], []).radius);
 });

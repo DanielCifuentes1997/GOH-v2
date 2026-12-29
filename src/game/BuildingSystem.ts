@@ -6,6 +6,10 @@
 // ============================================================================
 
 import * as THREE from 'three';
+import { gapToBox } from './FinalBattle';
+import { pointAlongPath, progressAlongPath, slotPosition } from './ArmyFormation';
+import { allyCover, makeFadeable, type AllyFade } from './AllyFade';
+import { SquadGuide, squadSlots } from './SquadFormation';
 import type { AudioManager } from './AudioManager';
 import type { CombatAndFX } from './CombatAndFX';
 import { ALLY_UNITS, ALLY_UNIT_LABELS, ALLY_UNIT_ORDER, BUILDINGS, CASTLE_LEVELS } from './config';
@@ -40,6 +44,7 @@ import type {
   EnemyDamageSource,
   Phase4RuntimeModifiers,
   SaveData,
+  SquadFormation,
   SquadOrder,
   Vec2,
 } from './types';
@@ -54,7 +59,7 @@ import {
   wallRangedCap,
   type WallPost,
 } from './WallGarrison';
-import { WALL_TURRET_RANGE_BONUS } from './WallPlan';
+import { WALL_TURRET_RANGE_BONUS, isPointInsideWall } from './WallPlan';
 import { WallSystem, wallHeight } from './WallSystem';
 
 function createDefaultPhase4Mods(): Phase4RuntimeModifiers {
@@ -120,6 +125,7 @@ export interface AlliedSoldier {
   onWall: boolean;
   wallPost: WallPost | null;
   wallRally: Vec2 | null;
+  fade: AllyFade;
 }
 
 export interface FoundationSlot {
@@ -212,6 +218,21 @@ export class BuildingSystem {
   // Expedition Squad selection per unit type & real-time Tactical Order
   public squadDesiredByType: Record<AllyUnitType, number> = createEmptySquadMap();
   public squadOrder: SquadOrder = 'follow';
+  public squadFormation: SquadFormation = 'block';
+  private squadGuide = new SquadGuide();
+  // Batalla final: las tropas que no van defienden la muralla, y las que están lejos caminan por esta ruta (castillo → fortaleza).
+  public garrisonOnWall = false;
+  public marchRoute: Vec2[] | null = null;
+  // Paso obligado para entrar o salir de la fortaleza enemiga por la brecha.
+  public fortressPass: ((from: Vec2, to: Vec2) => Vec2) | null = null;
+  // Si la muralla enemiga cubre a alguien, y si ya hay una puerta caída.
+  public fortressCover: { covered: (e: ActiveEnemy, x: number, z: number) => boolean; breached: () => boolean } | null = null;
+  // En las cuevas no caben las filas: ahí siguen alrededor del héroe.
+  public ranksAllowed = true;
+  // En la vista cercana la escolta marcha detrás de la cámara, a esta distancia del héroe. Null en la de arriba.
+  public closeViewGap: number | null = null;
+  // Un puente cerca: las filas se estrechan para caber.
+  public narrowPass: ((p: Vec2) => boolean) | null = null;
   // Posiciones de los portales de la isla principal: indican por dónde vendrá el peligro antes de que aparezca.
   public wallThreatPortals: Vec2[] = [];
   private wallPlanTimer = 0;
@@ -303,9 +324,11 @@ export class BuildingSystem {
     heroPos: THREE.Vector3,
     locationKey: string,
     getGroundY: (x: number, z: number) => number,
+    heroYaw = 0,
   ): void {
     this.squadOrder = order;
     if (order !== 'wall') this.releaseWallDefenders();
+    if (order === 'hold') this.squadGuide.face(heroYaw);
     this.wallPlanTimer = 0;
     if (order === 'hold') {
       const gy = getGroundY(heroPos.x, heroPos.z);
@@ -620,13 +643,14 @@ export class BuildingSystem {
     }
   }
 
-  // Rehace las tropas del edificio con la plantilla de su nivel. Las tropas vivas se conservan siempre, aunque
+  // Rehace las tropas del edificio con la plantilla de su nivel. Las tropas vivas se conservan siempre y siguen donde están, aunque
   // falten suministros; las que faltan solo se crean si hay suministros libres. Devuelve true si faltaron.
   private refreshArmyUnits(slot: FoundationSlot): boolean {
-    const aliveTypes = slot.soldiers.filter((s) => s.alive).map((s) => s.unitType);
+    const survivors = slot.soldiers.filter((s) => s.alive);
+    const aliveTypes = survivors.map((s) => s.unitType);
     const currentUsage = aliveTypes.reduce((acc, t) => acc + getAllyUnitStatsForLevel(t, slot.level).supplyCost, 0);
     for (const s of slot.soldiers) {
-      this.soldiersRoot.remove(s.mesh);
+      this.removeSoldierModel(s);
     }
     slot.soldiers = [];
     if (!slot.buildingType || !isArmyBuilding(slot.buildingType) || slot.destroyed || slot.level <= 0) {
@@ -681,8 +705,16 @@ export class BuildingSystem {
       const sz = slot.pos.z + Math.cos(outAngle) * 3.6 + perpZ * spread;
       const sy = groundHeightAt(sx, sz, this.biomeId);
 
+      const k = survivors.findIndex((s) => s.unitType === unitType);
+      const before = k >= 0 ? survivors.splice(k, 1)[0] : null;
+
       const mesh = createAllyUnitModel(unitType, slot.level);
       mesh.position.set(sx, sy, sz);
+      if (before) {
+        mesh.position.copy(before.pos);
+        mesh.rotation.y = before.mesh.rotation.y;
+        mesh.visible = before.mesh.visible;
+      }
       this.soldiersRoot.add(mesh);
 
       slot.soldiers.push({
@@ -691,7 +723,7 @@ export class BuildingSystem {
         level: slot.level,
         homeFoundationId: slot.id,
         homePos: new THREE.Vector3(sx, sy, sz),
-        pos: new THREE.Vector3(sx, sy, sz),
+        pos: before ? before.pos.clone() : new THREE.Vector3(sx, sy, sz),
         hp: unitStats.maxHp,
         maxHp: unitStats.maxHp,
         damage: unitStats.damage,
@@ -708,11 +740,12 @@ export class BuildingSystem {
         alive: true,
         mesh,
         patrolAngle: i * 1.8,
-        locationKey: 'main',
-        isExpedition: false,
-        onWall: false,
-        wallPost: null,
-        wallRally: null,
+        locationKey: before?.locationKey ?? 'main',
+        isExpedition: before?.isExpedition ?? false,
+        onWall: before?.onWall ?? false,
+        wallPost: before?.wallPost ?? null,
+        wallRally: before?.wallRally ?? null,
+        fade: makeFadeable(mesh),
       });
     });
 
@@ -728,6 +761,15 @@ export class BuildingSystem {
       }
     }
     return out;
+  }
+
+  // La tropa que se atraviesa frente a la cámara cercana se deshace en puntos.
+  public fadeCoveringTroops(dt: number, camera: THREE.Vector3 | null, hero: THREE.Vector3): void {
+    for (const s of this.getAllAliveSoldiers()) {
+      const goal = camera && s.mesh.visible ? allyCover(camera, hero, s.pos) : 0;
+      const now = THREE.MathUtils.damp(s.fade.uniform.value, goal, 14, dt);
+      s.fade.uniform.value = Math.abs(now - goal) < 0.01 ? goal : now;
+    }
   }
 
   public getExpeditionSoldiers(): AlliedSoldier[] {
@@ -781,12 +823,9 @@ export class BuildingSystem {
     const alive = this.getAllAliveSoldiers();
     for (const type of ALLY_UNIT_ORDER) {
       const ofType = alive.filter((s) => s.unitType === type);
-      // Prioritize keeping troops already in the current location at the front
-      ofType.sort((a, b) => {
-        const aHere = a.locationKey === currentLocationKey ? 0 : 1;
-        const bHere = b.locationKey === currentLocationKey ? 0 : 1;
-        return aHere - bHere;
-      });
+      // Primero las que están en este lugar y, entre ellas, las que ya iban en la escolta
+      const rank = (s: AlliedSoldier) => (s.locationKey === currentLocationKey ? 0 : 2) + (s.isExpedition ? 0 : 1);
+      ofType.sort((a, b) => rank(a) - rank(b));
       if (this.squadDesiredByType[type] > ofType.length) {
         this.squadDesiredByType[type] = ofType.length;
       }
@@ -891,7 +930,7 @@ export class BuildingSystem {
       this.root.remove(f.hitProxy);
       if (f.model) this.root.remove(f.model);
       for (const s of f.soldiers) {
-        this.soldiersRoot.remove(s.mesh);
+        this.removeSoldierModel(s);
       }
     }
     this.foundations = [];
@@ -900,7 +939,7 @@ export class BuildingSystem {
 
     // 2. Rebuild Castle at exact saved level & HP
     this.castleLevel = Math.max(1, Math.min(3, castleLevel));
-    this.castleMaxHp = CASTLE_LEVELS[this.castleLevel - 1].maxHp;
+    this.castleMaxHp = CASTLE_LEVELS[this.castleLevel - 1].maxHp + this.phase4Mods.castleHpBonus;
     this.castleHp = Math.max(1, Math.min(this.castleMaxHp, castleHp));
     this.root.remove(this.castleModel);
     this.castleModel = createCastleModel(this.castleLevel, this.torches);
@@ -957,7 +996,7 @@ export class BuildingSystem {
       // Remove troops if an army building was lost
       if (slot.soldiers.length > 0) {
         for (const s of slot.soldiers) {
-          this.soldiersRoot.remove(s.mesh);
+          this.removeSoldierModel(s);
         }
         slot.soldiers = [];
         this.syncExpeditionFlags();
@@ -1161,7 +1200,7 @@ export class BuildingSystem {
     const mainEnemies = enemies.filter((e) => e.alive && e.locationKey === 'main');
     const localEnemies = enemies.filter((e) => e.alive && e.locationKey === currentLocationKey);
     const wallDefense =
-      this.squadOrder === 'wall' && currentLocationKey === 'main' && !isSailing && this.wall.hasWall();
+      (this.squadOrder === 'wall' || this.garrisonOnWall) && currentLocationKey === 'main' && !isSailing && this.wall.hasWall();
     if (wallDefense) this.planWallDefense(dt, mainEnemies, combat);
 
     // Torreones de la muralla: disparan como las torres, con más alcance por la altura.
@@ -1203,6 +1242,20 @@ export class BuildingSystem {
     }
 
     let globalExpIdx = 0;
+    const marchers = this.getExpeditionSoldiers().filter((s) => s.locationKey === currentLocationKey);
+    const holding = this.squadOrder === 'hold' && this.holdAnchor !== null && this.holdLocationKey === currentLocationKey;
+    // De cerca también forman las escoltas pequeñas: en círculo alrededor del héroe taparían la vista.
+    const behindCamera = !holding ? this.closeViewGap : null;
+    const inRanks = (marchers.length >= 4 && this.ranksAllowed) || behindCamera !== null;
+    const rankGuide = holding && this.holdAnchor ? this.squadGuide.at(this.holdAnchor) : this.squadGuide.follow(heroPos);
+    const rankSlots = inRanks
+      ? squadSlots(
+          marchers,
+          this.squadFormation,
+          !this.ranksAllowed || (currentLocationKey === 'main' && Boolean(this.narrowPass?.(heroPos))),
+          behindCamera ?? undefined,
+        )
+      : null;
 
     // Update each foundation & built structure
     for (const f of this.foundations) {
@@ -1343,9 +1396,11 @@ export class BuildingSystem {
             const enemyFwdZ = Math.cos(target.rig.root.rotation.y);
             // If attacker is hitting from enemy's side or rear (attack vector aligns with enemy facing), it's a flank!
             const flankDot = (attackDirX / adLen) * enemyFwdX + (attackDirZ / adLen) * enemyFwdZ;
-            const isFlanking = !sol.isRanged && flankDot > 0.25;
+            const isFlanking = !sol.isRanged && !target.box && flankDot > 0.25;
 
-            const tac = computeTacticalDamageModifier(sol.unitType, target.type, isFlanking);
+            const tac = target.box
+              ? { multiplier: 1, counterBonus: false, flankingBonus: false }
+              : computeTacticalDamageModifier(sol.unitType, target.type, isFlanking);
             const extraFlank = isFlanking ? 1 + this.phase4Mods.flankBonusExtra : 1;
             const classBoost =
               sol.unitType === 'archer' || sol.unitType === 'crossbowman'
@@ -1443,7 +1498,7 @@ export class BuildingSystem {
             }
           };
 
-          if (wallDefense && sol.locationKey === 'main') {
+          if (wallDefense && sol.locationKey === 'main' && this.defendsWall(sol)) {
             sol.mesh.visible = true;
             this.updateWallDefender(sol, dt, elapsed, mainEnemies, getGroundY, clampPos, performUnitAttack);
             continue;
@@ -1460,12 +1515,11 @@ export class BuildingSystem {
             // 1. RETREAT [J]: Disengage immediately, ignore enemies, sprint tightly to Hero!
             if (order === 'retreat') {
               const angle = globalExpIdx * 1.35;
-              const way = this.wallWaypoint(
-                sol.pos,
-                heroPos.x + Math.cos(angle) * 2.5,
-                heroPos.z + Math.sin(angle) * 2.5,
-                currentLocationKey,
-              );
+              const slot = behindCamera !== null ? rankSlots?.get(sol.id) : undefined;
+              const post = slot
+                ? slotPosition(rankGuide, slot)
+                : { x: heroPos.x + Math.cos(angle) * 2.5, z: heroPos.z + Math.sin(angle) * 2.5 };
+              const way = this.wallWaypoint(sol.pos, post.x, post.z, currentLocationKey);
               const dx = way.x - sol.pos.x;
               const dz = way.z - sol.pos.z;
               const dist = Math.hypot(dx, dz);
@@ -1494,8 +1548,10 @@ export class BuildingSystem {
                 : heroPos;
 
             let target: ActiveEnemy | null = null;
-            let bestDist =
-              order === 'charge'
+            const pitched = this.marchRoute !== null && currentLocationKey === 'main';
+            let bestDist = pitched
+              ? 34
+              : order === 'charge'
                 ? sol.isRanged
                   ? 38
                   : 34
@@ -1507,15 +1563,28 @@ export class BuildingSystem {
                     ? 21
                     : 16;
 
+            const breached = pitched && Boolean(this.fortressCover?.breached());
             for (const e of localEnemies) {
               if (!e.alive) continue;
-              if (!sol.isRanged && e.isFlying) continue;
-              const dAnchor = Math.hypot(e.pos.x - anchorPos.x, e.pos.z - anchorPos.z);
-              if (order === 'hold' && dAnchor > (sol.isRanged ? 21 : 12.5)) continue;
+              if (!sol.isRanged && (e.isFlying || e.onBattlement)) continue;
+              // Con una brecha abierta las otras puertas ya no importan: van por el castillo.
+              if (breached && e.structure === 'gate') continue;
+              if (pitched && !breached && this.fortressCover?.covered(e, sol.pos.x, sol.pos.z)) continue;
+              const dAnchor = e.box
+                ? gapToBox(e.box, e.pos, anchorPos.x, anchorPos.z).gap
+                : Math.hypot(e.pos.x - anchorPos.x, e.pos.z - anchorPos.z);
+              if (order === 'hold' && dAnchor > (pitched ? 24 : sol.isRanged ? 21 : 12.5)) continue;
+              // Con 50 tropas, ir todas contra el enemigo más cercano al héroe las amontona: cada una pelea con el suyo.
+              if (pitched && order !== 'hold' && dAnchor > (order === 'charge' ? 38 : 26)) continue;
+              // La puerta y el castillo quedan para cuando no hay enemigos cerca.
               const scoreDist =
-                order === 'charge'
-                  ? Math.min(dAnchor, Math.hypot(e.pos.x - sol.pos.x, e.pos.z - sol.pos.z))
-                  : dAnchor;
+                (pitched
+                  ? e.box
+                    ? gapToBox(e.box, e.pos, sol.pos.x, sol.pos.z).gap
+                    : Math.hypot(e.pos.x - sol.pos.x, e.pos.z - sol.pos.z)
+                  : order === 'charge'
+                    ? Math.min(dAnchor, Math.hypot(e.pos.x - sol.pos.x, e.pos.z - sol.pos.z))
+                    : dAnchor) + (e.box ? 6 : 0);
               if (scoreDist < bestDist) {
                 bestDist = scoreDist;
                 target = e;
@@ -1523,15 +1592,19 @@ export class BuildingSystem {
             }
 
             if (target) {
-              const dx = target.pos.x - sol.pos.x;
-              const dz = target.pos.z - sol.pos.z;
+              // Contra una puerta o un castillo cuenta la distancia a la pared, no al centro.
+              const face = target.box ? gapToBox(target.box, target.pos, sol.pos.x, sol.pos.z) : null;
+              const dx = (face?.x ?? target.pos.x) - sol.pos.x;
+              const dz = (face?.z ?? target.pos.z) - sol.pos.z;
               const dist = Math.hypot(dx, dz);
               sol.mesh.rotation.y = Math.atan2(dx, dz);
-              const stopDist = sol.attackRange + target.radius * 0.55;
+              const stopDist = sol.attackRange + (target.box ? 1.4 : target.radius * 0.55);
               const moveMult = order === 'charge' ? 1.18 : 1.0;
-              if (dist > stopDist) {
-                const step = Math.min(dist - stopDist * 0.85, sol.speed * moveMult * dt);
-                const way = this.wallWaypoint(sol.pos, target.pos.x, target.pos.z, currentLocationKey);
+              // Con la muralla en medio no basta estar cerca: hay que entrar por la brecha.
+              const blocked = pitched && Boolean(this.fortressCover?.covered(target, sol.pos.x, sol.pos.z));
+              if (dist > stopDist || blocked) {
+                const step = Math.min(blocked ? Infinity : dist - stopDist * 0.85, sol.speed * moveMult * dt);
+                const way = this.wallWaypoint(sol.pos, face?.x ?? target.pos.x, face?.z ?? target.pos.z, currentLocationKey);
                 const wx = way.x - sol.pos.x;
                 const wz = way.z - sol.pos.z;
                 const wd = Math.hypot(wx, wz) || 1;
@@ -1553,18 +1626,18 @@ export class BuildingSystem {
               } else if (sol.attackCooldown <= 0) {
                 performUnitAttack(target);
               }
+              if (pitched) this.keepApart(sol, marchers, dt, getGroundY, clampPos);
             } else {
               // Hold neat formation around Hero (follow/charge) or around 3D Hold Banner (hold)
               const ring = Math.floor((globalExpIdx - 1) / 6);
               const angle = globalExpIdx * 1.12 + ring * 0.6;
               const baseR = order === 'hold' ? (sol.isRanged ? 2.4 : 3.4) : sol.isRanged ? 5.0 : 3.4;
               const desiredRadius = baseR + ring * 1.6;
-              const way = this.wallWaypoint(
-                sol.pos,
-                anchorPos.x + Math.cos(angle) * desiredRadius,
-                anchorPos.z + Math.sin(angle) * desiredRadius,
-                currentLocationKey,
-              );
+              const slot = rankSlots?.get(sol.id);
+              const post = slot
+                ? slotPosition(rankGuide, slot)
+                : { x: anchorPos.x + Math.cos(angle) * desiredRadius, z: anchorPos.z + Math.sin(angle) * desiredRadius };
+              const way = this.wallWaypoint(sol.pos, post.x, post.z, currentLocationKey);
               const dx = way.x - sol.pos.x;
               const dz = way.z - sol.pos.z;
               const dist = Math.hypot(dx, dz);
@@ -1580,6 +1653,7 @@ export class BuildingSystem {
                 sol.pos.y = getGroundY(sol.pos.x, sol.pos.z);
                 sol.mesh.position.set(sol.pos.x, sol.pos.y + Math.abs(Math.sin(elapsed * 10.5)) * 0.12, sol.pos.z);
               } else {
+                if (slot) sol.mesh.rotation.y = Math.atan2(rankGuide.dx, rankGuide.dz);
                 sol.pos.y = getGroundY(sol.pos.x, sol.pos.z);
                 sol.mesh.position.copy(sol.pos);
               }
@@ -1642,7 +1716,7 @@ export class BuildingSystem {
 
   // Reparte a las tropas de la isla principal: las de distancia a los puestos del adarve y el resto tras la puerta.
   private planWallDefense(dt: number, mainEnemies: ActiveEnemy[], combat: CombatAndFX): void {
-    const troops = this.getAllAliveSoldiers().filter((s) => s.locationKey === 'main');
+    const troops = this.getAllAliveSoldiers().filter((s) => s.locationKey === 'main' && this.defendsWall(s));
     const segments = this.wall.segments;
 
     // Si cae el tramo de una tropa, baja herida con la mitad de la vida que tenía.
@@ -1667,7 +1741,7 @@ export class BuildingSystem {
     const blocked = new Set<number>();
     for (const t of this.wall.turrets) if (t.segmentIndex !== null) blocked.add(t.segmentIndex);
     const threat = threatPoint(
-      mainEnemies.map((e) => ({ x: e.pos.x, z: e.pos.z })),
+      mainEnemies.filter((e) => !e.structure).map((e) => ({ x: e.pos.x, z: e.pos.z })),
       this.wallThreatPortals,
     );
     const free = planWallPosts(segments, blocked, threat, Math.min(wallRangedCap(this.wall.level), climbers.length));
@@ -1774,7 +1848,7 @@ export class BuildingSystem {
     getGroundY: (x: number, z: number) => number,
     clampPos: (x: number, z: number, pad: number) => Vec2,
   ): boolean {
-    const dest = nextStepAcrossWall(sol.pos, goal, this.wall.segments);
+    const dest = this.farStep(sol.pos, goal) ?? nextStepAcrossWall(sol.pos, goal, this.wall.segments);
     const dx = dest.x - sol.pos.x;
     const dz = dest.z - sol.pos.z;
     const dist = Math.hypot(dx, dz);
@@ -1807,8 +1881,69 @@ export class BuildingSystem {
 
   // Punto al que camina una tropa para llegar a (x, z) sin quedarse pegada a la muralla.
   private wallWaypoint(from: THREE.Vector3, x: number, z: number, locationKey: string): Vec2 {
-    if (locationKey !== 'main' || !this.wall.hasWall()) return { x, z };
-    return nextStepAcrossWall(from, { x, z }, this.wall.segments);
+    if (locationKey !== 'main') return { x, z };
+    const goal = this.farStep(from, { x, z }) ?? (this.fortressPass ? this.fortressPass(from, { x, z }) : { x, z });
+    if (!this.wall.hasWall()) return goal;
+    return nextStepAcrossWall(from, goal, this.wall.segments);
+  }
+
+  // Tramos largos de la batalla final: por la ruta, para no quedarse contra el agua, la lava o la fortaleza.
+  private farStep(from: Vec2, goal: Vec2): Vec2 | null {
+    const route = this.marchRoute;
+    if (!route || Math.hypot(goal.x - from.x, goal.z - from.z) < 60) return null;
+    const here = progressAlongPath(route, from.x, from.z);
+    const there = progressAlongPath(route, goal.x, goal.z);
+    if (Math.abs(there - here) < 30) return null;
+    // Al salir, la meta es el primer punto del camino que ya está fuera de la muralla propia: así buscan la puerta.
+    const walls = this.wall.hasWall() ? this.wall.segments : null;
+    const goingOut = walls !== null && !isPointInsideWall(goal, walls);
+    const clear = (s: number) => {
+      let at = pointAlongPath(route, s);
+      for (let k = s; goingOut && walls && k < there && isPointInsideWall(at, walls); ) {
+        k += 4;
+        at = pointAlongPath(route, k + 4);
+      }
+      return { x: at.x, z: at.z };
+    };
+    if (walls && goingOut && isPointInsideWall(from, walls)) return clear(here);
+    const near = clear(here);
+    if (Math.hypot(near.x - from.x, near.z - from.z) > 14) return near;
+    const next = clear(here + Math.sign(there - here) * 9);
+    return { x: next.x, z: next.z };
+  }
+
+  // En plena batalla cada tropa guarda su espacio en vez de encimarse con las demás.
+  private keepApart(
+    sol: AlliedSoldier,
+    others: AlliedSoldier[],
+    dt: number,
+    getGroundY: (x: number, z: number) => number,
+    clampPos: (x: number, z: number, pad: number) => Vec2,
+  ): void {
+    let px = 0;
+    let pz = 0;
+    for (const o of others) {
+      if (o === sol || !o.alive) continue;
+      const dx = sol.pos.x - o.pos.x;
+      const dz = sol.pos.z - o.pos.z;
+      const d = Math.hypot(dx, dz);
+      if (d >= 1.6) continue;
+      // Si están en el mismo punto exacto, cada una sale por su lado.
+      const a = sol.patrolAngle;
+      px += (d > 0.01 ? dx / d : Math.cos(a)) * (1.6 - d);
+      pz += (d > 0.01 ? dz / d : Math.sin(a)) * (1.6 - d);
+    }
+    const push = Math.hypot(px, pz);
+    if (push < 0.05) return;
+    const step = Math.min(push, 4 * dt);
+    const p = clampPos(sol.pos.x + (px / push) * step, sol.pos.z + (pz / push) * step, 0.65);
+    sol.pos.set(p.x, getGroundY(p.x, p.z), p.z);
+    sol.mesh.position.x = p.x;
+    sol.mesh.position.z = p.z;
+  }
+
+  private defendsWall(sol: AlliedSoldier): boolean {
+    return this.squadOrder === 'wall' || !sol.isExpedition;
   }
 
   // Baja del adarve al pie de su puesto, por dentro.
@@ -1823,6 +1958,7 @@ export class BuildingSystem {
 
   private releaseWallDefenders(): void {
     for (const s of this.getAllAliveSoldiers()) {
+      if (this.garrisonOnWall && !s.isExpedition) continue;
       this.dismountWall(s);
       s.wallPost = null;
       s.wallRally = null;
@@ -1994,6 +2130,12 @@ export class BuildingSystem {
       }
     }
     return best;
+  }
+
+  // Libera la geometría de la tropa que se va; los materiales comparten programa y se dejan.
+  private removeSoldierModel(s: AlliedSoldier): void {
+    this.soldiersRoot.remove(s.mesh);
+    s.mesh.traverse((obj) => (obj as THREE.Mesh).geometry?.dispose());
   }
 
   public dispose(): void {
