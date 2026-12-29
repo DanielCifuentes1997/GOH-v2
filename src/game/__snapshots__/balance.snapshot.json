@@ -12,13 +12,12 @@
         "enemyDamageMult": 1.25,
         "enemySpeedMult": 1.04,
         "killGoldMult": 0.72,
-        "crownRewardMult": 1,
         "dawnRepairRatio": 0.35
       },
       "hard": {
         "id": "hard",
         "name": "Difícil",
-        "description": "Oro muy escaso, enemigos temibles y mejoras costosas. Solo para estrategas que dominen ejército, cuevas e islas. +40% Coronas.",
+        "description": "Oro muy escaso, enemigos temibles y mejoras costosas. Solo para estrategas que dominen ejército, cuevas e islas.",
         "startingGoldMult": 0.78,
         "buildingCostMult": 1.22,
         "foundationCost": 16,
@@ -26,7 +25,6 @@
         "enemyDamageMult": 1.5,
         "enemySpeedMult": 1.14,
         "killGoldMult": 0.55,
-        "crownRewardMult": 1.4,
         "dawnRepairRatio": 0.2
       }
     },
@@ -720,7 +718,7 @@
         "category": "defense",
         "shortRole": "Ralentiza 45% en área",
         "description": "Lanza cristales gélidos que dañan y frenan un 45% a los enemigos cercanos.",
-        "requiresUnlock": "iceTower",
+        "missionReward": true,
         "levels": [
           {
             "cost": 46,
@@ -1154,7 +1152,7 @@
         "specialRadius": 8.6
       }
     },
-    "permanentUpgrades": {
+    "upgrades": {
       "vitality": {
         "id": "vitality",
         "name": "Vitalidad del Héroe",
@@ -1181,19 +1179,6 @@
           175
         ]
       },
-      "treasury": {
-        "id": "treasury",
-        "name": "Tesoro Real",
-        "description": "Comienza cada partida con una reserva táctica adicional de oro.",
-        "maxLevel": 5,
-        "costs": [
-          34,
-          64,
-          100,
-          145,
-          195
-        ]
-      },
       "siege": {
         "id": "siege",
         "name": "Ingeniería de Asedio",
@@ -1205,15 +1190,6 @@
           115,
           165,
           220
-        ]
-      },
-      "iceTower": {
-        "id": "iceTower",
-        "name": "Torre de Hielo",
-        "description": "Desbloquea la construcción de la Torre de Hielo en todos los biomas.",
-        "maxLevel": 1,
-        "costs": [
-          55
         ]
       }
     },
@@ -1500,25 +1476,13 @@
       }
     },
     "defaultSave": {
-      "version": 3,
-      "crowns": 10,
+      "version": 4,
       "weaponsUnlocked": {
         "sword": true,
         "bow": false,
         "staff": false
       },
-      "weaponLevels": {
-        "sword": 1,
-        "bow": 1,
-        "staff": 1
-      },
-      "upgrades": {
-        "vitality": 0,
-        "boots": 0,
-        "treasury": 0,
-        "siege": 0,
-        "iceTower": 0
-      },
+      "buildingsUnlocked": [],
       "biomesUnlocked": {
         "emerald": true,
         "fjord": true,
@@ -1535,10 +1499,10 @@
       "settings": {
         "muted": false,
         "autoAttack": true,
-        "closeView": false,
         "difficulty": "normal",
         "commanderId": "aldric",
-        "controlScheme": "wasd"
+        "controlScheme": "wasd",
+        "closeView": false
       }
     },
     "missions": [
@@ -1550,8 +1514,7 @@
         "locationLabel": "Frontera · Oeste",
         "targetKind": "chest",
         "targetId": "chest_0",
-        "rewardGold": 22,
-        "rewardCrowns": 6
+        "rewardGold": 22
       },
       {
         "id": "m_cave_north",
@@ -1561,8 +1524,7 @@
         "locationLabel": "Cueva · Tierras Salvajes",
         "targetKind": "cave_clear",
         "targetId": "cave_north",
-        "rewardGold": 46,
-        "rewardCrowns": 12
+        "rewardGold": 46
       },
       {
         "id": "m_main_boss_chest",
@@ -1572,8 +1534,7 @@
         "locationLabel": "Dominios Oscuros · Sureste",
         "targetKind": "chest",
         "targetId": "chest_5",
-        "rewardGold": 72,
-        "rewardCrowns": 18
+        "rewardGold": 72
       },
       {
         "id": "m_island_smuggler",
@@ -1583,8 +1544,7 @@
         "locationLabel": "Barco · Isla del Contrabandista",
         "targetKind": "island_clear",
         "targetId": "island_smuggler",
-        "rewardGold": 80,
-        "rewardCrowns": 20
+        "rewardGold": 80
       },
       {
         "id": "m_cave_deep",
@@ -1594,8 +1554,7 @@
         "locationLabel": "Cueva · Fosa Profunda",
         "targetKind": "cave_clear",
         "targetId": "cave_east",
-        "rewardGold": 90,
-        "rewardCrowns": 24
+        "rewardGold": 90
       },
       {
         "id": "m_dark_citadel",
@@ -1605,8 +1564,7 @@
         "locationLabel": "Dominios Oscuros · Noroeste",
         "targetKind": "chest",
         "targetId": "chest_6",
-        "rewardGold": 110,
-        "rewardCrowns": 28
+        "rewardGold": 110
       },
       {
         "id": "m_cave_abyss",
@@ -1616,8 +1574,7 @@
         "locationLabel": "Cueva · Dominios Oscuros",
         "targetKind": "cave_clear",
         "targetId": "cave_abyss",
-        "rewardGold": 125,
-        "rewardCrowns": 32
+        "rewardGold": 125
       },
       {
         "id": "m_island_relic",
@@ -1627,8 +1584,7 @@
         "locationLabel": "Barco · Isla de la Reliquia",
         "targetKind": "island_clear",
         "targetId": "island_relic",
-        "rewardGold": 140,
-        "rewardCrowns": 36
+        "rewardGold": 140
       }
     ],
     "commanders": {
@@ -2022,9 +1978,8 @@
           {
             "id": "claim_treasure_map",
             "label": "Confiscar alijo enemigo",
-            "effectSummary": "+34 Oro · +4 Coronas",
-            "goldDelta": 34,
-            "crownsDelta": 4
+            "effectSummary": "+40 Oro",
+            "goldDelta": 40
           },
           {
             "id": "ambush_vanguard",
@@ -2072,10 +2027,9 @@
           {
             "id": "muster_volunteers",
             "label": "Alistar voluntarios",
-            "effectSummary": "+2 Suministros · +14% Daño de Tropas · +3 Coronas",
+            "effectSummary": "+2 Suministros · +14% Daño de Tropas",
             "suppliesDelta": 2,
-            "allyDamageBonus": 0.14,
-            "crownsDelta": 3
+            "allyDamageBonus": 0.14
           }
         ]
       }
@@ -2101,7 +2055,6 @@
             "z": 76
           },
           "chestGold": 17,
-          "chestCrowns": 3,
           "chestTier": "normal",
           "resourceNodes": [
             {
@@ -2163,7 +2116,6 @@
             "z": -99
           },
           "chestGold": 30,
-          "chestCrowns": 5,
           "chestTier": "hard",
           "resourceNodes": [
             {
@@ -2233,7 +2185,6 @@
             "z": -296
           },
           "chestGold": 49,
-          "chestCrowns": 8,
           "chestTier": "epic",
           "resourceNodes": [
             {
@@ -2303,7 +2254,6 @@
             "z": -84
           },
           "chestGold": 71,
-          "chestCrowns": 10,
           "chestTier": "epic",
           "resourceNodes": [
             {
@@ -2381,7 +2331,6 @@
             "z": -167
           },
           "chestGold": 51,
-          "chestCrowns": 12,
           "chestTier": "epic",
           "resourceNodes": [
             {
@@ -2451,7 +2400,6 @@
             "z": -356
           },
           "chestGold": 180,
-          "chestCrowns": 24,
           "chestTier": "boss",
           "resourceNodes": [
             {
@@ -2522,7 +2470,6 @@
             "z": -246
           },
           "chestGold": 269,
-          "chestCrowns": 32,
           "chestTier": "boss",
           "resourceNodes": [
             {
@@ -2601,7 +2548,6 @@
             "z": 56
           },
           "chestGold": 36,
-          "chestCrowns": 5,
           "chestTier": "hard",
           "resourceNodes": [
             {
@@ -2671,7 +2617,6 @@
             "z": -169
           },
           "chestGold": 36,
-          "chestCrowns": 5,
           "chestTier": "hard",
           "resourceNodes": [
             {
@@ -2741,7 +2686,6 @@
             "z": -286
           },
           "chestGold": 49,
-          "chestCrowns": 8,
           "chestTier": "epic",
           "resourceNodes": [
             {
@@ -2819,7 +2763,6 @@
                 "z": -172.77401644078856
               },
               "gold": 66,
-              "crowns": 14,
               "tier": "epic",
               "label": "Cofre de la Galería del Eco"
             },
@@ -2830,7 +2773,6 @@
                 "z": -196.92466257663835
               },
               "gold": 66,
-              "crowns": 14,
               "tier": "epic",
               "label": "Cofre tras la Cascada"
             },
@@ -2841,7 +2783,6 @@
                 "z": -303.7306067752091
               },
               "gold": 187,
-              "crowns": 40,
               "tier": "boss",
               "label": "Tesoro del Corazón de la Gruta"
             }
@@ -3227,7 +3168,6 @@
                 "z": -12.37842786414415
               },
               "gold": 26,
-              "crowns": 6,
               "tier": "hard",
               "label": "Cofre del Fondo del Cenote"
             },
@@ -3238,7 +3178,6 @@
                 "z": -117.58060299264993
               },
               "gold": 37,
-              "crowns": 9,
               "tier": "epic",
               "label": "Cofre de las Estalactitas"
             },
@@ -3249,7 +3188,6 @@
                 "z": -225.17353024042586
               },
               "gold": 81,
-              "crowns": 19,
               "tier": "boss",
               "label": "Tesoro del Lago Subterráneo"
             }
@@ -3540,7 +3478,6 @@
                 "z": -62.58272108807708
               },
               "gold": 48,
-              "crowns": 10,
               "tier": "epic",
               "label": "Cofre del Osario"
             },
@@ -3551,7 +3488,6 @@
                 "z": -119
               },
               "gold": 59,
-              "crowns": 13,
               "tier": "epic",
               "label": "Cofre del Salón de los Guardianes"
             },
@@ -3562,7 +3498,6 @@
                 "z": -234.42826577765473
               },
               "gold": 134,
-              "crowns": 28,
               "tier": "boss",
               "label": "Corona del Soberano Oscuro"
             }
@@ -3883,7 +3818,6 @@
                 "z": 24
               },
               "gold": 33,
-              "crowns": 7,
               "tier": "hard",
               "label": "Botín de la Cala"
             },
@@ -3894,7 +3828,6 @@
                 "z": -46
               },
               "gold": 48,
-              "crowns": 10,
               "tier": "epic",
               "label": "Cofre del Vigía"
             },
@@ -3905,7 +3838,6 @@
                 "z": 42
               },
               "gold": 62,
-              "crowns": 14,
               "tier": "epic",
               "label": "Arca del Polvorín"
             },
@@ -3916,7 +3848,6 @@
                 "z": 10
               },
               "gold": 72,
-              "crowns": 16,
               "tier": "epic",
               "label": "Fortín de los Bucaneros"
             },
@@ -3927,7 +3858,6 @@
                 "z": -34
               },
               "gold": 133,
-              "crowns": 28,
               "tier": "boss",
               "label": "Tesoro del Capitán Coloso"
             }
@@ -4137,7 +4067,6 @@
                     "z": -6
                   },
                   "gold": 52,
-                  "crowns": 10,
                   "tier": "epic",
                   "label": "Cofre del Galeón"
                 },
@@ -4148,7 +4077,6 @@
                     "z": -26
                   },
                   "gold": 135,
-                  "crowns": 24,
                   "tier": "boss",
                   "label": "Cofre del Kráken de Piedra"
                 }
@@ -4241,7 +4169,6 @@
                     "z": -4
                   },
                   "gold": 76,
-                  "crowns": 12,
                   "tier": "epic",
                   "label": "Bóveda de Plata"
                 },
@@ -4252,7 +4179,6 @@
                     "z": -29
                   },
                   "gold": 201,
-                  "crowns": 30,
                   "tier": "boss",
                   "label": "Tesoro Perdido del Almirante"
                 }
@@ -4361,7 +4287,6 @@
                 "z": 32
               },
               "gold": 65,
-              "crowns": 13,
               "tier": "epic",
               "label": "Relicario del Alba"
             },
@@ -4372,7 +4297,6 @@
                 "z": -48
               },
               "gold": 83,
-              "crowns": 17,
               "tier": "epic",
               "label": "Cámara del Centinela"
             },
@@ -4383,7 +4307,6 @@
                 "z": 42
               },
               "gold": 99,
-              "crowns": 19,
               "tier": "epic",
               "label": "Altar de Guerra"
             },
@@ -4394,7 +4317,6 @@
                 "z": 58
               },
               "gold": 109,
-              "crowns": 21,
               "tier": "epic",
               "label": "Pabellón del Guardián"
             },
@@ -4405,7 +4327,6 @@
                 "z": -24
               },
               "gold": 218,
-              "crowns": 40,
               "tier": "boss",
               "label": "Cofre Supremo de la Reliquia"
             }
@@ -4624,7 +4545,6 @@
                     "z": -4
                   },
                   "gold": 79,
-                  "crowns": 15,
                   "tier": "epic",
                   "label": "Urna de los Reyes"
                 },
@@ -4635,7 +4555,6 @@
                     "z": -29
                   },
                   "gold": 189,
-                  "crowns": 34,
                   "tier": "boss",
                   "label": "Trono de Obsidiana"
                 }
@@ -4728,7 +4647,6 @@
                     "z": -4
                   },
                   "gold": 94,
-                  "crowns": 17,
                   "tier": "epic",
                   "label": "Cámara del Dragón"
                 },
@@ -4739,7 +4657,6 @@
                     "z": -4
                   },
                   "gold": 94,
-                  "crowns": 17,
                   "tier": "epic",
                   "label": "Altar de Estrellas"
                 },
@@ -4750,7 +4667,6 @@
                     "z": -33
                   },
                   "gold": 239,
-                  "crowns": 46,
                   "tier": "boss",
                   "label": "Tesoro Mítico del Abismo"
                 }
@@ -5004,7 +4920,6 @@
             "z": 41
           },
           "chestGold": 29,
-          "chestCrowns": 3,
           "chestTier": "normal",
           "resourceNodes": [
             {
@@ -5066,7 +4981,6 @@
             "z": -84
           },
           "chestGold": 43,
-          "chestCrowns": 5,
           "chestTier": "hard",
           "resourceNodes": [
             {
@@ -5136,7 +5050,6 @@
             "z": -41
           },
           "chestGold": 55,
-          "chestCrowns": 8,
           "chestTier": "epic",
           "resourceNodes": [
             {
@@ -5206,7 +5119,6 @@
             "z": -289
           },
           "chestGold": 81,
-          "chestCrowns": 10,
           "chestTier": "epic",
           "resourceNodes": [
             {
@@ -5284,7 +5196,6 @@
             "z": -187
           },
           "chestGold": 59,
-          "chestCrowns": 12,
           "chestTier": "epic",
           "resourceNodes": [
             {
@@ -5354,7 +5265,6 @@
             "z": -411
           },
           "chestGold": 256,
-          "chestCrowns": 24,
           "chestTier": "boss",
           "resourceNodes": [
             {
@@ -5425,7 +5335,6 @@
             "z": -421
           },
           "chestGold": 379,
-          "chestCrowns": 32,
           "chestTier": "boss",
           "resourceNodes": [
             {
@@ -5504,7 +5413,6 @@
             "z": -104
           },
           "chestGold": 51,
-          "chestCrowns": 5,
           "chestTier": "hard",
           "resourceNodes": [
             {
@@ -5574,7 +5482,6 @@
             "z": -306
           },
           "chestGold": 55,
-          "chestCrowns": 8,
           "chestTier": "epic",
           "resourceNodes": [
             {
@@ -5644,7 +5551,6 @@
             "z": -262
           },
           "chestGold": 59,
-          "chestCrowns": 12,
           "chestTier": "epic",
           "resourceNodes": [
             {
@@ -5714,7 +5620,6 @@
             "z": -247
           },
           "chestGold": 59,
-          "chestCrowns": 12,
           "chestTier": "epic",
           "resourceNodes": [
             {
@@ -5792,7 +5697,6 @@
                 "z": -15.688290377282508
               },
               "gold": 37,
-              "crowns": 6,
               "tier": "hard",
               "label": "Cofre de la Boca del Acantilado"
             },
@@ -5803,7 +5707,6 @@
                 "z": -105.80089420470536
               },
               "gold": 53,
-              "crowns": 9,
               "tier": "epic",
               "label": "Cofre de las Columnas de Hielo"
             },
@@ -5814,7 +5717,6 @@
                 "z": -204.06110341754035
               },
               "gold": 116,
-              "crowns": 19,
               "tier": "boss",
               "label": "Tesoro de la Gruta de la Marea"
             }
@@ -6079,7 +5981,6 @@
                 "z": -55.12928494679007
               },
               "gold": 65,
-              "crowns": 10,
               "tier": "epic",
               "label": "Cofre de la Cámara de Escarcha"
             },
@@ -6090,7 +5991,6 @@
                 "z": -129
               },
               "gold": 78,
-              "crowns": 13,
               "tier": "epic",
               "label": "Cofre de los Puentes de Hielo"
             },
@@ -6101,7 +6001,6 @@
                 "z": -236.5540436613902
               },
               "gold": 179,
-              "crowns": 28,
               "tier": "boss",
               "label": "Tesoro del Fondo Azul"
             }
@@ -6399,7 +6298,6 @@
                 "z": -97.06931836384118
               },
               "gold": 76,
-              "crowns": 14,
               "tier": "epic",
               "label": "Cofre del Túnel Azul"
             },
@@ -6410,7 +6308,6 @@
                 "z": -113.34985554534505
               },
               "gold": 76,
-              "crowns": 14,
               "tier": "epic",
               "label": "Cofre de los Cristales"
             },
@@ -6421,7 +6318,6 @@
                 "z": -220.83985515590828
               },
               "gold": 216,
-              "crowns": 40,
               "tier": "boss",
               "label": "Tesoro del Corazón del Hielo"
             }
@@ -6733,7 +6629,6 @@
                 "z": -159
               },
               "gold": 76,
-              "crowns": 14,
               "tier": "epic",
               "label": "Cofre de las Forjas"
             },
@@ -6744,7 +6639,6 @@
                 "z": -168.2
               },
               "gold": 76,
-              "crowns": 14,
               "tier": "epic",
               "label": "Cofre del Depósito de Hierro"
             },
@@ -6755,7 +6649,6 @@
                 "z": -275.4320796347341
               },
               "gold": 216,
-              "crowns": 40,
               "tier": "boss",
               "label": "Tesoro del Capataz"
             }
@@ -7100,7 +6993,6 @@
                 "z": 24
               },
               "gold": 43,
-              "crowns": 7,
               "tier": "hard",
               "label": "Botín de la Cala"
             },
@@ -7111,7 +7003,6 @@
                 "z": -46
               },
               "gold": 64,
-              "crowns": 10,
               "tier": "epic",
               "label": "Cofre del Vigía"
             },
@@ -7122,7 +7013,6 @@
                 "z": 42
               },
               "gold": 82,
-              "crowns": 14,
               "tier": "epic",
               "label": "Arca del Polvorín"
             },
@@ -7133,7 +7023,6 @@
                 "z": 10
               },
               "gold": 96,
-              "crowns": 16,
               "tier": "epic",
               "label": "Fortín de los Bucaneros"
             },
@@ -7144,7 +7033,6 @@
                 "z": -34
               },
               "gold": 177,
-              "crowns": 28,
               "tier": "boss",
               "label": "Tesoro del Capitán Coloso"
             }
@@ -7354,7 +7242,6 @@
                     "z": -6
                   },
                   "gold": 74,
-                  "crowns": 10,
                   "tier": "epic",
                   "label": "Cofre del Galeón"
                 },
@@ -7365,7 +7252,6 @@
                     "z": -26
                   },
                   "gold": 191,
-                  "crowns": 24,
                   "tier": "boss",
                   "label": "Cofre del Kráken de Piedra"
                 }
@@ -7458,7 +7344,6 @@
                     "z": -4
                   },
                   "gold": 106,
-                  "crowns": 12,
                   "tier": "epic",
                   "label": "Bóveda de Plata"
                 },
@@ -7469,7 +7354,6 @@
                     "z": -29
                   },
                   "gold": 278,
-                  "crowns": 30,
                   "tier": "boss",
                   "label": "Tesoro Perdido del Almirante"
                 }
@@ -7582,7 +7466,6 @@
                 "z": 32
               },
               "gold": 74,
-              "crowns": 13,
               "tier": "epic",
               "label": "Relicario del Alba"
             },
@@ -7593,7 +7476,6 @@
                 "z": -48
               },
               "gold": 95,
-              "crowns": 17,
               "tier": "epic",
               "label": "Cámara del Centinela"
             },
@@ -7604,7 +7486,6 @@
                 "z": 42
               },
               "gold": 114,
-              "crowns": 19,
               "tier": "epic",
               "label": "Altar de Guerra"
             },
@@ -7615,7 +7496,6 @@
                 "z": 58
               },
               "gold": 126,
-              "crowns": 21,
               "tier": "epic",
               "label": "Pabellón del Guardián"
             },
@@ -7626,7 +7506,6 @@
                 "z": -24
               },
               "gold": 250,
-              "crowns": 40,
               "tier": "boss",
               "label": "Cofre Supremo de la Reliquia"
             }
@@ -7845,7 +7724,6 @@
                     "z": -4
                   },
                   "gold": 91,
-                  "crowns": 15,
                   "tier": "epic",
                   "label": "Urna de los Reyes"
                 },
@@ -7856,7 +7734,6 @@
                     "z": -29
                   },
                   "gold": 217,
-                  "crowns": 34,
                   "tier": "boss",
                   "label": "Trono de Obsidiana"
                 }
@@ -7949,7 +7826,6 @@
                     "z": -4
                   },
                   "gold": 108,
-                  "crowns": 17,
                   "tier": "epic",
                   "label": "Cámara del Dragón"
                 },
@@ -7960,7 +7836,6 @@
                     "z": -4
                   },
                   "gold": 108,
-                  "crowns": 17,
                   "tier": "epic",
                   "label": "Altar de Estrellas"
                 },
@@ -7971,7 +7846,6 @@
                     "z": -33
                   },
                   "gold": 275,
-                  "crowns": 46,
                   "tier": "boss",
                   "label": "Tesoro Mítico del Abismo"
                 }
@@ -8249,7 +8123,6 @@
             "z": 16
           },
           "chestGold": 23,
-          "chestCrowns": 3,
           "chestTier": "normal",
           "resourceNodes": [
             {
@@ -8311,7 +8184,6 @@
             "z": 31
           },
           "chestGold": 38,
-          "chestCrowns": 5,
           "chestTier": "hard",
           "resourceNodes": [
             {
@@ -8381,7 +8253,6 @@
             "z": -66
           },
           "chestGold": 64,
-          "chestCrowns": 8,
           "chestTier": "epic",
           "resourceNodes": [
             {
@@ -8451,7 +8322,6 @@
             "z": -59
           },
           "chestGold": 92,
-          "chestCrowns": 10,
           "chestTier": "epic",
           "resourceNodes": [
             {
@@ -8529,7 +8399,6 @@
             "z": -207
           },
           "chestGold": 67,
-          "chestCrowns": 12,
           "chestTier": "epic",
           "resourceNodes": [
             {
@@ -8599,7 +8468,6 @@
             "z": -449
           },
           "chestGold": 356,
-          "chestCrowns": 24,
           "chestTier": "boss",
           "resourceNodes": [
             {
@@ -8670,7 +8538,6 @@
             "z": -461
           },
           "chestGold": 428,
-          "chestCrowns": 32,
           "chestTier": "boss",
           "resourceNodes": [
             {
@@ -8749,7 +8616,6 @@
             "z": -254
           },
           "chestGold": 45,
-          "chestCrowns": 5,
           "chestTier": "hard",
           "resourceNodes": [
             {
@@ -8819,7 +8685,6 @@
             "z": -341
           },
           "chestGold": 64,
-          "chestCrowns": 8,
           "chestTier": "epic",
           "resourceNodes": [
             {
@@ -8889,7 +8754,6 @@
             "z": -322
           },
           "chestGold": 67,
-          "chestCrowns": 12,
           "chestTier": "epic",
           "resourceNodes": [
             {
@@ -8959,7 +8823,6 @@
             "z": -261
           },
           "chestGold": 64,
-          "chestCrowns": 8,
           "chestTier": "epic",
           "resourceNodes": [
             {
@@ -9029,7 +8892,6 @@
             "z": -249
           },
           "chestGold": 92,
-          "chestCrowns": 10,
           "chestTier": "epic",
           "resourceNodes": [
             {
@@ -9107,7 +8969,6 @@
             "z": -320
           },
           "chestGold": 67,
-          "chestCrowns": 12,
           "chestTier": "epic",
           "resourceNodes": [
             {
@@ -9185,7 +9046,6 @@
                 "z": -16.151441945219112
               },
               "gold": 48,
-              "crowns": 6,
               "tier": "hard",
               "label": "Cofre de los Vapores"
             },
@@ -9196,7 +9056,6 @@
                 "z": -102.87183232764023
               },
               "gold": 68,
-              "crowns": 9,
               "tier": "epic",
               "label": "Cofre de los Cristales de Azufre"
             },
@@ -9207,7 +9066,6 @@
                 "z": -204.405459294038
               },
               "gold": 149,
-              "crowns": 19,
               "tier": "boss",
               "label": "Tesoro de la Caldera de Vapor"
             }
@@ -9472,7 +9330,6 @@
                 "z": -53.18574919412958
               },
               "gold": 73,
-              "crowns": 10,
               "tier": "epic",
               "label": "Cofre de la Burbuja de Basalto"
             },
@@ -9483,7 +9340,6 @@
                 "z": -129
               },
               "gold": 89,
-              "crowns": 13,
               "tier": "epic",
               "label": "Cofre del Tubo Largo"
             },
@@ -9494,7 +9350,6 @@
                 "z": -237.5540436613902
               },
               "gold": 202,
-              "crowns": 28,
               "tier": "boss",
               "label": "Tesoro de la Cámara del Tubo"
             }
@@ -9792,7 +9647,6 @@
                 "z": -97.06931836384118
               },
               "gold": 86,
-              "crowns": 14,
               "tier": "epic",
               "label": "Cofre del Tubo del Río"
             },
@@ -9803,7 +9657,6 @@
                 "z": -113.34985554534505
               },
               "gold": 86,
-              "crowns": 14,
               "tier": "epic",
               "label": "Cofre de la Obsidiana"
             },
@@ -9814,7 +9667,6 @@
                 "z": -222.4870062728164
               },
               "gold": 244,
-              "crowns": 40,
               "tier": "boss",
               "label": "Tesoro del Río de Fuego"
             }
@@ -10147,7 +9999,6 @@
                 "z": -159
               },
               "gold": 86,
-              "crowns": 14,
               "tier": "epic",
               "label": "Cofre de las Brasas"
             },
@@ -10158,7 +10009,6 @@
                 "z": -169.3285614792586
               },
               "gold": 86,
-              "crowns": 14,
               "tier": "epic",
               "label": "Cofre de la Bolsa de Azufre"
             },
@@ -10169,7 +10019,6 @@
                 "z": -275.4320796347341
               },
               "gold": 244,
-              "crowns": 40,
               "tier": "boss",
               "label": "Tesoro del Corazón del Volcán"
             }
@@ -10536,7 +10385,6 @@
                 "z": 24
               },
               "gold": 54,
-              "crowns": 7,
               "tier": "hard",
               "label": "Botín de la Cala"
             },
@@ -10547,7 +10395,6 @@
                 "z": -46
               },
               "gold": 80,
-              "crowns": 10,
               "tier": "epic",
               "label": "Cofre del Vigía"
             },
@@ -10558,7 +10405,6 @@
                 "z": 42
               },
               "gold": 102,
-              "crowns": 14,
               "tier": "epic",
               "label": "Arca del Polvorín"
             },
@@ -10569,7 +10415,6 @@
                 "z": 10
               },
               "gold": 119,
-              "crowns": 16,
               "tier": "epic",
               "label": "Fortín de los Bucaneros"
             },
@@ -10580,7 +10425,6 @@
                 "z": -34
               },
               "gold": 220,
-              "crowns": 28,
               "tier": "boss",
               "label": "Tesoro del Capitán Coloso"
             }
@@ -10790,7 +10634,6 @@
                     "z": -6
                   },
                   "gold": 102,
-                  "crowns": 10,
                   "tier": "epic",
                   "label": "Cofre del Galeón"
                 },
@@ -10801,7 +10644,6 @@
                     "z": -26
                   },
                   "gold": 264,
-                  "crowns": 24,
                   "tier": "boss",
                   "label": "Cofre del Kráken de Piedra"
                 }
@@ -10894,7 +10736,6 @@
                     "z": -4
                   },
                   "gold": 120,
-                  "crowns": 12,
                   "tier": "epic",
                   "label": "Bóveda de Plata"
                 },
@@ -10905,7 +10746,6 @@
                     "z": -29
                   },
                   "gold": 314,
-                  "crowns": 30,
                   "tier": "boss",
                   "label": "Tesoro Perdido del Almirante"
                 }
@@ -11004,7 +10844,6 @@
                 "z": 32
               },
               "gold": 84,
-              "crowns": 13,
               "tier": "epic",
               "label": "Relicario del Alba"
             },
@@ -11015,7 +10854,6 @@
                 "z": -48
               },
               "gold": 108,
-              "crowns": 17,
               "tier": "epic",
               "label": "Cámara del Centinela"
             },
@@ -11026,7 +10864,6 @@
                 "z": 42
               },
               "gold": 129,
-              "crowns": 19,
               "tier": "epic",
               "label": "Altar de Guerra"
             },
@@ -11037,7 +10874,6 @@
                 "z": 58
               },
               "gold": 142,
-              "crowns": 21,
               "tier": "epic",
               "label": "Pabellón del Guardián"
             },
@@ -11048,7 +10884,6 @@
                 "z": -24
               },
               "gold": 283,
-              "crowns": 40,
               "tier": "boss",
               "label": "Cofre Supremo de la Reliquia"
             }
@@ -11267,7 +11102,6 @@
                     "z": -4
                   },
                   "gold": 103,
-                  "crowns": 15,
                   "tier": "epic",
                   "label": "Urna de los Reyes"
                 },
@@ -11278,7 +11112,6 @@
                     "z": -29
                   },
                   "gold": 245,
-                  "crowns": 34,
                   "tier": "boss",
                   "label": "Trono de Obsidiana"
                 }
@@ -11371,7 +11204,6 @@
                     "z": -4
                   },
                   "gold": 122,
-                  "crowns": 17,
                   "tier": "epic",
                   "label": "Cámara del Dragón"
                 },
@@ -11382,7 +11214,6 @@
                     "z": -4
                   },
                   "gold": 122,
-                  "crowns": 17,
                   "tier": "epic",
                   "label": "Altar de Estrellas"
                 },
@@ -11393,7 +11224,6 @@
                     "z": -33
                   },
                   "gold": 311,
-                  "crowns": 46,
                   "tier": "boss",
                   "label": "Tesoro Mítico del Abismo"
                 }
@@ -11510,7 +11340,6 @@
                 "z": 38
               },
               "gold": 84,
-              "crowns": 13,
               "tier": "epic",
               "label": "Cofre del Peregrino"
             },
@@ -11521,7 +11350,6 @@
                 "z": -12
               },
               "gold": 108,
-              "crowns": 17,
               "tier": "epic",
               "label": "Cámara de las Cenizas"
             },
@@ -11532,7 +11360,6 @@
                 "z": -46
               },
               "gold": 129,
-              "crowns": 19,
               "tier": "epic",
               "label": "Altar del Culto"
             },
@@ -11543,7 +11370,6 @@
                 "z": 6
               },
               "gold": 142,
-              "crowns": 21,
               "tier": "epic",
               "label": "Pabellón de Obsidiana"
             },
@@ -11554,7 +11380,6 @@
                 "z": -66
               },
               "gold": 283,
-              "crowns": 40,
               "tier": "boss",
               "label": "Cofre del Sumo Sacerdote"
             }
@@ -11773,7 +11598,6 @@
                     "z": -4
                   },
                   "gold": 103,
-                  "crowns": 15,
                   "tier": "epic",
                   "label": "Urna de Ceniza"
                 },
@@ -11784,7 +11608,6 @@
                     "z": -29
                   },
                   "gold": 245,
-                  "crowns": 34,
                   "tier": "boss",
                   "label": "Trono del Culto"
                 }
@@ -11877,7 +11700,6 @@
                     "z": -4
                   },
                   "gold": 122,
-                  "crowns": 17,
                   "tier": "epic",
                   "label": "Cámara del Fuego Negro"
                 },
@@ -11888,7 +11710,6 @@
                     "z": -4
                   },
                   "gold": 122,
-                  "crowns": 17,
                   "tier": "epic",
                   "label": "Altar de la Brasa"
                 },
@@ -11899,7 +11720,6 @@
                     "z": -33
                   },
                   "gold": 311,
-                  "crowns": 46,
                   "tier": "boss",
                   "label": "Tesoro del Sumo Sacerdote"
                 }
@@ -13370,7 +13190,7 @@
       ]
     }
   },
-  "permanentUpgradeCosts": {
+  "upgradeCosts": {
     "vitality": [
       28,
       55,
@@ -13387,24 +13207,12 @@
       175,
       null
     ],
-    "treasury": [
-      34,
-      64,
-      100,
-      145,
-      195,
-      null
-    ],
     "siege": [
       42,
       74,
       115,
       165,
       220,
-      null
-    ],
-    "iceTower": [
-      55,
       null
     ]
   },
@@ -13558,7 +13366,6 @@
                 "delayBetween": 1.01
               }
             ],
-            "crownReward": 6,
             "isBossNight": false,
             "adaptation": null
           },
@@ -13585,7 +13392,6 @@
                 "delayBetween": 0.9700000000000001
               }
             ],
-            "crownReward": 8,
             "isBossNight": false,
             "adaptation": null
           },
@@ -13624,7 +13430,6 @@
                 "delayBetween": 1.35
               }
             ],
-            "crownReward": 10,
             "isBossNight": false,
             "adaptation": null
           },
@@ -13663,7 +13468,6 @@
                 "delayBetween": 1.35
               }
             ],
-            "crownReward": 12,
             "isBossNight": false,
             "adaptation": null
           },
@@ -13708,7 +13512,6 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 14,
             "isBossNight": false,
             "adaptation": null
           },
@@ -13753,7 +13556,6 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 16,
             "isBossNight": false,
             "adaptation": null
           },
@@ -13804,7 +13606,6 @@
                 "delayBetween": 1
               }
             ],
-            "crownReward": 18,
             "isBossNight": false,
             "adaptation": null
           },
@@ -13855,7 +13656,6 @@
                 "delayBetween": 1
               }
             ],
-            "crownReward": 20,
             "isBossNight": false,
             "adaptation": null
           },
@@ -13906,7 +13706,6 @@
                 "delayBetween": 1
               }
             ],
-            "crownReward": 22,
             "isBossNight": false,
             "adaptation": null
           }
@@ -13935,7 +13734,6 @@
                 "delayBetween": 1.01
               }
             ],
-            "crownReward": 6,
             "isBossNight": false,
             "adaptation": null
           },
@@ -13974,7 +13772,6 @@
                 "delayBetween": 1.35
               }
             ],
-            "crownReward": 8,
             "isBossNight": false,
             "adaptation": null
           },
@@ -14019,7 +13816,6 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 10,
             "isBossNight": false,
             "adaptation": null
           },
@@ -14070,7 +13866,6 @@
                 "delayBetween": 1
               }
             ],
-            "crownReward": 12,
             "isBossNight": false,
             "adaptation": null
           },
@@ -14127,7 +13922,6 @@
                 "delayBetween": 2
               }
             ],
-            "crownReward": 28,
             "isBossNight": true,
             "adaptation": null
           },
@@ -14178,7 +13972,6 @@
                 "delayBetween": 1
               }
             ],
-            "crownReward": 16,
             "isBossNight": false,
             "adaptation": null
           },
@@ -14229,7 +14022,6 @@
                 "delayBetween": 1
               }
             ],
-            "crownReward": 18,
             "isBossNight": false,
             "adaptation": null
           },
@@ -14280,7 +14072,6 @@
                 "delayBetween": 1
               }
             ],
-            "crownReward": 20,
             "isBossNight": false,
             "adaptation": null
           },
@@ -14331,7 +14122,6 @@
                 "delayBetween": 1
               }
             ],
-            "crownReward": 22,
             "isBossNight": false,
             "adaptation": null
           },
@@ -14388,7 +14178,6 @@
                 "delayBetween": 2
               }
             ],
-            "crownReward": 38,
             "isBossNight": true,
             "adaptation": null
           }
@@ -14429,7 +14218,6 @@
                 "delayBetween": 0.95
               }
             ],
-            "crownReward": 8,
             "isBossNight": false,
             "adaptation": {
               "id": "anti_archer",
@@ -14488,7 +14276,6 @@
                 "delayBetween": 0.95
               }
             ],
-            "crownReward": 12,
             "isBossNight": false,
             "adaptation": {
               "id": "anti_archer",
@@ -14527,7 +14314,6 @@
                 "delayBetween": 1.01
               }
             ],
-            "crownReward": 8,
             "isBossNight": false,
             "adaptation": null
           },
@@ -14554,7 +14340,6 @@
                 "delayBetween": 0.9700000000000001
               }
             ],
-            "crownReward": 11,
             "isBossNight": false,
             "adaptation": null
           },
@@ -14599,7 +14384,6 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 14,
             "isBossNight": false,
             "adaptation": null
           },
@@ -14644,7 +14428,6 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 17,
             "isBossNight": false,
             "adaptation": null
           },
@@ -14689,7 +14472,6 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 20,
             "isBossNight": false,
             "adaptation": null
           },
@@ -14734,7 +14516,6 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 22,
             "isBossNight": false,
             "adaptation": null
           },
@@ -14785,7 +14566,6 @@
                 "delayBetween": 1
               }
             ],
-            "crownReward": 25,
             "isBossNight": false,
             "adaptation": null
           },
@@ -14836,7 +14616,6 @@
                 "delayBetween": 1
               }
             ],
-            "crownReward": 28,
             "isBossNight": false,
             "adaptation": null
           },
@@ -14887,7 +14666,6 @@
                 "delayBetween": 1
               }
             ],
-            "crownReward": 31,
             "isBossNight": false,
             "adaptation": null
           }
@@ -14916,7 +14694,6 @@
                 "delayBetween": 1.01
               }
             ],
-            "crownReward": 8,
             "isBossNight": false,
             "adaptation": null
           },
@@ -14961,7 +14738,6 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 11,
             "isBossNight": false,
             "adaptation": null
           },
@@ -15006,7 +14782,6 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 14,
             "isBossNight": false,
             "adaptation": null
           },
@@ -15057,7 +14832,6 @@
                 "delayBetween": 1
               }
             ],
-            "crownReward": 17,
             "isBossNight": false,
             "adaptation": null
           },
@@ -15114,7 +14888,6 @@
                 "delayBetween": 2
               }
             ],
-            "crownReward": 39,
             "isBossNight": true,
             "adaptation": null
           },
@@ -15165,7 +14938,6 @@
                 "delayBetween": 1
               }
             ],
-            "crownReward": 22,
             "isBossNight": false,
             "adaptation": null
           },
@@ -15216,7 +14988,6 @@
                 "delayBetween": 1
               }
             ],
-            "crownReward": 25,
             "isBossNight": false,
             "adaptation": null
           },
@@ -15267,7 +15038,6 @@
                 "delayBetween": 1
               }
             ],
-            "crownReward": 28,
             "isBossNight": false,
             "adaptation": null
           },
@@ -15318,7 +15088,6 @@
                 "delayBetween": 1
               }
             ],
-            "crownReward": 31,
             "isBossNight": false,
             "adaptation": null
           },
@@ -15375,7 +15144,6 @@
                 "delayBetween": 2
               }
             ],
-            "crownReward": 53,
             "isBossNight": true,
             "adaptation": null
           }
@@ -15416,7 +15184,6 @@
                 "delayBetween": 0.95
               }
             ],
-            "crownReward": 11,
             "isBossNight": false,
             "adaptation": {
               "id": "anti_archer",
@@ -15481,7 +15248,6 @@
                 "delayBetween": 0.95
               }
             ],
-            "crownReward": 17,
             "isBossNight": false,
             "adaptation": {
               "id": "anti_archer",
@@ -15522,7 +15288,6 @@
                 "delayBetween": 0.9
               }
             ],
-            "crownReward": 8,
             "isBossNight": false,
             "adaptation": null
           },
@@ -15549,7 +15314,6 @@
                 "delayBetween": 0.9
               }
             ],
-            "crownReward": 10,
             "isBossNight": false,
             "adaptation": null
           },
@@ -15588,7 +15352,6 @@
                 "delayBetween": 1.5
               }
             ],
-            "crownReward": 12,
             "isBossNight": false,
             "adaptation": null
           },
@@ -15627,7 +15390,6 @@
                 "delayBetween": 1.5
               }
             ],
-            "crownReward": 14,
             "isBossNight": false,
             "adaptation": null
           },
@@ -15672,7 +15434,6 @@
                 "delayBetween": 1.05
               }
             ],
-            "crownReward": 16,
             "isBossNight": false,
             "adaptation": null
           },
@@ -15717,7 +15478,6 @@
                 "delayBetween": 1.05
               }
             ],
-            "crownReward": 18,
             "isBossNight": false,
             "adaptation": null
           },
@@ -15762,7 +15522,6 @@
                 "delayBetween": 1.05
               }
             ],
-            "crownReward": 20,
             "isBossNight": false,
             "adaptation": null
           },
@@ -15807,7 +15566,6 @@
                 "delayBetween": 1.05
               }
             ],
-            "crownReward": 22,
             "isBossNight": false,
             "adaptation": null
           },
@@ -15852,7 +15610,6 @@
                 "delayBetween": 1.05
               }
             ],
-            "crownReward": 24,
             "isBossNight": false,
             "adaptation": null
           }
@@ -15881,7 +15638,6 @@
                 "delayBetween": 0.9
               }
             ],
-            "crownReward": 8,
             "isBossNight": false,
             "adaptation": null
           },
@@ -15920,7 +15676,6 @@
                 "delayBetween": 1.5
               }
             ],
-            "crownReward": 10,
             "isBossNight": false,
             "adaptation": null
           },
@@ -15965,7 +15720,6 @@
                 "delayBetween": 1.05
               }
             ],
-            "crownReward": 12,
             "isBossNight": false,
             "adaptation": null
           },
@@ -16010,7 +15764,6 @@
                 "delayBetween": 1.05
               }
             ],
-            "crownReward": 14,
             "isBossNight": false,
             "adaptation": null
           },
@@ -16061,7 +15814,6 @@
                 "delayBetween": 2
               }
             ],
-            "crownReward": 30,
             "isBossNight": true,
             "adaptation": null
           },
@@ -16106,7 +15858,6 @@
                 "delayBetween": 1.05
               }
             ],
-            "crownReward": 18,
             "isBossNight": false,
             "adaptation": null
           },
@@ -16151,7 +15902,6 @@
                 "delayBetween": 1.05
               }
             ],
-            "crownReward": 20,
             "isBossNight": false,
             "adaptation": null
           },
@@ -16196,7 +15946,6 @@
                 "delayBetween": 1.05
               }
             ],
-            "crownReward": 22,
             "isBossNight": false,
             "adaptation": null
           },
@@ -16241,7 +15990,6 @@
                 "delayBetween": 1.05
               }
             ],
-            "crownReward": 24,
             "isBossNight": false,
             "adaptation": null
           },
@@ -16292,7 +16040,6 @@
                 "delayBetween": 2
               }
             ],
-            "crownReward": 40,
             "isBossNight": true,
             "adaptation": null
           }
@@ -16333,7 +16080,6 @@
                 "delayBetween": 0.95
               }
             ],
-            "crownReward": 10,
             "isBossNight": false,
             "adaptation": {
               "id": "anti_archer",
@@ -16392,7 +16138,6 @@
                 "delayBetween": 0.95
               }
             ],
-            "crownReward": 14,
             "isBossNight": false,
             "adaptation": {
               "id": "anti_archer",
@@ -16431,7 +16176,6 @@
                 "delayBetween": 0.9
               }
             ],
-            "crownReward": 11,
             "isBossNight": false,
             "adaptation": null
           },
@@ -16458,7 +16202,6 @@
                 "delayBetween": 0.9
               }
             ],
-            "crownReward": 14,
             "isBossNight": false,
             "adaptation": null
           },
@@ -16497,7 +16240,6 @@
                 "delayBetween": 1.5
               }
             ],
-            "crownReward": 17,
             "isBossNight": false,
             "adaptation": null
           },
@@ -16536,7 +16278,6 @@
                 "delayBetween": 1.5
               }
             ],
-            "crownReward": 20,
             "isBossNight": false,
             "adaptation": null
           },
@@ -16581,7 +16322,6 @@
                 "delayBetween": 1.05
               }
             ],
-            "crownReward": 22,
             "isBossNight": false,
             "adaptation": null
           },
@@ -16626,7 +16366,6 @@
                 "delayBetween": 1.05
               }
             ],
-            "crownReward": 25,
             "isBossNight": false,
             "adaptation": null
           },
@@ -16671,7 +16410,6 @@
                 "delayBetween": 1.05
               }
             ],
-            "crownReward": 28,
             "isBossNight": false,
             "adaptation": null
           },
@@ -16716,7 +16454,6 @@
                 "delayBetween": 1.05
               }
             ],
-            "crownReward": 31,
             "isBossNight": false,
             "adaptation": null
           },
@@ -16761,7 +16498,6 @@
                 "delayBetween": 1.05
               }
             ],
-            "crownReward": 34,
             "isBossNight": false,
             "adaptation": null
           }
@@ -16790,7 +16526,6 @@
                 "delayBetween": 0.9
               }
             ],
-            "crownReward": 11,
             "isBossNight": false,
             "adaptation": null
           },
@@ -16829,7 +16564,6 @@
                 "delayBetween": 1.5
               }
             ],
-            "crownReward": 14,
             "isBossNight": false,
             "adaptation": null
           },
@@ -16874,7 +16608,6 @@
                 "delayBetween": 1.05
               }
             ],
-            "crownReward": 17,
             "isBossNight": false,
             "adaptation": null
           },
@@ -16919,7 +16652,6 @@
                 "delayBetween": 1.05
               }
             ],
-            "crownReward": 20,
             "isBossNight": false,
             "adaptation": null
           },
@@ -16970,7 +16702,6 @@
                 "delayBetween": 2
               }
             ],
-            "crownReward": 42,
             "isBossNight": true,
             "adaptation": null
           },
@@ -17015,7 +16746,6 @@
                 "delayBetween": 1.05
               }
             ],
-            "crownReward": 25,
             "isBossNight": false,
             "adaptation": null
           },
@@ -17060,7 +16790,6 @@
                 "delayBetween": 1.05
               }
             ],
-            "crownReward": 28,
             "isBossNight": false,
             "adaptation": null
           },
@@ -17105,7 +16834,6 @@
                 "delayBetween": 1.05
               }
             ],
-            "crownReward": 31,
             "isBossNight": false,
             "adaptation": null
           },
@@ -17150,7 +16878,6 @@
                 "delayBetween": 1.05
               }
             ],
-            "crownReward": 34,
             "isBossNight": false,
             "adaptation": null
           },
@@ -17201,7 +16928,6 @@
                 "delayBetween": 2
               }
             ],
-            "crownReward": 56,
             "isBossNight": true,
             "adaptation": null
           }
@@ -17242,7 +16968,6 @@
                 "delayBetween": 0.95
               }
             ],
-            "crownReward": 14,
             "isBossNight": false,
             "adaptation": {
               "id": "anti_archer",
@@ -17301,7 +17026,6 @@
                 "delayBetween": 0.95
               }
             ],
-            "crownReward": 20,
             "isBossNight": false,
             "adaptation": {
               "id": "anti_archer",
@@ -17342,7 +17066,6 @@
                 "delayBetween": 1.05
               }
             ],
-            "crownReward": 10,
             "isBossNight": false,
             "adaptation": null
           },
@@ -17369,7 +17092,6 @@
                 "delayBetween": 1.05
               }
             ],
-            "crownReward": 12,
             "isBossNight": false,
             "adaptation": null
           },
@@ -17408,7 +17130,6 @@
                 "delayBetween": 0.95
               }
             ],
-            "crownReward": 14,
             "isBossNight": false,
             "adaptation": null
           },
@@ -17453,7 +17174,6 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 16,
             "isBossNight": false,
             "adaptation": null
           },
@@ -17498,7 +17218,6 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 18,
             "isBossNight": false,
             "adaptation": null
           },
@@ -17543,7 +17262,6 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 20,
             "isBossNight": false,
             "adaptation": null
           },
@@ -17588,7 +17306,6 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 22,
             "isBossNight": false,
             "adaptation": null
           },
@@ -17633,7 +17350,6 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 24,
             "isBossNight": false,
             "adaptation": null
           },
@@ -17678,7 +17394,6 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 26,
             "isBossNight": false,
             "adaptation": null
           },
@@ -17723,7 +17438,6 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 28,
             "isBossNight": false,
             "adaptation": null
           }
@@ -17752,7 +17466,6 @@
                 "delayBetween": 1.05
               }
             ],
-            "crownReward": 10,
             "isBossNight": false,
             "adaptation": null
           },
@@ -17791,7 +17504,6 @@
                 "delayBetween": 0.95
               }
             ],
-            "crownReward": 12,
             "isBossNight": false,
             "adaptation": null
           },
@@ -17836,7 +17548,6 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 14,
             "isBossNight": false,
             "adaptation": null
           },
@@ -17881,7 +17592,6 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 16,
             "isBossNight": false,
             "adaptation": null
           },
@@ -17932,7 +17642,6 @@
                 "delayBetween": 2
               }
             ],
-            "crownReward": 32,
             "isBossNight": true,
             "adaptation": null
           },
@@ -17977,7 +17686,6 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 20,
             "isBossNight": false,
             "adaptation": null
           },
@@ -18022,7 +17730,6 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 22,
             "isBossNight": false,
             "adaptation": null
           },
@@ -18067,7 +17774,6 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 24,
             "isBossNight": false,
             "adaptation": null
           },
@@ -18112,7 +17818,6 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 26,
             "isBossNight": false,
             "adaptation": null
           },
@@ -18163,7 +17868,6 @@
                 "delayBetween": 2
               }
             ],
-            "crownReward": 42,
             "isBossNight": true,
             "adaptation": null
           }
@@ -18204,7 +17908,6 @@
                 "delayBetween": 0.95
               }
             ],
-            "crownReward": 12,
             "isBossNight": false,
             "adaptation": {
               "id": "anti_archer",
@@ -18269,7 +17972,6 @@
                 "delayBetween": 0.95
               }
             ],
-            "crownReward": 16,
             "isBossNight": false,
             "adaptation": {
               "id": "anti_archer",
@@ -18308,7 +18010,6 @@
                 "delayBetween": 1.05
               }
             ],
-            "crownReward": 14,
             "isBossNight": false,
             "adaptation": null
           },
@@ -18335,7 +18036,6 @@
                 "delayBetween": 1.05
               }
             ],
-            "crownReward": 17,
             "isBossNight": false,
             "adaptation": null
           },
@@ -18374,7 +18074,6 @@
                 "delayBetween": 0.95
               }
             ],
-            "crownReward": 20,
             "isBossNight": false,
             "adaptation": null
           },
@@ -18419,7 +18118,6 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 22,
             "isBossNight": false,
             "adaptation": null
           },
@@ -18464,7 +18162,6 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 25,
             "isBossNight": false,
             "adaptation": null
           },
@@ -18509,7 +18206,6 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 28,
             "isBossNight": false,
             "adaptation": null
           },
@@ -18554,7 +18250,6 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 31,
             "isBossNight": false,
             "adaptation": null
           },
@@ -18599,7 +18294,6 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 34,
             "isBossNight": false,
             "adaptation": null
           },
@@ -18644,7 +18338,6 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 36,
             "isBossNight": false,
             "adaptation": null
           },
@@ -18689,7 +18382,6 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 39,
             "isBossNight": false,
             "adaptation": null
           }
@@ -18718,7 +18410,6 @@
                 "delayBetween": 1.05
               }
             ],
-            "crownReward": 14,
             "isBossNight": false,
             "adaptation": null
           },
@@ -18757,7 +18448,6 @@
                 "delayBetween": 0.95
               }
             ],
-            "crownReward": 17,
             "isBossNight": false,
             "adaptation": null
           },
@@ -18802,7 +18492,6 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 20,
             "isBossNight": false,
             "adaptation": null
           },
@@ -18847,7 +18536,6 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 22,
             "isBossNight": false,
             "adaptation": null
           },
@@ -18898,7 +18586,6 @@
                 "delayBetween": 2
               }
             ],
-            "crownReward": 45,
             "isBossNight": true,
             "adaptation": null
           },
@@ -18943,7 +18630,6 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 28,
             "isBossNight": false,
             "adaptation": null
           },
@@ -18988,7 +18674,6 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 31,
             "isBossNight": false,
             "adaptation": null
           },
@@ -19033,7 +18718,6 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 34,
             "isBossNight": false,
             "adaptation": null
           },
@@ -19078,7 +18762,6 @@
                 "delayBetween": 1.55
               }
             ],
-            "crownReward": 36,
             "isBossNight": false,
             "adaptation": null
           },
@@ -19129,7 +18812,6 @@
                 "delayBetween": 2
               }
             ],
-            "crownReward": 59,
             "isBossNight": true,
             "adaptation": null
           }
@@ -19170,7 +18852,6 @@
                 "delayBetween": 0.95
               }
             ],
-            "crownReward": 17,
             "isBossNight": false,
             "adaptation": {
               "id": "anti_archer",
@@ -19235,7 +18916,6 @@
                 "delayBetween": 0.95
               }
             ],
-            "crownReward": 22,
             "isBossNight": false,
             "adaptation": {
               "id": "anti_archer",

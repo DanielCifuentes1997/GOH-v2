@@ -30,36 +30,36 @@ beforeEach(() => {
 
 test('las partidas guardadas con el nombre anterior se pasan a las claves nuevas', () => {
   const manager = new SaveManager();
-  const original = { ...manager.getData(), crowns: 77 };
+  const original = { ...manager.getData(), bestInfiniteNight: 77 };
   storage.removeItem('goh_save_v3');
   storage.setItem('bastion_del_alba_save_v3', JSON.stringify(original));
   storage.setItem('bastion_del_alba_active_run_v1', '{"marcador":1}');
 
   const migrated = new SaveManager();
 
-  assert.equal(migrated.getData().crowns, 77);
+  assert.equal(migrated.getData().bestInfiniteNight, 77);
   assert.equal(storage.getItem('goh_active_run_v1'), '{"marcador":1}');
   assert.equal(storage.getItem('bastion_del_alba_save_v3'), null);
   assert.equal(storage.getItem('bastion_del_alba_active_run_v1'), null);
 });
 
 test('si ya existe la clave nueva, no se sobrescribe con la anterior', () => {
-  storage.setItem('goh_save_v3', JSON.stringify({ ...new SaveManager().getData(), crowns: 5 }));
-  storage.setItem('bastion_del_alba_save_v3', JSON.stringify({ ...new SaveManager().getData(), crowns: 999 }));
+  storage.setItem('goh_save_v3', JSON.stringify({ ...new SaveManager().getData(), bestInfiniteNight: 5 }));
+  storage.setItem('bastion_del_alba_save_v3', JSON.stringify({ ...new SaveManager().getData(), bestInfiniteNight: 999 }));
 
   const manager = new SaveManager();
 
-  assert.equal(manager.getData().crowns, 5);
+  assert.equal(manager.getData().bestInfiniteNight, 5);
   assert.equal(storage.getItem('bastion_del_alba_save_v3'), null);
 });
 
 test('el progreso se guarda y se vuelve a cargar con las claves nuevas', () => {
   const manager = new SaveManager();
-  manager.addCrowns(12);
+  manager.recordInfiniteNight(12);
 
   const reloaded = new SaveManager();
 
-  assert.equal(reloaded.getData().crowns, manager.getData().crowns);
+  assert.equal(reloaded.getData().bestInfiniteNight, manager.getData().bestInfiniteNight);
   assert.ok(storage.keys().includes('goh_save_v3'));
   assert.ok(!storage.keys().some((k) => k.startsWith('bastion_')));
 });
@@ -70,18 +70,18 @@ function sampleRun(night: number, gold: number) {
 
 test('una partida dañada se recupera sola de la copia anterior', () => {
   const manager = new SaveManager();
-  manager.addCrowns(5);
-  manager.addCrowns(7);
+  manager.recordInfiniteNight(5);
+  manager.recordInfiniteNight(7);
   manager.saveActiveRun(sampleRun(2, 100));
   manager.saveActiveRun(sampleRun(3, 250));
   const full = storage.getItem('goh_active_run_v1')!;
   storage.setItem('goh_active_run_v1', full.slice(0, 40));
-  storage.setItem('goh_save_v3', '{"crowns":');
+  storage.setItem('goh_save_v3', '{"weaponsUnlocked":');
 
   const recovered = new SaveManager();
 
   assert.equal(recovered.loadActiveRun()?.night, 2);
-  assert.equal(recovered.getData().crowns, manager.getData().crowns - 7);
+  assert.equal(recovered.getData().bestInfiniteNight, 5);
   assert.equal(new SaveManager().loadActiveRun()?.night, 2, 'la recuperada no quedó guardada');
 });
 
@@ -107,7 +107,7 @@ test('borrar la partida también borra su copia, para que no vuelva a aparecer',
 });
 
 test('la partida de antes de los espacios queda en el 1 y los demás no la tocan', () => {
-  storage.setItem('goh_save_v3', JSON.stringify({ ...new SaveManager().getData(), crowns: 44 }));
+  storage.setItem('goh_save_v3', JSON.stringify({ ...new SaveManager().getData(), bestInfiniteNight: 44 }));
   storage.setItem('goh_active_run_v1', JSON.stringify(sampleRun(6, 500)));
   const manager = new SaveManager();
   assert.deepEqual(manager.listSlots().map((s) => s.empty), [false, true, true]);
@@ -115,11 +115,11 @@ test('la partida de antes de los espacios queda en el 1 y los demás no la tocan
 
   manager.setMuted(true);
   manager.useSlot(2);
-  assert.equal(manager.getData().crowns, DEFAULT_SAVE_DATA.crowns);
+  assert.equal(manager.getData().bestInfiniteNight, DEFAULT_SAVE_DATA.bestInfiniteNight);
   assert.equal(manager.getData().settings.muted, true, 'el espacio nuevo conserva los ajustes');
   assert.equal(manager.loadActiveRun(), null);
   manager.saveActiveRun(sampleRun(1, 36));
-  manager.addCrowns(3);
+  manager.recordInfiniteNight(3);
 
   const reopened = new SaveManager();
   assert.equal(reopened.getSlot(), 2);
@@ -128,12 +128,12 @@ test('la partida de antes de los espacios queda en el 1 y los demás no la tocan
   assert.deepEqual(reopened.listSlots().map((s) => s.empty), [false, true, true]);
   reopened.useSlot(1);
   assert.equal(reopened.loadActiveRun()?.night, 6);
-  assert.equal(reopened.getData().crowns, 44);
+  assert.equal(reopened.getData().bestInfiniteNight, 44);
 });
 
 test('un archivo descargado se carga igual en otro navegador', () => {
   const manager = new SaveManager();
-  manager.addCrowns(90);
+  manager.recordInfiniteNight(90);
   const run = sampleRun(5, 320);
   manager.saveActiveRun({ ...run, dawn: run });
   const file = manager.exportSlot(1, new Date(2026, 11, 29));
@@ -178,4 +178,37 @@ test('si el navegador no deja guardar, el juego lo sabe y puede avisar', () => {
   storage.setItem = setItem;
   manager.saveActiveRun(sampleRun(2, 10));
   assert.equal(manager.hasFailed(), false);
+});
+
+test('las armas compradas con coronas ya no cuentan, pero el resto del progreso se conserva', () => {
+  storage.setItem(
+    'goh_save_v3',
+    JSON.stringify({
+      version: 3,
+      crowns: 640,
+      weaponsUnlocked: { sword: true, bow: true, staff: true },
+      weaponLevels: { sword: 5, bow: 3, staff: 1 },
+      upgrades: { vitality: 5, iceTower: 1 },
+      biomesCompleted: { emerald: true },
+      bestInfiniteNight: 8,
+      settings: { commanderId: 'torvald' },
+    }),
+  );
+  const data = new SaveManager().getData();
+  assert.deepEqual(data.weaponsUnlocked, { sword: true, bow: false, staff: false });
+  assert.deepEqual(data.buildingsUnlocked, []);
+  assert.equal(data.biomesCompleted.emerald, true);
+  assert.equal(data.bestInfiniteNight, 8);
+  assert.equal(data.settings.commanderId, 'torvald');
+  assert.ok(!('crowns' in data) && !('upgrades' in data));
+});
+
+test('las armas compradas con oro y los edificios de misión siguen abiertos al volver', () => {
+  const manager = new SaveManager();
+  manager.unlockWeapon('bow');
+  manager.unlockBuilding('ice');
+  manager.unlockBuilding('ice');
+  const data = new SaveManager().getData();
+  assert.equal(data.weaponsUnlocked.bow, true);
+  assert.deepEqual(data.buildingsUnlocked, ['ice']);
 });

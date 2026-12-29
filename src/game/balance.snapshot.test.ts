@@ -19,7 +19,7 @@ import {
   ENEMIES,
   FACTIONS,
   MISSIONS,
-  PERMANENT_UPGRADES,
+  UPGRADES,
   UPGRADE_ORDER,
   WEAPONS,
   WEAPON_ORDER,
@@ -33,6 +33,7 @@ import {
   RELICS,
   WEATHERS,
 } from './phase4Data';
+import { getNextUpgradeCost, getWeaponUpgradeCost } from './Forge';
 import {
   generateWaveDefinition,
   getAllyUnitStatsForLevel,
@@ -41,9 +42,7 @@ import {
   getChestCycleScaling,
   getChestRespawnCycle,
   getFoundationCost,
-  getNextUpgradeCost,
   getWeaponDamage,
-  getWeaponUpgradeCost,
   getXpRequiredForLordLevel,
 } from './rules';
 import type { DifficultyId } from './types';
@@ -69,7 +68,7 @@ function collectBalance() {
       castleLevels: CASTLE_LEVELS,
       buildings: BUILDINGS,
       weapons: WEAPONS,
-      permanentUpgrades: PERMANENT_UPGRADES,
+      upgrades: UPGRADES,
       enemies: ENEMIES,
       defaultSave: DEFAULT_SAVE_DATA,
       missions: MISSIONS,
@@ -114,10 +113,10 @@ function collectBalance() {
       ]),
     ),
 
-    permanentUpgradeCosts: Object.fromEntries(
+    upgradeCosts: Object.fromEntries(
       UPGRADE_ORDER.map((u) => [
         u,
-        Array.from({ length: PERMANENT_UPGRADES[u].maxLevel + 1 }, (_, lvl) => getNextUpgradeCost(u, lvl)),
+        Array.from({ length: UPGRADES[u].maxLevel + 1 }, (_, lvl) => getNextUpgradeCost(u, lvl)),
       ]),
     ),
 

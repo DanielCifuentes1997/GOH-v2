@@ -1,9 +1,7 @@
 // Guardado local del progreso permanente y de la partida activa en localStorage.
 
-import { DEFAULT_SAVE_DATA, PERMANENT_UPGRADES, WEAPONS } from './config';
+import { DEFAULT_SAVE_DATA } from './config';
 import {
-  getNextUpgradeCost,
-  getWeaponUpgradeCost,
   sanitizeSaveData,
   sanitizeSavedActiveRun,
   summarizeSavedActiveRun,
@@ -11,6 +9,7 @@ import {
 import { buildSaveFile, isSaveObject, readSaveFile } from './SaveFile';
 import type {
   BiomeId,
+  BuildingType,
   CommanderId,
   ControlScheme,
   DifficultyId,
@@ -18,7 +17,6 @@ import type {
   SavedActiveRun,
   SaveSlotId,
   SaveSlotInfo,
-  UpgradeId,
   WeaponId,
 } from './types';
 
@@ -137,7 +135,7 @@ export class SaveManager {
       const progress = slot === this.slot ? this.data : this.readWithBackup(progressKey(slot), readProgress);
       const run = this.readWithBackup(runKey(slot), readRun);
       const kingdoms = progress ? Object.values(progress.biomesCompleted).filter(Boolean).length : 0;
-      const played = !!progress && (kingdoms > 0 || progress.crowns > DEFAULT_SAVE_DATA.crowns || progress.totalEnemiesDefeated > 0);
+      const played = !!progress && (kingdoms > 0 || progress.totalEnemiesDefeated > 0);
       return {
         slot,
         active: slot === this.slot,
@@ -145,7 +143,6 @@ export class SaveManager {
         run: summarizeSavedActiveRun(run),
         savedAt: run?.savedAt ?? null,
         kingdoms,
-        crowns: progress?.crowns ?? 0,
       };
     });
   }
@@ -230,12 +227,6 @@ export class SaveManager {
     return this.data;
   }
 
-  public addCrowns(amount: number): void {
-    if (amount <= 0) return;
-    this.data.crowns += Math.floor(amount);
-    this.save();
-  }
-
   public recordEnemyKill(): void {
     this.data.totalEnemiesDefeated += 1;
   }
@@ -282,38 +273,16 @@ export class SaveManager {
     this.save();
   }
 
-  public unlockOrUpgradeWeapon(weaponId: WeaponId): boolean {
-    const cfg = WEAPONS[weaponId];
-    if (!this.data.weaponsUnlocked[weaponId]) {
-      if (this.data.crowns < cfg.unlockCost) return false;
-      this.data.crowns -= cfg.unlockCost;
-      this.data.weaponsUnlocked[weaponId] = true;
-      this.data.weaponLevels[weaponId] = 1;
-      this.save();
-      return true;
-    }
-
-    const currentLv = this.data.weaponLevels[weaponId];
-    if (currentLv >= cfg.maxLevel) return false;
-    const cost = getWeaponUpgradeCost(weaponId, currentLv);
-    if (this.data.crowns < cost) return false;
-
-    this.data.crowns -= cost;
-    this.data.weaponLevels[weaponId] = currentLv + 1;
+  // Lo comprado o ganado que se conserva al empezar otra campaña.
+  public unlockWeapon(weaponId: WeaponId): void {
+    this.data.weaponsUnlocked[weaponId] = true;
     this.save();
-    return true;
   }
 
-  public buyPermanentUpgrade(upgradeId: UpgradeId): boolean {
-    const currentLv = this.data.upgrades[upgradeId];
-    const cost = getNextUpgradeCost(upgradeId, currentLv);
-    if (cost === null || currentLv >= PERMANENT_UPGRADES[upgradeId].maxLevel) return false;
-    if (this.data.crowns < cost) return false;
-
-    this.data.crowns -= cost;
-    this.data.upgrades[upgradeId] = currentLv + 1;
+  public unlockBuilding(type: BuildingType): void {
+    if (this.data.buildingsUnlocked.includes(type)) return;
+    this.data.buildingsUnlocked.push(type);
     this.save();
-    return true;
   }
 
   public loadActiveRun(): SavedActiveRun | null {
@@ -328,10 +297,4 @@ export class SaveManager {
     this.remove(runKey(this.slot));
   }
 
-  public resetProgress(): void {
-    this.clearLegacySaves();
-    this.clearActiveRun();
-    this.data = structuredClone(DEFAULT_SAVE_DATA);
-    this.save();
-  }
 }

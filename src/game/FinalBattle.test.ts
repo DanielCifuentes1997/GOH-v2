@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import * as THREE from 'three';
 import { BuildingSystem } from './BuildingSystem';
 import { BIOMES, DEFAULT_SAVE_DATA, ENEMIES, getBiomeMapLayout } from './config';
+import { createForge } from './Forge';
 import { EnemyManager, troopsInBlast, type ActiveEnemy } from './EnemyManager';
 import {
   finalStage,
@@ -64,7 +65,6 @@ test('El señor enemigo solo sale en la batalla final; el jefe del infinito sigu
     const at = (p: number) => final.groups.filter((g) => g.portalIndex === p).reduce((s, g) => s + g.count, 0);
     assert.ok(at(0) >= size(final) * 0.65, `${b}: por el centro solo van ${at(0)} de ${size(final)}`);
     assert.ok(at(1) > 0 && at(2) > 0 && Math.abs(at(1) - at(2)) <= 1, `${b}: lados ${at(1)} y ${at(2)}`);
-    assert.ok(final.crownReward > normal.crownReward);
   }
   assert.ok(generateWaveDefinition('emerald', 5, true, 'normal').isBossNight);
 });
@@ -351,7 +351,7 @@ for (const biome of BIOMES_TO_TEST) {
     const hero = new THREE.Vector3(s.f.pos.x + gates[0].x - n.x * 6, 0, s.f.pos.z + gates[0].z - n.z * 6);
     b.setSquadOrder('follow', hero, 'main', () => 0);
     const hits = new Map<string, number>();
-    const save = structuredClone(DEFAULT_SAVE_DATA);
+    const forge = createForge(DEFAULT_SAVE_DATA.weaponsUnlocked);
     const clamp = (x: number, z: number, pad: number) => {
       const p = clampToPlayableIsland(x, z, biome, pad);
       const w = resolveWallCollision(p.x, p.z, pad, b.wall.segments, true);
@@ -359,7 +359,7 @@ for (const biome of BIOMES_TO_TEST) {
     };
     let arrived = -1;
     for (let t = 0; t < 200 && !hits.has('castle'); t += 0.05) {
-      b.update(0.05, t, 'night', 1, 'main', hero, false, s.enemies.enemies, combat, audio, save, () => 0, clamp, (e) => hits.set(e.structure ?? 'otro', 1));
+      b.update(0.05, t, 'night', 1, 'main', hero, false, s.enemies.enemies, combat, audio, forge, () => 0, clamp, (e) => hits.set(e.structure ?? 'otro', 1));
       if (arrived < 0 && troops.every((q) => q.pos.distanceTo(hero) < 25)) arrived = t;
     }
     const where = troops.map((q) => `(${q.pos.x.toFixed(0)},${q.pos.z.toFixed(0)})`).join(' ');
@@ -393,9 +393,9 @@ test('En la batalla final cada tropa pelea con el enemigo que tiene cerca y guar
   const troops = b.getAllAliveSoldiers();
   troops.forEach((s, i) => (s.pos.x = (i % 3 - 1) * 9));
   const hitBy = new Map<number, number>();
-  const save = structuredClone(DEFAULT_SAVE_DATA);
+  const forge = createForge(DEFAULT_SAVE_DATA.weaponsUnlocked);
   for (let t = 0; t < 4; t += 0.05) {
-    b.update(0.05, t, 'night', 1, 'main', new THREE.Vector3(0, 0, -150), false, foes, combat, audio, save, () => 0, (x, z) => ({ x, z }), (e) => hitBy.set(e.id, (hitBy.get(e.id) ?? 0) + 1));
+    b.update(0.05, t, 'night', 1, 'main', new THREE.Vector3(0, 0, -150), false, foes, combat, audio, forge, () => 0, (x, z) => ({ x, z }), (e) => hitBy.set(e.id, (hitBy.get(e.id) ?? 0) + 1));
   }
   assert.equal(hitBy.size, 3, `solo golpean a ${hitBy.size} de 3 enemigos`);
   for (let i = 0; i < troops.length; i++) {

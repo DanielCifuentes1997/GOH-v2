@@ -95,7 +95,7 @@ function quickKeys(kl: ControlKeyLabels): Array<[string, string]> {
       `${o.follow} · ${o.charge} · ${o.hold} · ${o.retreat} · ${o.wall}`,
       'Escolta: seguir, cargar, mantener, retirada y a la muralla',
     ],
-    [`${kl.missions} · ${kl.army} · ${kl.armory}`, `Misiones [${kl.missions}] · Ejército [${kl.army}] · Armería [${kl.armory}]`],
+    [`${kl.missions} · ${kl.army} · ${kl.smithy}`, `Misiones [${kl.missions}] · Ejército [${kl.army}] · Herrería [${kl.smithy}]`],
     [`${kl.night} · L · ${kl.codex} · ${kl.mute}`, `Batalla [${kl.night}] · Nivel del Señor [L] · Guía [${kl.codex}] · Sonido [${kl.mute}]`],
   ];
 }

@@ -10,16 +10,17 @@ import {
   BUILDINGS,
   CASTLE_LEVELS,
   DANGER_RING_RADII,
+  BUILDING_ORDER,
   DEFAULT_SAVE_DATA,
   DIFFICULTIES,
   ENEMIES,
   FACTIONS,
   FAST_MARCH_SPEED_MULT,
-  PERMANENT_UPGRADES,
   WEAPONS,
   getBiomeMapLayout,
   getDangerRings,
 } from './config';
+import { sanitizeForge } from './Forge';
 import { getWorldShape } from './maps';
 import { clampToShape, shapeGroundHeight, shapeRegionAt, type AmbushLake } from './maps/worldShape';
 import {
@@ -43,6 +44,7 @@ import type {
   DangerZoneTier,
   DawnEventConfig,
   DifficultyId,
+  ForgeState,
   EnemyDamageSource,
   EnemyType,
   FactionAdaptationInfo,
@@ -57,7 +59,6 @@ import type {
   SavedRunSummary,
   SquadOrder,
   TerrainRegionInfo,
-  UpgradeId,
   Vec2,
   WaveDefinition,
   WaveGroup,
@@ -817,7 +818,7 @@ export function getDaysUntilNextChestRespawn(dayNumber: number): number {
 }
 
 /**
- * Scales chest gold/crown rewards and guardian difficulty per 3-day respawn cycle.
+ * Scales chest gold rewards and guardian difficulty per 3-day respawn cycle.
  */
 export function getChestCycleScaling(cycle: number): {
   rewardMult: number;
@@ -831,37 +832,33 @@ export function getChestCycleScaling(cycle: number): {
 }
 
 // ----------------------------------------------------------------------------
-// 4. HERO, WEAPON, DIFFICULTY & PERMANENT UPGRADE FORMULAS
+// 4. HERO, WEAPON, DIFFICULTY & UPGRADE FORMULAS
 // ----------------------------------------------------------------------------
 
 export function getDifficultyConfig(difficulty: DifficultyId) {
   return DIFFICULTIES[difficulty] ?? DIFFICULTIES.normal;
 }
 
-export function getHeroMaxHp(save: SaveData): number {
-  return 155 + (save.upgrades.vitality || 0) * 20;
+export function getHeroMaxHp(forge: ForgeState): number {
+  return 155 + forge.upgrades.vitality * 20;
 }
 
-export function getHeroRegenPerSec(save: SaveData): number {
-  return 2.0 + (save.upgrades.vitality || 0) * 0.8;
+export function getHeroRegenPerSec(forge: ForgeState): number {
+  return 2.0 + forge.upgrades.vitality * 0.8;
 }
 
-export function getHeroMoveSpeed(save: SaveData): number {
-  return 11.4 * (1 + (save.upgrades.boots || 0) * 0.05);
+export function getHeroMoveSpeed(forge: ForgeState): number {
+  return 11.4 * (1 + forge.upgrades.boots * 0.05);
 }
 
-export function getHeroDashCooldown(save: SaveData): number {
-  return Math.max(1.25, 2.5 - (save.upgrades.boots || 0) * 0.18);
+export function getHeroDashCooldown(forge: ForgeState): number {
+  return Math.max(1.25, 2.5 - forge.upgrades.boots * 0.18);
 }
 
-export function getStartingGold(
-  save: SaveData,
-  biomeId: BiomeId,
-  difficulty: DifficultyId = save.settings.difficulty || 'normal',
-): number {
+export function getStartingGold(biomeId: BiomeId, difficulty: DifficultyId): number {
   const diff = getDifficultyConfig(difficulty);
   const biomeBase = biomeId === 'emerald' ? 36 : biomeId === 'fjord' ? 40 : 44;
-  return Math.round(biomeBase * diff.startingGoldMult) + (save.upgrades.treasury || 0) * 6;
+  return Math.round(biomeBase * diff.startingGoldMult);
 }
 
 export function getFoundationCost(
@@ -872,12 +869,12 @@ export function getFoundationCost(
   return base + Math.floor(currentFoundationCount / 3) * 2;
 }
 
-export function getSiegeDamageMultiplier(save: SaveData): number {
-  return 1 + (save.upgrades.siege || 0) * 0.07;
+export function getSiegeDamageMultiplier(forge: ForgeState): number {
+  return 1 + forge.upgrades.siege * 0.07;
 }
 
-export function getSiegeRangeMultiplier(save: SaveData): number {
-  return 1 + (save.upgrades.siege || 0) * 0.04;
+export function getSiegeRangeMultiplier(forge: ForgeState): number {
+  return 1 + forge.upgrades.siege * 0.04;
 }
 
 export function getWeaponDamage(weaponId: WeaponId, level: number): number {
@@ -886,21 +883,8 @@ export function getWeaponDamage(weaponId: WeaponId, level: number): number {
   return cfg.baseDamage + (lv - 1) * cfg.damagePerLevel;
 }
 
-export function getWeaponUpgradeCost(weaponId: WeaponId, currentLevel: number): number {
-  const cfg = WEAPONS[weaponId];
-  return Math.round(cfg.upgradeBaseCost * Math.pow(1.48, Math.max(0, currentLevel - 1)));
-}
-
-export function getNextUpgradeCost(upgradeId: UpgradeId, currentLevel: number): number | null {
-  const cfg = PERMANENT_UPGRADES[upgradeId];
-  if (currentLevel >= cfg.maxLevel) return null;
-  return cfg.costs[currentLevel] ?? null;
-}
-
-export function isBuildingUnlocked(type: BuildingType, save: SaveData): boolean {
-  const cfg = BUILDINGS[type];
-  if (!cfg.requiresUnlock) return true;
-  return (save.upgrades[cfg.requiresUnlock] || 0) > 0;
+export function isBuildingUnlocked(type: BuildingType, unlocked: BuildingType[]): boolean {
+  return !BUILDINGS[type].missionReward || unlocked.includes(type);
 }
 
 // ----------------------------------------------------------------------------
@@ -936,18 +920,6 @@ export function computeDamageWithCrit(
   const isCrit = roll < critChance;
   const amount = Math.round(isCrit ? baseDamage * 1.6 : baseDamage);
   return { amount, isCrit };
-}
-
-export function computeDawnCrownReward(
-  night: number,
-  biomeId: BiomeId,
-  isBossNight: boolean,
-  difficulty: DifficultyId = 'normal',
-): number {
-  const biomeBonus = biomeId === 'emerald' ? 0 : biomeId === 'fjord' ? 2 : 4;
-  const base = 4 + night * 2 + biomeBonus;
-  const raw = isBossNight ? base + 14 : base;
-  return Math.round(raw * getDifficultyConfig(difficulty).crownRewardMult);
 }
 
 /**
@@ -1300,7 +1272,6 @@ export function generateWaveDefinition(
     night,
     factionId,
     groups,
-    crownReward: computeDawnCrownReward(night, biomeId, isBossNight, difficulty),
     isBossNight,
     adaptation,
   };
@@ -1364,29 +1335,13 @@ export function sanitizeSaveData(raw: unknown): SaveData {
   const obj = raw as Partial<SaveData>;
   const safe: SaveData = structuredClone(DEFAULT_SAVE_DATA);
 
-  if (typeof obj.crowns === 'number' && Number.isFinite(obj.crowns) && obj.crowns >= 0) {
-    safe.crowns = Math.floor(obj.crowns);
-  }
-  if (obj.weaponsUnlocked) {
-    safe.weaponsUnlocked.sword = true;
+  // Hasta la versión 3 las armas se compraban con coronas: esas compras ya no cuentan.
+  if (obj.weaponsUnlocked && typeof obj.version === 'number' && obj.version >= 4) {
     safe.weaponsUnlocked.bow = Boolean(obj.weaponsUnlocked.bow);
     safe.weaponsUnlocked.staff = Boolean(obj.weaponsUnlocked.staff);
   }
-  if (obj.weaponLevels) {
-    (['sword', 'bow', 'staff'] as WeaponId[]).forEach((w) => {
-      const lv = obj.weaponLevels?.[w];
-      if (typeof lv === 'number' && Number.isFinite(lv)) {
-        safe.weaponLevels[w] = Math.max(1, Math.min(WEAPONS[w].maxLevel, Math.floor(lv)));
-      }
-    });
-  }
-  if (obj.upgrades) {
-    (['vitality', 'boots', 'treasury', 'siege', 'iceTower'] as UpgradeId[]).forEach((u) => {
-      const lv = obj.upgrades?.[u];
-      if (typeof lv === 'number' && Number.isFinite(lv)) {
-        safe.upgrades[u] = Math.max(0, Math.min(PERMANENT_UPGRADES[u].maxLevel, Math.floor(lv)));
-      }
-    });
+  if (Array.isArray(obj.buildingsUnlocked)) {
+    safe.buildingsUnlocked = BUILDING_ORDER.filter((type) => obj.buildingsUnlocked?.includes(type));
   }
   if (obj.biomesCompleted) {
     (['emerald', 'fjord', 'crater'] as BiomeId[]).forEach((b) => {
@@ -1754,25 +1709,8 @@ export function countRemainingChestGuardians(
 }
 
 // ----------------------------------------------------------------------------
-// 10. PROVISIONAL CROWNS, ACTIVE CAMPAIGN AUTO-SAVE & MOBILE JOYSTICK MATH
+// 10. ACTIVE CAMPAIGN AUTO-SAVE & MOBILE JOYSTICK MATH
 // ----------------------------------------------------------------------------
-
-/**
- * Provisional Crowns Anti-Exploit Banking:
- * Crowns collected from chests, missions, or lake ambushes during the day stay
- * provisional until the player survives a Night (at Dawn) or achieves Victory.
- */
-export function computeCrownBankingOnDawn(
-  pendingCrowns: number,
-  dawnBonusCrowns: number,
-): { totalBanked: number; nextPending: number } {
-  const safePending = Math.max(0, Math.floor(pendingCrowns || 0));
-  const safeBonus = Math.max(0, Math.floor(dawnBonusCrowns || 0));
-  return {
-    totalBanked: safePending + safeBonus,
-    nextPending: 0,
-  };
-}
 
 /**
  * Validates and sanitizes a persisted active campaign run from localStorage.
@@ -1964,10 +1902,7 @@ export function sanitizeSavedActiveRun(raw: unknown): SavedActiveRun | null {
     eventAllyHpBonus: Number(src.eventAllyHpBonus) || 0,
     eventTowerDamageBonus: Number(src.eventTowerDamageBonus) || 0,
     nextWaveHpReduction: Number(src.nextWaveHpReduction) || 0,
-    pendingCrowns:
-      typeof src.pendingCrowns === 'number' && Number.isFinite(src.pendingCrowns)
-        ? Math.max(0, Math.floor(src.pendingCrowns))
-        : 0,
+    forge: sanitizeForge(src.forge),
     lakeAmbushTriggeredCycle:
       typeof src.lakeAmbushTriggeredCycle === 'number' && Number.isFinite(src.lakeAmbushTriggeredCycle)
         ? Math.floor(src.lakeAmbushTriggeredCycle)
@@ -1993,10 +1928,6 @@ export function sanitizeSavedActiveRun(raw: unknown): SavedActiveRun | null {
       typeof src.runGoldEarned === 'number' && Number.isFinite(src.runGoldEarned)
         ? Math.max(0, Math.floor(src.runGoldEarned))
         : 0,
-    runCrownsEarned:
-      typeof src.runCrownsEarned === 'number' && Number.isFinite(src.runCrownsEarned)
-        ? Math.max(0, Math.floor(src.runCrownsEarned))
-        : 0,
   };
 }
 
@@ -2009,7 +1940,6 @@ export function summarizeSavedActiveRun(run: SavedActiveRun | null): SavedRunSum
     isInfinite: run.isInfinite,
     night: run.night,
     gold: run.gold,
-    pendingCrowns: run.pendingCrowns ?? 0,
   };
 }
 
@@ -2056,7 +1986,7 @@ export function getControlKeyLabels(scheme: ControlScheme): ControlKeyLabels {
       confirmFoundation: 'W',
       army: 'Z',
       missions: 'O',
-      armory: 'T',
+      smithy: 'T',
       codex: 'G',
       night: 'K',
       mute: 'V',
@@ -2092,7 +2022,7 @@ export function getControlKeyLabels(scheme: ControlScheme): ControlKeyLabels {
     confirmFoundation: 'E/Clic',
     army: 'Tab',
     missions: 'O',
-    armory: 'T',
+    smithy: 'T',
     codex: 'G',
     night: 'N',
     mute: 'M',

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import * as THREE from 'three';
 import { BuildingSystem, type AlliedSoldier } from './BuildingSystem';
 import { DEFAULT_SAVE_DATA } from './config';
+import { createForge } from './Forge';
 import { EnemyManager, type ActiveEnemy } from './EnemyManager';
 import { groundHeightAt, sanitizeSavedActiveRun } from './rules';
 import { fakeAudio as audio, fakeCombat as combat, installCanvasStub } from './testing/browserStubs';
@@ -19,6 +20,8 @@ import {
 } from './WallGarrison';
 import { isPointInsideWall, resolveWallCollision } from './WallPlan';
 import { wallHeight } from './WallSystem';
+
+const FORGE = createForge(DEFAULT_SAVE_DATA.weaponsUnlocked);
 
 installCanvasStub();
 
@@ -74,7 +77,7 @@ function setup(armyAt: Vec2 = { x: 0, z: 0 }): BuildingSystem {
 function run(b: BuildingSystem, seconds: number, enemies: ActiveEnemy[], hero = new THREE.Vector3()): void {
   const clamp = (x: number, z: number, pad: number) => resolveWallCollision(x, z, pad, b.wall.segments, true);
   for (let t = 0; t < seconds; t += 0.05) {
-    b.update(0.05, t, 'night', 1, 'main', hero, false, enemies, combat, audio, DEFAULT_SAVE_DATA, ground, clamp, () => {});
+    b.update(0.05, t, 'night', 1, 'main', hero, false, enemies, combat, audio, FORGE, ground, clamp, () => {});
   }
 }
 
@@ -253,7 +256,7 @@ test('si hay un tramo caído cerca, la escolta sale por ese hueco en vez de dar 
   let maxX = -Infinity;
   const clamp = (x: number, z: number, pad: number) => resolveWallCollision(x, z, pad, b.wall.segments, true);
   for (let t = 0; t < 8; t += 0.05) {
-    b.update(0.05, t, 'day', 0, 'main', hero, false, [], combat, audio, DEFAULT_SAVE_DATA, ground, clamp, () => {});
+    b.update(0.05, t, 'day', 0, 'main', hero, false, [], combat, audio, FORGE, ground, clamp, () => {});
     for (const s of b.getExpeditionSoldiers()) {
       maxX = Math.max(maxX, s.pos.x);
     }

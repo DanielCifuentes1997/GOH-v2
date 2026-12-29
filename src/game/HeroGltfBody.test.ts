@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
 import { DEFAULT_SAVE_DATA } from './config';
+import { createForge } from './Forge';
 import { HeroController } from './HeroController';
 import {
   HERO_ATTACK_SECONDS,
@@ -148,9 +149,8 @@ test('el modelo se escala a la altura del héroe y la espada cuelga de la mano d
 });
 
 test('el héroe usa el modelo animado al cargarlo y mantiene el cambio de arma', () => {
-  const save = structuredClone(DEFAULT_SAVE_DATA);
-  save.weaponsUnlocked.bow = true;
-  const hero = new HeroController('emerald', save);
+  const forge = createForge({ sword: true, bow: true, staff: false });
+  const hero = new HeroController('emerald', DEFAULT_SAVE_DATA.settings.commanderId, forge);
   assert.equal(hero.body, null, 'sin modelo cargado sigue el procedural');
 
   const procedural = [...hero.rig.bodyPivot.children];
@@ -158,7 +158,7 @@ test('el héroe usa el modelo animado al cargarlo y mantiene el cambio de arma',
   assert.ok(hero.body);
   assert.ok(procedural.every((c) => !c.visible), 'el modelo procedural se oculta');
   assert.equal(hero.rig.weaponSlots.sword.visible, true);
-  hero.equipWeapon('bow', save);
+  hero.equipWeapon('bow', forge);
   assert.equal(hero.rig.weaponSlots.sword.visible, false);
   assert.equal(hero.rig.weaponSlots.bow.visible, true);
   assert.ok(hero.rig.weaponSlots.bow.children.length > 0, 'el arco procedural pasa a la mano del modelo');

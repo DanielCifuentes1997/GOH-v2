@@ -17,11 +17,10 @@ import {
 import { WEAPONS, WEAPON_ORDER } from '../game/config';
 import { computeJoystickVector } from '../game/rules';
 import { BuildButton } from './hud/BuildButton';
-import type { HudSnapshot, SaveData, WeaponId } from '../game/types';
+import type { HudSnapshot, WeaponId } from '../game/types';
 
 interface TouchControlsProps {
   hud: HudSnapshot;
-  save: SaveData;
   onMove: (x: number, z: number) => void;
   onSetAttackHeld: (held: boolean) => void;
   onTriggerSpecial: () => void;
@@ -33,7 +32,7 @@ interface TouchControlsProps {
   onWallButton: () => void;
   onSelectWeapon: (id: WeaponId) => void;
   onToggleArmy: () => void;
-  onOpenArmory: () => void;
+  onOpenSmithy: () => void;
   onOpenBattleMenu: () => void;
   onOpenAssaultMenu: () => void;
 }
@@ -42,7 +41,6 @@ const MAX_JOYSTICK_RADIUS = 46;
 
 export function TouchControls({
   hud,
-  save,
   onMove,
   onSetAttackHeld,
   onTriggerSpecial,
@@ -54,7 +52,7 @@ export function TouchControls({
   onWallButton,
   onSelectWeapon,
   onToggleArmy,
-  onOpenArmory,
+  onOpenSmithy,
   onOpenBattleMenu,
   onOpenAssaultMenu,
 }: TouchControlsProps) {
@@ -188,7 +186,7 @@ export function TouchControls({
         <div className="flex items-center gap-1 rounded-lg bg-[#0d121a]/88 border border-white/12 p-1">
           {WEAPON_ORDER.map((wId) => {
             const cfg = WEAPONS[wId];
-            const unlocked = save.weaponsUnlocked[wId];
+            const unlocked = hud.forge.weaponsUnlocked[wId];
             const active = hud.equippedWeapon === wId;
             return (
               <button
@@ -225,12 +223,12 @@ export function TouchControls({
 
         <button
           type="button"
-          onClick={onOpenArmory}
-          aria-label="Abrir Armería"
+          onClick={onOpenSmithy}
+          aria-label="Abrir Herrería"
           className="h-9 rounded-lg bg-[#151c26]/92 border border-[#d6b370]/35 px-2.5 text-[11px] font-bold text-[#fde68a] flex items-center gap-1"
         >
           <Anvil className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Armería</span>
+          <span>Herrería</span>
         </button>
 
         {hud.phase === 'day' && hud.locationKind === 'main' && (

@@ -42,8 +42,8 @@ import type {
   DayNightPhase,
   DifficultyId,
   EnemyDamageSource,
+  ForgeState,
   Phase4RuntimeModifiers,
-  SaveData,
   SquadFormation,
   SquadOrder,
   Vec2,
@@ -1144,7 +1144,7 @@ export class BuildingSystem {
     enemies: ActiveEnemy[],
     combat: CombatAndFX,
     audio: AudioManager,
-    save: SaveData,
+    forge: ForgeState,
     getGroundY: (x: number, z: number) => number,
     clampPos: (x: number, z: number, pad: number) => Vec2,
     onEnemyHit: (
@@ -1157,8 +1157,8 @@ export class BuildingSystem {
     ) => void,
     heroHeal?: { needsHeal: boolean; heal: (amount: number, showPopup?: boolean) => void },
   ): void {
-    const siegeDmgMult = getSiegeDamageMultiplier(save);
-    const siegeRangeMult = getSiegeRangeMultiplier(save);
+    const siegeDmgMult = getSiegeDamageMultiplier(forge);
+    const siegeRangeMult = getSiegeRangeMultiplier(forge);
 
     // Elastic pop-in bounce for Castle
     if (this.castlePopTimer > 0) {

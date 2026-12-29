@@ -28,10 +28,9 @@ import type { GameHUDProps } from './hudProps';
 type DesktopActionBarProps = Pick<
   GameHUDProps,
   | 'hud'
-  | 'save'
   | 'armyOpen'
   | 'onToggleArmy'
-  | 'onOpenArmory'
+  | 'onOpenSmithy'
   | 'onSetAllSquad'
   | 'onSetSquadOrder'
   | 'onTogglePlacementMode'
@@ -50,10 +49,9 @@ type DesktopActionBarProps = Pick<
 // Barra de acciones de escritorio: colocar o interactuar, órdenes, armas, combate, construir y batalla.
 export function DesktopActionBar({
   hud,
-  save,
   armyOpen,
   onToggleArmy,
-  onOpenArmory,
+  onOpenSmithy,
   onSetAllSquad,
   onSetSquadOrder,
   onTogglePlacementMode,
@@ -250,7 +248,7 @@ export function DesktopActionBar({
         <div className="goh-panel-soft rounded-xl p-1 flex items-center gap-1">
           {WEAPON_ORDER.map((wId) => {
             const cfg = WEAPONS[wId];
-            const unlocked = save.weaponsUnlocked[wId];
+            const unlocked = hud.forge.weaponsUnlocked[wId];
             const active = hud.equippedWeapon === wId;
             return (
               <button
@@ -263,7 +261,7 @@ export function DesktopActionBar({
                   onSelectWeapon(wId);
                 }}
                 aria-label={`${cfg.name} (Tecla ${cfg.keyHint})`}
-                title={unlocked ? cfg.name : `${cfg.name}: cómpralo en la Armería`}
+                title={unlocked ? cfg.name : `${cfg.name}: cómpralo en la Herrería`}
                 className={`relative rounded-lg px-2 py-2 flex items-center gap-1 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   active
                     ? 'bg-[#c88d2c] text-[#161108] font-bold'
@@ -377,16 +375,16 @@ export function DesktopActionBar({
           <button
             type="button"
             tabIndex={-1}
-            data-testid="hud-armory-btn"
+            data-testid="hud-smithy-btn"
             onClick={(e) => {
               e.currentTarget.blur();
-              onOpenArmory();
+              onOpenSmithy();
             }}
             title="Comprar y mejorar armas, vida y botas"
             className="rounded-lg bg-[#241e14] hover:bg-[#342a1b] text-[#fde68a] border border-[#d6b370]/35 px-2.5 py-2 text-xs font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap"
           >
             <Anvil className="w-3.5 h-3.5 text-[#f5c84c]" aria-hidden="true" />
-            <span>[{kl.armory}] Armería</span>
+            <span>[{kl.smithy}] Herrería</span>
           </button>
         </div>
 

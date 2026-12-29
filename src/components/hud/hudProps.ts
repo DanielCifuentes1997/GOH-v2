@@ -12,7 +12,7 @@ export interface GameHUDProps {
   missionsOpen: boolean;
   onOpenMissions: () => void;
   onCloseMissions: () => void;
-  onOpenArmory: () => void;
+  onOpenSmithy: () => void;
   onSetUnitSquadCount: (unitType: AllyUnitType, count: number) => void;
   onSetAllSquad: (all: boolean) => void;
   onSetSquadOrder: (order: SquadOrder) => void;

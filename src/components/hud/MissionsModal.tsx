@@ -1,5 +1,7 @@
 import { CheckCircle2, Flag, Lock, X } from 'lucide-react';
+import { BUILDINGS } from '../../game/config';
 import { getControlKeyLabels } from '../../game/rules';
+import type { MissionProgressItem } from '../../game/types';
 import type { GameHUDProps } from './hudProps';
 import { MissionSteps } from './MissionCard';
 
@@ -47,7 +49,7 @@ export function MissionsModal({ hud, onClose }: MissionsModalProps) {
                   <div className="text-xs text-[#f0c76e]">{today.completed ? 'Misión de hoy, cumplida' : 'Misión de hoy'}</div>
                   <h3 className="font-display text-lg font-bold text-[#fbf5e8]">{today.title}</h3>
                 </div>
-                <MissionReward gold={today.rewardGold} crowns={today.rewardCrowns} />
+                <MissionReward mission={today} />
               </div>
               <p className="text-sm text-[#d6cbb8] leading-relaxed">{today.description}</p>
               <MissionSteps steps={today.steps} />
@@ -83,7 +85,7 @@ export function MissionsModal({ hud, onClose }: MissionsModalProps) {
                     {m.unlocked && !m.completed && (
                       <>
                         <MissionSteps steps={m.steps} muted />
-                        <MissionReward gold={m.rewardGold} crowns={m.rewardCrowns} />
+                        <MissionReward mission={m} />
                       </>
                     )}
                   </div>
@@ -97,10 +99,13 @@ export function MissionsModal({ hud, onClose }: MissionsModalProps) {
   );
 }
 
-function MissionReward({ gold, crowns }: { gold: number; crowns: number }) {
+function MissionReward({ mission }: { mission: MissionProgressItem }) {
   return (
     <div className="shrink-0 font-mono-num text-xs font-bold text-[#fde047]">
-      +{gold} oro · <span className="text-[#f59e0b]">+{crowns} coronas</span>
+      +{mission.rewardGold} oro
+      {mission.rewardBuilding && (
+        <span className="text-[#93c5fd]"> · {BUILDINGS[mission.rewardBuilding].name}</span>
+      )}
     </div>
   );
 }

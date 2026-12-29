@@ -469,9 +469,8 @@ export const DAWN_EVENTS: DawnEventConfig[] = [
       {
         id: 'claim_treasure_map',
         label: 'Confiscar alijo enemigo',
-        effectSummary: '+34 Oro · +4 Coronas',
-        goldDelta: 34,
-        crownsDelta: 4,
+        effectSummary: '+40 Oro',
+        goldDelta: 40,
       },
       {
         id: 'ambush_vanguard',
@@ -521,10 +520,9 @@ export const DAWN_EVENTS: DawnEventConfig[] = [
       {
         id: 'muster_volunteers',
         label: 'Alistar voluntarios',
-        effectSummary: '+2 Suministros · +14% Daño de Tropas · +3 Coronas',
+        effectSummary: '+2 Suministros · +14% Daño de Tropas',
         suppliesDelta: 2,
         allyDamageBonus: 0.14,
-        crownsDelta: 3,
       },
     ],
   },

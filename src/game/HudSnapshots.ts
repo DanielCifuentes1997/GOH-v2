@@ -251,7 +251,7 @@ export function buildMissionSnapshot(
         chestsTotal: chests.length,
       }),
       rewardGold: m.rewardGold,
-      rewardCrowns: m.rewardCrowns,
+      rewardBuilding: m.rewardBuilding,
     };
   });
 }
