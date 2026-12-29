@@ -61,6 +61,7 @@ function fakeHost(state: FakeState): InputHost {
 let state: FakeState;
 let rig: CameraRig;
 let input: InputController;
+let dom: HTMLElement;
 
 // Acceso a los manejadores privados para simular eventos sin navegador.
 function handlers() {
@@ -83,7 +84,7 @@ beforeEach(() => {
   camera.lookAt(0, 0, 0);
   camera.updateMatrixWorld();
   rig = new CameraRig(camera);
-  const dom = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }) } as unknown as HTMLElement;
+  dom = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }) } as unknown as HTMLElement;
   input = new InputController(dom, camera, rig, fakeHost(state));
 });
 
@@ -229,6 +230,14 @@ test('ratón: clic derecho corto lanza el especial o cancela el cimiento; arrast
   pointer('onPointerUp', { button: 2, clientX: 500 });
   assert.equal(rig.yaw, yawBefore - 100 * 0.0075);
   assert.equal(input.specialQueued, false);
+});
+
+test('el cimiento sigue al ratón sobre el mapa, pero no cuando el ratón pasa por un botón', () => {
+  state.placing = true;
+  pointer('onPointerMove', { target: dom });
+  assert.deepEqual(state.calls, ['preview']);
+  pointer('onPointerMove', { target: {} });
+  assert.deepEqual(state.calls, ['preview']);
 });
 
 test('rueda y pellizco ajustan la distancia de la cámara dentro de sus límites', () => {

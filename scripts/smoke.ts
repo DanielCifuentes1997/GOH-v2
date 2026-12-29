@@ -50,16 +50,20 @@ async function run(page: Page): Promise<void> {
     await page.getByTestId('build-btn').click();
     await page.getByTestId(option).click();
   };
-  for (let attempt = 0; attempt < 6 && !(await buildMenu.isVisible()); attempt++) {
+  for (let attempt = 0; attempt < 12 && !(await buildMenu.isVisible()); attempt++) {
     if (!(await page.getByTestId('desktop-confirm-placement-btn').isVisible())) {
       await chooseBuild('place-foundation-btn');
     }
-    await page.getByTestId('desktop-confirm-placement-btn').click();
+    // Si aquí no se puede construir, se mueve el cimiento y se intenta de nuevo.
+    const confirm = page.getByTestId('desktop-confirm-placement-btn');
+    const tooFar = (await confirm.innerText()).includes('Fuera de la zona');
+    if (await confirm.isEnabled()) await confirm.click();
     await page.waitForTimeout(800);
     if (!(await buildMenu.isVisible())) {
-      await page.keyboard.down('KeyD');
-      await page.waitForTimeout(700);
-      await page.keyboard.up('KeyD');
+      const key = tooFar ? 'KeyW' : 'KeyD';
+      await page.keyboard.down(key);
+      await page.waitForTimeout(300);
+      await page.keyboard.up(key);
     }
   }
   await buildMenu.waitFor({ timeout: 5_000 });
@@ -239,7 +243,8 @@ async function main(): Promise<void> {
   const browser = await chromium.launch({
     channel: 'msedge',
     headless: true,
-    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+    // SMOKE_GPU=1 usa la tarjeta gráfica: mismos pasos, varias veces más rápido.
+    args: process.env.SMOKE_GPU ? ['--use-angle=d3d11', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
 
   let failed = false;
