@@ -12,6 +12,7 @@ export interface GuardedLootRules {
   // Oro base del cofre por cada punto de vida base de sus guardianes.
   baseGoldPerGuardianHp: number;
   islandGuardianMult: number;
+  mineralGoldMult: number;
 }
 
 export function distanceDangerMultiplier(
@@ -45,9 +46,18 @@ function splitAcrossChests(chests: ChestLayoutDef[], total: number): ChestLayout
   }));
 }
 
+function scaleMinerals<T extends { goldPerHit: number }>(rules: GuardedLootRules, nodes: T[]): T[] {
+  return nodes.map((n) => ({ ...n, goldPerHit: Math.max(1, Math.round(n.goldPerHit * rules.mineralGoldMult)) }));
+}
+
 function applyToCave(rules: GuardedLootRules, cave: CaveEntranceLayout, guardianMult: number): CaveEntranceLayout {
   const monsters = cave.monsters.map((m) => ({ ...m, scaleMult: m.scaleMult * guardianMult }));
-  return { ...cave, monsters, chests: splitAcrossChests(cave.chests, goldFor(rules, guardianHp(rules, monsters))) };
+  return {
+    ...cave,
+    monsters,
+    resourceNodes: scaleMinerals(rules, cave.resourceNodes),
+    chests: splitAcrossChests(cave.chests, goldFor(rules, guardianHp(rules, monsters))),
+  };
 }
 
 // El oro de cada cofre protegido sale de la fuerza de sus guardianes; las islas tienen guardianes más duros.
@@ -57,7 +67,7 @@ export function applyGuardedLootRules(layout: BiomeMapLayout, rules: GuardedLoot
       type: g.type,
       scaleMult: g.scaleMult * distanceDangerMultiplier(g.pos.x, g.pos.z, 'main', rules.dangerRings),
     }));
-    return { ...zone, chestGold: goldFor(rules, guardianHp(rules, effective)) };
+    return { ...zone, resourceNodes: scaleMinerals(rules, zone.resourceNodes), chestGold: goldFor(rules, guardianHp(rules, effective)) };
   });
   const caves = layout.caves.map((cave) => applyToCave(rules, cave, 1));
   const boatIslands = layout.boatIslands.map((isl) => {
@@ -65,6 +75,7 @@ export function applyGuardedLootRules(layout: BiomeMapLayout, rules: GuardedLoot
     return {
       ...isl,
       guardians,
+      resourceNodes: scaleMinerals(rules, isl.resourceNodes),
       chests: splitAcrossChests(isl.chests, goldFor(rules, guardianHp(rules, guardians))),
       caves: isl.caves.map((cave) => applyToCave(rules, cave, rules.islandGuardianMult)),
     };

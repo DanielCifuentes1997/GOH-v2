@@ -95,7 +95,7 @@ function quickKeys(kl: ControlKeyLabels): Array<[string, string]> {
       `${o.follow} · ${o.charge} · ${o.hold} · ${o.retreat} · ${o.wall}`,
       'Escolta: seguir, cargar, mantener, retirada y a la muralla',
     ],
-    [`${kl.missions} · ${kl.army} · ${kl.armory}`, `Misiones [${kl.missions}] · Ejército [${kl.army}] · Armería [${kl.armory}]`],
+    [`${kl.missions} · ${kl.army} · ${kl.smithy}`, `Misiones [${kl.missions}] · Ejército [${kl.army}] · Herrería [${kl.smithy}]`],
     [`${kl.night} · L · ${kl.codex} · ${kl.mute}`, `Batalla [${kl.night}] · Nivel del Señor [L] · Guía [${kl.codex}] · Sonido [${kl.mute}]`],
   ];
 }
@@ -105,6 +105,7 @@ const ENEMY_HIGHLIGHT_TYPES: EnemyType[] = [
   'crossbowman',
   'shieldbearer',
   'berserker',
+  'lancer',
   'shaman',
   'pyromancer',
   'brute',
@@ -357,7 +358,7 @@ export function CodexModal({ ownedRelics, activeCommanderId, controlScheme, onCl
                   })}
                 </div>
                 <div className="mt-2.5 rounded-lg bg-[#2b1512] border border-[#f59e0b]/40 px-3.5 py-2 text-xs text-[#fde68a]">
-                  <span className="font-bold">Adaptación Enemiga (desde el Día 2):</span> Si abusas de una sola defensa (ej. solo arqueros, solo murallas o solo cañones), la facción ajusta ~30% de la siguiente horda para contrarrestarte y te avisa al amanecer.
+                  <span className="font-bold">Adaptación Enemiga (desde el Día 2):</span> Si dependes de una sola tropa o de una sola defensa, la facción suma cerca de un 30 % de enemigos que le ganan a eso y te avisa al amanecer. Un ejército variado no le da por dónde atacar.
                 </div>
               </section>
 
@@ -380,6 +381,8 @@ export function CodexModal({ ownedRelics, activeCommanderId, controlScheme, onCl
                             ? 'Bomba ígnea en área · Esquiva anillo rojo'
                             : eType === 'berserker'
                               ? 'Asesino veloz · Destruye economía'
+                              : eType === 'lancer'
+                                ? 'Busca tu caballería · Frénalo con Arqueros o Espadachines'
                               : eType === 'skirmisher'
                                 ? 'Jabalinas a media distancia · Flanquea'
                                 : eType === 'crossbowman'

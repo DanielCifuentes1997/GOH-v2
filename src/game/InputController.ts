@@ -525,7 +525,8 @@ export class InputController {
 
     this.updatePointerRay(e.clientX, e.clientY);
 
-    if (this.host.isPlacingFoundation()) {
+    // Sobre un botón el cimiento se queda donde estaba: así "Colocar" lo pone en el lugar que se ve.
+    if (this.host.isPlacingFoundation() && e.target === this.dom) {
       this.host.updatePlacementPreview(this.aimWorldPos.x, this.aimWorldPos.z);
     }
 

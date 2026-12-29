@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BuildingSystem } from './BuildingSystem';
+import { createForge } from './Forge';
 import { chooseRunToPersist, readRunProgress, readRunStats, type RunMeta } from './RunPersistence';
 import { fakeAudio as audio, fakeCombat as combat, installCanvasStub } from './testing/browserStubs';
 import type { DayCheckpoint, DayCheckpointFoundation, SavedActiveRun } from './types';
@@ -24,7 +25,6 @@ function dayCheckpoint(overrides: Partial<SavedActiveRun> = {}): SavedActiveRun 
     runEnemiesDefeated: 40,
     runChestsOpened: 3,
     runGoldEarned: 500,
-    runCrownsEarned: 12,
     night: 3,
     gold: 120,
     castleLevel: 2,
@@ -85,7 +85,7 @@ test('una partida antigua sin datos de comandante, reliquias ni Señor carga con
     squadFormation: 'block',
     eventBonuses: { supplies: 0, heroMaxHp: 0, allyDamage: 0, allyHp: 0, towerDamage: 0 },
     nextWaveHpReduction: 0,
-    pendingCrowns: 0,
+    forge: createForge({ sword: true, bow: false, staff: false }),
     lakeAmbushTriggeredCycle: -1,
     equippedWeapon: null,
   });
@@ -94,7 +94,6 @@ test('una partida antigua sin datos de comandante, reliquias ni Señor carga con
     runEnemiesDefeated: 0,
     runChestsOpened: 0,
     runGoldEarned: 0,
-    runCrownsEarned: 0,
   });
 });
 

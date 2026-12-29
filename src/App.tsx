@@ -4,7 +4,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArmoryModal } from './components/ArmoryModal';
+import { SmithyModal } from './components/SmithyModal';
 import { BiomeModal } from './components/BiomeModal';
 import { CodexModal } from './components/CodexModal';
 import { FullMapModal } from './components/FullMapModal';
@@ -48,7 +48,7 @@ export default function App() {
   const [floatingNumbers, setFloatingNumbers] = useState<FloatingNumberItem[]>([]);
 
   // Modal overlay states
-  const [showArmory, setShowArmory] = useState(false);
+  const [showSmithy, setShowSmithy] = useState(false);
   const [showBiomes, setShowBiomes] = useState(false);
   const [showSaves, setShowSaves] = useState(false);
   const [pendingStart, setPendingStart] = useState<{ biomeId: BiomeId; isInfinite: boolean } | null>(null);
@@ -118,6 +118,11 @@ export default function App() {
 
     const engine = new GameEngine(mount, {
       onHudUpdate: (snapshot) => setHud(snapshot),
+      onOpenSmithy: () => {
+        setPanel(null);
+        setShowCodex(false);
+        setShowSmithy(true);
+      },
       onMinimapUpdate: (mapSnap) => setMinimap(mapSnap),
       onFloatingNumber: pushFloatingNumber,
       onSaveChange: (newSave) => setSave(newSave),
@@ -163,7 +168,7 @@ export default function App() {
   const battleMenuOpen = Boolean(hud?.battleMenuOpen);
   useEffect(() => {
     engineRef.current?.setModalPaused(
-      showArmory ||
+      showSmithy ||
         panel !== null ||
         showControls ||
         showCodex ||
@@ -174,7 +179,7 @@ export default function App() {
         battleMenuOpen ||
         fullMap !== null,
     );
-  }, [showArmory, panel, showControls, showCodex, showCommanders, showLordLevelUp, hasDawnEvent, assaultMenuOpen, battleMenuOpen, fullMap]);
+  }, [showSmithy, panel, showControls, showCodex, showCommanders, showLordLevelUp, hasDawnEvent, assaultMenuOpen, battleMenuOpen, fullMap]);
 
   // Tab o Z: ejército; O: misiones; G: guía; T: armería; L: mejora del Señor; Escape cierra lo abierto.
   useEffect(() => {
@@ -205,16 +210,16 @@ export default function App() {
         e.preventDefault();
         engineRef.current?.selectFoundation(null);
         setPanel(null);
-        setShowArmory(false);
+        setShowSmithy(false);
         setShowControls(false);
         setShowLordLevelUp(false);
         setShowCodex((prev) => !prev);
-      } else if (isArmyToggle && hud?.screen === 'playing' && !showArmory && !showControls && !showCodex && !hasDawnEvent) {
+      } else if (isArmyToggle && hud?.screen === 'playing' && !showSmithy && !showControls && !showCodex && !hasDawnEvent) {
         e.preventDefault();
         engineRef.current?.selectFoundation(null);
         setShowLordLevelUp(false);
         setPanel((prev) => (prev === 'army' ? null : 'army'));
-      } else if (e.code === 'KeyO' && hud?.screen === 'playing' && !showArmory && !showControls && !showCodex && !hasDawnEvent) {
+      } else if (e.code === 'KeyO' && hud?.screen === 'playing' && !showSmithy && !showControls && !showCodex && !hasDawnEvent) {
         e.preventDefault();
         engineRef.current?.selectFoundation(null);
         setShowLordLevelUp(false);
@@ -228,14 +233,14 @@ export default function App() {
         e.preventDefault();
         engineRef.current?.selectFoundation(null);
         setPanel(null);
-        setShowArmory(false);
+        setShowSmithy(false);
         setShowControls(false);
         setShowCodex(false);
         setShowLordLevelUp((prev) => !prev);
       } else if (
         e.code === 'KeyT' &&
         !hasDawnEvent &&
-        (hud?.screen === 'playing' || hud?.screen === 'paused' || hud?.screen === 'title' || !hud)
+        (hud?.screen === 'playing' || hud?.screen === 'paused')
       ) {
         e.preventDefault();
         engineRef.current?.selectFoundation(null);
@@ -243,14 +248,14 @@ export default function App() {
         setShowControls(false);
         setShowCodex(false);
         setShowLordLevelUp(false);
-        setShowArmory((prev) => !prev);
+        setShowSmithy((prev) => !prev);
       } else if (e.code === 'Escape') {
         if (showIntro) dismissIntro();
         else if (showCodex) setShowCodex(false);
         else if (showControls) setShowControls(false);
         else if (showLordLevelUp) setShowLordLevelUp(false);
         else if (showCommanders) setShowCommanders(false);
-        else if (showArmory) setShowArmory(false);
+        else if (showSmithy) setShowSmithy(false);
         else if (panel) setPanel(null);
         else if (pendingStart) setPendingStart(null);
         else if (showSaves) setShowSaves(false);
@@ -260,7 +265,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [hud, save.settings.controlScheme, panel, showArmory, showControls, showCodex, showBiomes, showSaves, pendingStart, showCommanders, showLordLevelUp, hasDawnEvent, showIntro, dismissIntro, assaultMenuOpen, battleMenuOpen, fullMap, closeMap]);
+  }, [hud, save.settings.controlScheme, panel, showSmithy, showControls, showCodex, showBiomes, showSaves, pendingStart, showCommanders, showLordLevelUp, hasDawnEvent, showIntro, dismissIntro, assaultMenuOpen, battleMenuOpen, fullMap, closeMap]);
 
   // Desde el título nunca se pisa una partida guardada sin preguntar.
   const requestStart = (biomeId: BiomeId, isInfinite: boolean) => {
@@ -271,7 +276,7 @@ export default function App() {
   const handleContinue = () => {
     setShowBiomes(false);
     setShowCommanders(false);
-    setShowArmory(false);
+    setShowSmithy(false);
     setShowControls(false);
     setShowCodex(false);
     setShowSaves(false);
@@ -287,7 +292,7 @@ export default function App() {
     setShowBiomes(false);
     setShowCommanders(false);
     setShowLordLevelUp(false);
-    setShowArmory(false);
+    setShowSmithy(false);
     setShowControls(false);
     setShowCodex(false);
     setPanel(null);
@@ -309,15 +314,11 @@ export default function App() {
   };
 
   const handleBuyWeapon = (weaponId: WeaponId) => {
-    engineRef.current?.buyArmoryWeapon(weaponId);
+    engineRef.current?.buyWeapon(weaponId);
   };
 
   const handleBuyUpgrade = (upgradeId: UpgradeId) => {
-    engineRef.current?.buyArmoryUpgrade(upgradeId);
-  };
-
-  const handleResetStats = () => {
-    engineRef.current?.resetAllStats();
+    engineRef.current?.buyUpgrade(upgradeId);
   };
 
   const screen = hud?.screen ?? 'title';
@@ -343,7 +344,6 @@ export default function App() {
           onQuickPlay={() => requestStart('emerald', false)}
           onOpenCommanders={() => setShowCommanders(true)}
           onOpenBiomes={() => setShowBiomes(true)}
-          onOpenArmory={() => setShowArmory(true)}
           onStartInfinite={() => requestStart('emerald', true)}
           onOpenControls={() => setShowControls(true)}
           onOpenCodex={() => setShowCodex(true)}
@@ -366,20 +366,20 @@ export default function App() {
           missionsOpen={panel === 'missions'}
           onOpenMissions={() => {
             engineRef.current?.selectFoundation(null);
-            setShowArmory(false);
+            setShowSmithy(false);
             setShowCodex(false);
             setPanel('missions');
           }}
           onCloseMissions={() => setPanel(null)}
           onToggleArmy={() => {
-            setShowArmory(false);
+            setShowSmithy(false);
             setShowCodex(false);
             setPanel((prev) => (prev === 'army' ? null : 'army'));
           }}
-          onOpenArmory={() => {
+          onOpenSmithy={() => {
             setPanel(null);
             setShowCodex(false);
-            setShowArmory(true);
+            setShowSmithy(true);
           }}
           onSetUnitSquadCount={(unitType: AllyUnitType, count: number) =>
             engineRef.current?.setExpeditionUnitCount(unitType, count)
@@ -423,7 +423,7 @@ export default function App() {
           onOpenLordLevelUp={() => {
             engineRef.current?.selectFoundation(null);
             setPanel(null);
-            setShowArmory(false);
+            setShowSmithy(false);
             setShowCodex(false);
             setShowLordLevelUp(true);
           }}
@@ -433,7 +433,7 @@ export default function App() {
           onOpenCodex={() => {
             engineRef.current?.selectFoundation(null);
             setPanel(null);
-            setShowArmory(false);
+            setShowSmithy(false);
             setShowCodex(true);
           }}
           onBuildOnFoundation={(bType: BuildingType) =>
@@ -459,14 +459,13 @@ export default function App() {
         !hud.selectedFoundation &&
         !panel &&
         !battleMenuOpen &&
-        !showArmory &&
+        !showSmithy &&
         !showCodex &&
         !showControls &&
         !showLordLevelUp &&
         !hasDawnEvent && (
           <TouchControls
             hud={hud}
-            save={save}
             onMove={(x, z) => engineRef.current?.setVirtualMove(x, z)}
             onSetAttackHeld={(held) => engineRef.current?.setVirtualAttackHeld(held)}
             onTriggerSpecial={() => engineRef.current?.triggerSpecialFromHud()}
@@ -478,13 +477,13 @@ export default function App() {
             onWallButton={() => engineRef.current?.pressWallButton()}
             onSelectWeapon={(wId) => engineRef.current?.selectWeapon(wId)}
             onToggleArmy={() => {
-              setShowArmory(false);
+              setShowSmithy(false);
               setShowCodex(false);
               setPanel((prev) => (prev === 'army' ? null : 'army'));
             }}
-            onOpenArmory={() => {
+            onOpenSmithy={() => {
               setPanel(null);
-              setShowArmory(true);
+              setShowSmithy(true);
             }}
             onOpenBattleMenu={() => engineRef.current?.setBattleMenuOpen(true)}
             onOpenAssaultMenu={() => engineRef.current?.setAssaultMenuOpen(true)}
@@ -492,11 +491,10 @@ export default function App() {
         )}
 
       {/* PAUSE MODAL */}
-      {screen === 'paused' && hud && !showControls && !showArmory && !showCodex && (
+      {screen === 'paused' && hud && !showControls && !showSmithy && !showCodex && (
         <PauseModal
           biomeName={hud.biomeName}
           night={hud.night}
-          pendingCrowns={hud.pendingCrowns}
           saveFailed={hud.saveFailed}
           onDownloadSave={() => {
             const file = engineRef.current?.exportSave();
@@ -516,7 +514,7 @@ export default function App() {
           controlScheme={save.settings.controlScheme ?? 'wasd'}
           onChangeControlScheme={(scheme) => engineRef.current?.setControlScheme(scheme)}
           onResume={() => engineRef.current?.togglePause()}
-          onOpenArmory={() => setShowArmory(true)}
+          onOpenSmithy={() => setShowSmithy(true)}
           onOpenCodex={() => setShowCodex(true)}
           onRestart={() => handleStartBiome(hud.biomeId, hud.isInfinite)}
           onRepeatDay={hud.canRepeatDay ? () => engineRef.current?.retryCurrentDay() : undefined}
@@ -529,13 +527,12 @@ export default function App() {
       )}
 
       {/* VICTORY / DEFEAT MODAL */}
-      {screen === 'gameover' && hud?.runStats && !showArmory && (
+      {screen === 'gameover' && hud?.runStats && (
         <OutcomeModal
           stats={hud.runStats}
           onRetryDay={() => engineRef.current?.retryCurrentDay()}
           onRetry={() => handleStartBiome(hud.biomeId, hud.isInfinite)}
           onNextBiome={(nextId) => handleStartBiome(nextId, false)}
-          onOpenArmory={() => setShowArmory(true)}
           onReturnTitle={() => {
             setPanel(null);
             engineRef.current?.returnToTitle();
@@ -583,14 +580,16 @@ export default function App() {
         />
       )}
 
-      {/* ARMORY & PERMANENT UPGRADES MODAL (Accessible from Title, HUD [T], Pause, or Outcome) */}
-      {showArmory && (
-        <ArmoryModal
-          save={save}
+      {/* SMITHY MODAL (Accessible from HUD [T] or Pause) */}
+      {showSmithy && hud && (screen === 'playing' || screen === 'paused') && (
+        <SmithyModal
+          forge={hud.forge}
+          gold={hud.gold}
+          scheme={save.settings.controlScheme ?? 'wasd'}
+          touchMode={touchMode}
           onBuyWeapon={handleBuyWeapon}
           onBuyUpgrade={handleBuyUpgrade}
-          onResetStats={handleResetStats}
-          onClose={() => setShowArmory(false)}
+          onClose={() => setShowSmithy(false)}
         />
       )}
 

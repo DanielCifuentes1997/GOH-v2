@@ -9,7 +9,7 @@ import { gapToBox } from './FinalBattle';
 import type { AudioManager } from './AudioManager';
 import type { CombatAndFX } from './CombatAndFX';
 import { CLOSE_VIEW } from './CameraRig';
-import { WEAPONS } from './config';
+import { HERO_CROWD_DAMAGE, HERO_RESPAWN, WEAPONS } from './config';
 import type { ActiveEnemy, EnemyManager } from './EnemyManager';
 import { getLoadedHeroModel, HeroAnimatedBody, type GltfHeroAsset } from './HeroGltfBody';
 import { createHeroModel, type HeroModelRig } from './ProceduralModels';
@@ -23,7 +23,7 @@ import {
   getWeaponDamage,
   groundHeightAt,
 } from './rules';
-import type { BiomeId, CommanderId, Phase4RuntimeModifiers, SaveData, Vec2, WeaponId } from './types';
+import type { BiomeId, CommanderId, ForgeState, Phase4RuntimeModifiers, Vec2, WeaponId } from './types';
 import type { WorldResourceNode } from './WorldGenerator';
 
 export interface HeroInputState {
@@ -32,6 +32,7 @@ export interface HeroInputState {
   dashPressed: boolean;
   attackPressed: boolean;
   attackHeld: boolean;
+  autoAttack: boolean;
   specialPressed: boolean;
   cameraYaw: number;
   aimWorldPos: THREE.Vector3 | null;
@@ -96,6 +97,9 @@ export class HeroController {
   public dashCooldown = 0;
   public dashActiveTimer = 0;
   public invulnTimer = 0;
+  public respawnDelay = HERO_RESPAWN.exploring;
+  // Después de un golpe los siguientes duelen menos, pero duelen: rodeado se pierde vida mucho más rápido.
+  private staggerTimer = 0;
   public damageMultiplier = 1;
   public extraMaxHp = 0;
   public extraRegen = 0;
@@ -124,17 +128,17 @@ export class HeroController {
   private lookDir: Vec2 | null = null;
   private firstPerson = false;
 
-  constructor(biomeId: BiomeId, save: SaveData) {
+  constructor(biomeId: BiomeId, commanderId: CommanderId, forge: ForgeState) {
     this.biomeId = biomeId;
-    this.commanderId = save.settings.commanderId ?? 'aldric';
+    this.commanderId = commanderId;
     this.rig = createHeroModel(this.commanderId);
-    this.maxHp = getHeroMaxHp(save);
+    this.maxHp = getHeroMaxHp(forge);
     this.hp = this.maxHp;
 
     const startY = groundHeightAt(this.pos.x, this.pos.z, biomeId);
     this.pos.y = startY;
     this.rig.root.position.copy(this.pos);
-    this.equipWeapon('sword', save);
+    this.equipWeapon('sword', forge);
     const asset = getLoadedHeroModel(this.commanderId);
     if (asset) this.attachGltfBody(asset);
   }
@@ -194,30 +198,30 @@ export class HeroController {
     this.dashActiveTimer = 0;
   }
 
-  public equipWeapon(weaponId: WeaponId, save: SaveData): boolean {
-    if (!save.weaponsUnlocked[weaponId]) return false;
+  public equipWeapon(weaponId: WeaponId, forge: ForgeState): boolean {
+    if (!forge.weaponsUnlocked[weaponId]) return false;
     this.equippedWeapon = weaponId;
     this.showWeapon(weaponId);
     return true;
   }
 
   /**
-   * Immediately reflects mid-game Armory purchases (Vitality, Boots, Weapons)
+   * Immediately reflects Smithy purchases (Vitality, Boots, Weapons)
    * without requiring a restart or death.
    */
-  public syncWithSave(save: SaveData): void {
-    const nextMax = getHeroMaxHp(save) + this.extraMaxHp;
+  public syncForge(forge: ForgeState): void {
+    const nextMax = getHeroMaxHp(forge) + this.extraMaxHp;
     if (nextMax > this.maxHp) {
       this.hp += nextMax - this.maxHp;
     }
     this.maxHp = nextMax;
     this.hp = Math.min(this.maxHp, this.hp);
-    if (!save.weaponsUnlocked[this.equippedWeapon]) {
-      this.equipWeapon('sword', save);
+    if (!forge.weaponsUnlocked[this.equippedWeapon]) {
+      this.equipWeapon('sword', forge);
     }
   }
 
-  public syncPhase4(mods: Phase4RuntimeModifiers, save: SaveData): void {
+  public syncPhase4(mods: Phase4RuntimeModifiers, forge: ForgeState): void {
     this.extraMaxHp = mods.heroMaxHpBonus;
     this.extraRegen = mods.heroRegenBonus;
     this.extraCritChance = mods.heroCritBonus;
@@ -225,7 +229,7 @@ export class HeroController {
     this.magicDamageMult = mods.magicDamageMult;
     this.rangedDamageMult = mods.rangedDamageMult;
     this.splashBurnDamage = mods.splashBurnDamage;
-    this.syncWithSave(save);
+    this.syncForge(forge);
   }
 
   public takeDamage(
@@ -238,8 +242,10 @@ export class HeroController {
     onDowned?: () => void,
   ): void {
     if (!this.isAlive() || this.invulnTimer > 0) return;
+    const crowded = this.staggerTimer > 0;
+    if (crowded) amount = Math.max(1, Math.round(amount * HERO_CROWD_DAMAGE));
+    else this.staggerTimer = 0.25;
     this.hp = Math.max(0, this.hp - amount);
-    this.invulnTimer = 0.25;
     combat.addShake(0.2);
     audio.playHitImpact(false);
     combat.emitFloatingText(
@@ -252,13 +258,13 @@ export class HeroController {
     );
 
     if (this.hp <= 0) {
-      this.respawnTimer = 5.5;
+      this.respawnTimer = this.respawnDelay;
       // Con modelo animado se ve caer; el procedural desaparece como antes.
       if (this.body) this.body.playDeath();
       else this.rig.bodyPivot.visible = false;
       combat.spawnBurst(this.pos.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xef4444, 22, 8, 1.1, 0.65);
       onDowned?.();
-    } else {
+    } else if (!crowded) {
       this.body?.triggerHit();
     }
   }
@@ -313,7 +319,7 @@ export class HeroController {
     isDay: boolean,
     currentLocationKey: string,
     input: HeroInputState,
-    save: SaveData,
+    forge: ForgeState,
     enemyManager: EnemyManager,
     resourceNodes: WorldResourceNode[],
     combat: CombatAndFX,
@@ -332,6 +338,7 @@ export class HeroController {
     this.specialCooldown = Math.max(0, this.specialCooldown - dt);
     this.dashCooldown = Math.max(0, this.dashCooldown - dt);
     this.invulnTimer = Math.max(0, this.invulnTimer - dt);
+    this.staggerTimer = Math.max(0, this.staggerTimer - dt);
     this.swingAnimTimer = Math.max(0, this.swingAnimTimer - dt);
     this.spinAnimTimer = Math.max(0, this.spinAnimTimer - dt);
     this.body?.update(dt, this.rig.root.rotation.y);
@@ -355,7 +362,7 @@ export class HeroController {
 
     // Passive HP regeneration
     if (this.hp < this.maxHp) {
-      const regenRate = (getHeroRegenPerSec(save) + this.extraRegen) * (isDay ? 2.2 : 1.0);
+      const regenRate = (getHeroRegenPerSec(forge) + this.extraRegen) * (isDay ? 2.2 : 1.0);
       this.regenAccum += regenRate * dt;
       if (this.regenAccum >= 1) {
         const gain = Math.floor(this.regenAccum);
@@ -375,7 +382,7 @@ export class HeroController {
 
     // Dash trigger
     if (input.dashPressed && this.dashCooldown <= 0) {
-      this.dashCooldown = Math.max(0.6, getHeroDashCooldown(save) * this.cooldownMult);
+      this.dashCooldown = Math.max(0.6, getHeroDashCooldown(forge) * this.cooldownMult);
       this.dashActiveTimer = 0.22;
       this.invulnTimer = Math.max(this.invulnTimer, 0.34);
       if (hasMove) {
@@ -389,7 +396,7 @@ export class HeroController {
       combat.spawnBurst(this.pos.clone().add(new THREE.Vector3(0, 0.9, 0)), 0xfef3c7, 10, 5.5, 0.75, 0.35, 3);
     }
 
-    const moveSpeed = getHeroMoveSpeed(save);
+    const moveSpeed = getHeroMoveSpeed(forge);
     let movedDist = 0;
     if (this.dashActiveTimer > 0) {
       this.dashActiveTimer = Math.max(0, this.dashActiveTimer - dt);
@@ -467,14 +474,14 @@ export class HeroController {
     const nearestResource = this.findNearestResource(localNodes, Math.max(4.6, weaponCfg.range * 0.55));
 
     const wantAttack =
-      input.attackPressed || input.attackHeld || (save.settings.autoAttack && nearestEnemy !== null);
+      input.attackPressed || input.attackHeld || (input.autoAttack && nearestEnemy !== null);
 
     if (wantAttack && this.attackCooldown <= 0) {
       if (nearestEnemy) {
         this.performPrimaryAttack(
           nearestEnemy,
           input.aimWorldPos,
-          save,
+          forge,
           enemyManager,
           localEnemies,
           localNodes,
@@ -495,7 +502,7 @@ export class HeroController {
         this.performPrimaryAttack(
           null,
           input.aimWorldPos,
-          save,
+          forge,
           enemyManager,
           localEnemies,
           localNodes,
@@ -516,7 +523,7 @@ export class HeroController {
         nearestEnemy,
         input.aimWorldPos,
         currentLocationKey,
-        save,
+        forge,
         enemyManager,
         localEnemies,
         combat,
@@ -533,7 +540,7 @@ export class HeroController {
   private performPrimaryAttack(
     target: ActiveEnemy | null,
     aimWorldPos: THREE.Vector3 | null,
-    save: SaveData,
+    forge: ForgeState,
     enemyManager: EnemyManager,
     localEnemies: ActiveEnemy[],
     localNodes: WorldResourceNode[],
@@ -557,7 +564,7 @@ export class HeroController {
           ? this.rangedDamageMult
           : 1;
     const baseDmg = Math.round(
-      getWeaponDamage(this.equippedWeapon, save.weaponLevels[this.equippedWeapon]) *
+      getWeaponDamage(this.equippedWeapon, forge.weaponLevels[this.equippedWeapon]) *
         this.damageMultiplier *
         weaponAffinityMult,
     );
@@ -731,7 +738,7 @@ export class HeroController {
     nearestEnemy: ActiveEnemy | null,
     aimWorldPos: THREE.Vector3 | null,
     currentLocationKey: string,
-    save: SaveData,
+    forge: ForgeState,
     enemyManager: EnemyManager,
     localEnemies: ActiveEnemy[],
     combat: CombatAndFX,
@@ -750,7 +757,7 @@ export class HeroController {
         : this.equippedWeapon === 'bow'
           ? this.rangedDamageMult
           : 1;
-    const baseDmg = getWeaponDamage(this.equippedWeapon, save.weaponLevels[this.equippedWeapon]);
+    const baseDmg = getWeaponDamage(this.equippedWeapon, forge.weaponLevels[this.equippedWeapon]);
     const specialDmg = Math.round(baseDmg * cfg.specialDamageMult * this.damageMultiplier * weaponAffinityMult);
 
     audio.playSpecialAbility();

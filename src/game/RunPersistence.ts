@@ -1,3 +1,4 @@
+import { sanitizeForge } from './Forge';
 import type { Phase4EventAccumulatedBonuses } from './rules';
 import type {
   BiomeId,
@@ -5,6 +6,7 @@ import type {
   DayCheckpoint,
   DayNightPhase,
   DifficultyId,
+  ForgeState,
   LordUpgradeId,
   RelicId,
   SavedActiveRun,
@@ -55,7 +57,7 @@ export interface RunProgress {
   squadFormation: SquadFormation;
   eventBonuses: Phase4EventAccumulatedBonuses;
   nextWaveHpReduction: number;
-  pendingCrowns: number;
+  forge: ForgeState;
   lakeAmbushTriggeredCycle: number;
   equippedWeapon: WeaponId | null;
 }
@@ -81,7 +83,7 @@ export function readRunProgress(saved: DayCheckpoint, fallbackCommanderId: Comma
       towerDamage: saved.eventTowerDamageBonus ?? 0,
     },
     nextWaveHpReduction: saved.nextWaveHpReduction ?? 0,
-    pendingCrowns: saved.pendingCrowns ?? 0,
+    forge: sanitizeForge(saved.forge),
     lakeAmbushTriggeredCycle: saved.lakeAmbushTriggeredCycle ?? -1,
     equippedWeapon: saved.equippedWeapon ?? null,
   };
@@ -92,7 +94,6 @@ export interface RunStatsProgress {
   runEnemiesDefeated: number;
   runChestsOpened: number;
   runGoldEarned: number;
-  runCrownsEarned: number;
 }
 
 export function readRunStats(saved: SavedActiveRun): RunStatsProgress {
@@ -101,6 +102,5 @@ export function readRunStats(saved: SavedActiveRun): RunStatsProgress {
     runEnemiesDefeated: saved.runEnemiesDefeated ?? 0,
     runChestsOpened: saved.runChestsOpened ?? 0,
     runGoldEarned: saved.runGoldEarned ?? 0,
-    runCrownsEarned: saved.runCrownsEarned ?? 0,
   };
 }

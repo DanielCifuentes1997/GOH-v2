@@ -25,7 +25,7 @@ export function GameHUD({
   missionsOpen,
   onOpenMissions,
   onCloseMissions,
-  onOpenArmory,
+  onOpenSmithy,
   onSetUnitSquadCount,
   onSetAllSquad,
   onSetSquadOrder,
@@ -94,8 +94,6 @@ export function GameHUD({
               ? 'text-[#fde047] text-lg font-extrabold'
               : item.kind === 'gold'
                 ? 'text-[#facc15] text-sm font-bold'
-                : item.kind === 'crown'
-                  ? 'text-[#fbbf24] text-sm font-extrabold'
                   : item.kind === 'heal'
                     ? 'text-[#4ade80] text-sm font-bold'
                     : 'text-white text-sm font-bold';
@@ -225,10 +223,9 @@ export function GameHUD({
       {!touchMode && !drawingWall && (
         <DesktopActionBar
           hud={hud}
-          save={save}
           armyOpen={armyOpen}
           onToggleArmy={onToggleArmy}
-          onOpenArmory={onOpenArmory}
+          onOpenSmithy={onOpenSmithy}
           onSetAllSquad={onSetAllSquad}
           onSetSquadOrder={onSetSquadOrder}
           onTogglePlacementMode={onTogglePlacementMode}

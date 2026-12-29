@@ -44,5 +44,5 @@ export function readSaveFile(text: string): SaveFileResult {
 }
 
 export function isSaveObject(raw: unknown): raw is object {
-  return !!raw && typeof raw === 'object' && !Array.isArray(raw) && 'crowns' in raw && 'settings' in raw;
+  return !!raw && typeof raw === 'object' && !Array.isArray(raw) && 'weaponsUnlocked' in raw && 'settings' in raw;
 }

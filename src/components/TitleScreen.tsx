@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BookOpen, Compass, Crown, Flame, FolderOpen, HelpCircle, Infinity as InfinityIcon, Keyboard, Music, Play, Shield, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { BookOpen, Compass, Flame, FolderOpen, HelpCircle, Infinity as InfinityIcon, Keyboard, Music, Play, Shield, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { DIFFICULTIES } from '../game/config';
 import { COMMANDERS } from '../game/phase4Data';
 import { getControlKeyLabels } from '../game/rules';
@@ -16,7 +16,6 @@ interface TitleScreenProps {
   onQuickPlay: () => void;
   onOpenCommanders: () => void;
   onOpenBiomes: () => void;
-  onOpenArmory: () => void;
   onStartInfinite: () => void;
   onOpenControls: () => void;
   onOpenCodex: () => void;
@@ -36,7 +35,6 @@ export function TitleScreen({
   onQuickPlay,
   onOpenCommanders,
   onOpenBiomes,
-  onOpenArmory,
   onStartInfinite,
   onOpenControls,
   onOpenCodex,
@@ -94,15 +92,6 @@ export function TitleScreen({
         <span>Guía</span>
         {!isCompactLandscape && <span className="hidden sm:inline">[G]</span>}
       </button>
-      <div
-        className={`goh-panel-soft pointer-events-auto flex items-center gap-1 rounded-lg ${
-          isCompactLandscape ? 'h-8 px-2 text-xs' : 'h-8 sm:h-10 px-2.5 sm:px-3.5 text-xs sm:text-sm'
-        }`}
-      >
-        <Crown className="w-3.5 h-3.5 shrink-0 text-[#f5c84c]" aria-hidden="true" />
-        <span className="font-mono-num font-bold text-[#f7e5b7]">{save.crowns}</span>
-        {!isCompactLandscape && <span className="hidden sm:inline text-xs text-[#b8ae9c]">Coronas</span>}
-      </div>
       <button
         type="button"
         data-testid="title-music-btn"
@@ -291,14 +280,6 @@ export function TitleScreen({
               </button>
               <button
                 type="button"
-                onClick={onOpenArmory}
-                className="goh-btn-secondary rounded-lg px-2.5 py-1.5 text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
-              >
-                <Crown className="w-3.5 h-3.5 text-[#f0c76e] shrink-0" aria-hidden="true" />
-                <span>Armería</span>
-              </button>
-              <button
-                type="button"
                 onClick={onStartInfinite}
                 className="goh-btn-secondary rounded-lg px-2.5 py-1.5 text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
@@ -340,7 +321,7 @@ export function TitleScreen({
         }}
       />
 
-      {/* Top-Right Compact Install, Guide, Music, Audio & Crowns bar */}
+      {/* Top-Right Compact Install, Guide, Music, Audio bar */}
       {topUtilityBar}
 
       {/* Left-Third Asymmetric Title Lockup & Menu Actions */}
@@ -473,7 +454,6 @@ export function TitleScreen({
                 </div>
                 <div className="text-[11px] text-[#a7f3d0] truncate">
                   {savedRunSummary.biomeName} · {savedRunSummary.isInfinite ? 'Infinito' : DIFFICULTIES[savedRunSummary.difficulty].name} · {savedRunSummary.gold} Oro
-                  {savedRunSummary.pendingCrowns > 0 ? ` · +${savedRunSummary.pendingCrowns} Cor.` : ''}
                 </div>
               </div>
               <Play className="w-5 h-5 text-[#6ee7b7] shrink-0" aria-hidden="true" />
@@ -510,14 +490,6 @@ export function TitleScreen({
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={onOpenArmory}
-            className="goh-btn-secondary w-full rounded-lg px-4 py-2 text-xs sm:text-sm font-semibold flex items-center justify-between cursor-pointer whitespace-nowrap"
-          >
-            <span>Armería y Mejoras (T)</span>
-            <Crown className="w-4 h-4 text-[#f0c76e] shrink-0" aria-hidden="true" />
-          </button>
 
           <div className="grid grid-cols-2 gap-2">
             <button

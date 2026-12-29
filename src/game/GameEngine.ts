@@ -26,7 +26,7 @@ import {
   sealedChestDay,
   type CampaignDay,
 } from './Campaign';
-import { BIOMES, BUILDINGS, DIFFICULTIES, FACTIONS, getMissions, WEAPONS } from './config';
+import { BIOMES, BUILDINGS, DIFFICULTIES, FACTIONS, getMissions, HERO_RESPAWN, WEAPONS } from './config';
 import { EnemyManager, type ActiveEnemy } from './EnemyManager';
 import { loadHeroModel } from './HeroGltfBody';
 import { HeroController } from './HeroController';
@@ -51,8 +51,6 @@ import { createPlacementPreviewPad } from './ProceduralModels';
 import {
   armyUpkeepCost,
   clampToPlayableIsland,
-  computeCrownBankingOnDawn,
-  computeDawnCrownReward,
   computePhase4Modifiers,
   countRemainingChestGuardians,
   generateWaveDefinition,
@@ -95,6 +93,7 @@ import type {
   DayNightPhase,
   DifficultyId,
   FloatingNumberItem,
+  ForgeState,
   GameScreenState,
   HudSnapshot,
   LordUpgradeId,
@@ -121,6 +120,8 @@ import type {
   WeatherId,
   WorldZoneLocation,
 } from './types';
+import { buyUpgrade, buyWeapon, createForge, type ForgePurchase } from './Forge';
+import { animateSmithy, chooseSmithySpot, createSmithyModel, SMITHY_RADIUS, type SmithyModel } from './Smithy';
 import { WeatherFX } from './WeatherFX';
 import { TOWER_WEAPONS, isTowerWeapon } from './towers';
 import { getCaveExitSpawn, getGlideDuration, getGlidePose, getSailingPoseOnPath, getVoyageDuration, planVoyage } from './Voyage';
@@ -170,6 +171,7 @@ export interface EngineCallbacks {
   onMinimapUpdate: (minimap: MinimapSnapshot) => void;
   onFloatingNumber: (item: FloatingNumberItem) => void;
   onSaveChange: (save: SaveData) => void;
+  onOpenSmithy: () => void;
 }
 
 interface SailingState {
@@ -286,13 +288,14 @@ export class GameEngine {
   private lakeAmbushActive = false;
   private modalPaused = false;
 
-  // Run Statistics & Provisional Crowns (banked at Dawn / Victory)
-  private pendingCrowns = 0;
+  private smithy: { pos: Vec2; model: SmithyModel; obstacles: Array<{ x: number; z: number; radius: number }> } | null = null;
+  private forge: ForgeState = createForge(this.saveManager.getData().weaponsUnlocked);
+
+  // Run Statistics
   private runElapsed = 0;
   private runEnemiesDefeated = 0;
   private runChestsOpened = 0;
   private runGoldEarned = 0;
-  private runCrownsEarned = 0;
   private runStats: RunStats | null = null;
   private defeatBeatTimer = 0;
 
@@ -555,6 +558,8 @@ export class GameEngine {
 
     this.world = new WorldGenerator(biomeId);
     this.scene.add(this.world.root);
+    this.smithy = null;
+    this.placeSmithy([]);
     if (this.grass) {
       this.scene.remove(this.grass.mesh);
       this.grass.dispose();
@@ -586,7 +591,8 @@ export class GameEngine {
     this.scene.add(this.archers.root);
     this.archerWarningTimer = 0;
 
-    this.hero = new HeroController(biomeId, save);
+    this.forge = createForge(save.weaponsUnlocked);
+    this.hero = new HeroController(biomeId, save.settings.commanderId, this.forge);
     this.scene.add(this.hero.rig.root);
 
     this.location = { kind: 'main' };
@@ -606,7 +612,6 @@ export class GameEngine {
     this.chestRespawnCycle = 0;
     this.lakeAmbushTriggeredCycle = -1;
     this.lakeAmbushActive = false;
-    this.pendingCrowns = 0;
     this.modalPaused = false;
 
     // Reset Phase 4 run state
@@ -631,14 +636,13 @@ export class GameEngine {
     this.night = 1;
     this.nightBlend = isTitlePreview ? 0.22 : 0;
     this.dawnTimer = 0;
-    this.gold = getStartingGold(save, biomeId, this.difficulty);
+    this.gold = getStartingGold(biomeId, this.difficulty);
     this.gameSpeed = 1;
     this.selectedFoundationId = null;
     this.runElapsed = 0;
     this.runEnemiesDefeated = 0;
     this.runChestsOpened = 0;
     this.runGoldEarned = this.gold;
-    this.runCrownsEarned = 0;
     this.runStats = null;
     this.defeatBeatTimer = 0;
 
@@ -658,6 +662,33 @@ export class GameEngine {
 
     this.cameraRig.look.copy(this.hero.pos);
     this.applyAtmosphere(this.nightBlend);
+  }
+
+  // Pone la herrería en el primer lugar libre del patio; al cargar una partida se evitan sus edificios.
+  private placeSmithy(foundations: Vec2[]): void {
+    const solids = (this.world.solidObstaclesByLocation.main ??= []);
+    const old = this.smithy;
+    if (old) {
+      this.world.obstacles = this.world.obstacles.filter((o) => !old.obstacles.includes(o));
+      const i = solids.indexOf(old.obstacles[1]);
+      if (i >= 0) solids.splice(i, 1);
+    }
+    const pos = chooseSmithySpot(this.biomeId, foundations, this.world.obstacles);
+    const model = old?.model ?? createSmithyModel();
+    model.group.position.set(pos.x, groundHeightAt(pos.x, pos.z, this.biomeId), pos.z);
+    model.group.rotation.y = Math.atan2(pos.x, pos.z);
+    this.world.surfaceGroup.add(model.group);
+    const site = { ...pos, radius: SMITHY_RADIUS, kind: 'rock' as const };
+    const solid = { ...pos, radius: SMITHY_RADIUS };
+    this.world.obstacles.push(site);
+    solids.push(solid);
+    this.smithy = { pos, model, obstacles: [site, solid] };
+  }
+
+  private openSmithy(): void {
+    if (this.screen !== 'playing') return;
+    this.selectedFoundationId = null;
+    this.callbacks.onOpenSmithy();
   }
 
   private buildCurrentActiveRunSnapshot(): SavedActiveRun {
@@ -692,7 +723,7 @@ export class GameEngine {
       eventAllyHpBonus: this.eventBonuses.allyHp,
       eventTowerDamageBonus: this.eventBonuses.towerDamage,
       nextWaveHpReduction: this.nextWaveHpReduction,
-      pendingCrowns: this.pendingCrowns,
+      forge: this.forge,
       lakeAmbushTriggeredCycle: this.lakeAmbushTriggeredCycle,
       equippedWeapon: this.hero.equippedWeapon,
       wall: this.buildings.wall.export() ?? undefined,
@@ -704,7 +735,6 @@ export class GameEngine {
       runEnemiesDefeated: this.runEnemiesDefeated,
       runChestsOpened: this.runChestsOpened,
       runGoldEarned: this.runGoldEarned,
-      runCrownsEarned: this.runCrownsEarned,
     };
   }
 
@@ -728,7 +758,7 @@ export class GameEngine {
     );
   }
 
-  // Restaura comandante, reliquias, Señor, clima, bonos de eventos y coronas pendientes desde una partida guardada.
+  // Restaura comandante, reliquias, Señor, clima, bonos de eventos y herrería desde una partida guardada.
   private applyRunProgress(saved: DayCheckpoint): void {
     const progress = readRunProgress(saved, this.commanderId);
     this.commanderId = progress.commanderId;
@@ -744,12 +774,12 @@ export class GameEngine {
     this.weatherFX.setWeather(this.weatherId);
     this.eventBonuses = progress.eventBonuses;
     this.nextWaveHpReduction = progress.nextWaveHpReduction;
-    this.pendingCrowns = progress.pendingCrowns;
+    this.forge = progress.forge;
     this.lakeAmbushTriggeredCycle = progress.lakeAmbushTriggeredCycle;
     this.lakeAmbushActive = false;
     this.recomputePhase4Modifiers();
     if (progress.equippedWeapon) {
-      this.hero.equipWeapon(progress.equippedWeapon, this.saveManager.getData());
+      this.hero.equipWeapon(progress.equippedWeapon, this.forge);
     }
   }
 
@@ -772,6 +802,7 @@ export class GameEngine {
       saved.squadOrder ?? 'follow',
     );
     this.buildings.wall.restore(saved.wall);
+    this.placeSmithy(saved.foundations);
     this.activeDawnEvent = DAWN_EVENTS.find((e) => e.id === saved.pendingDawnEventId) ?? null;
     this.seenDawnEventIds = [...(saved.seenDawnEventIds ?? [])];
     this.applyRunProgress(saved);
@@ -780,7 +811,6 @@ export class GameEngine {
     this.runEnemiesDefeated = stats.runEnemiesDefeated;
     this.runChestsOpened = stats.runChestsOpened;
     this.runGoldEarned = stats.runGoldEarned;
-    this.runCrownsEarned = stats.runCrownsEarned;
   }
 
   // Devuelve al héroe al castillo con vida completa y trae al escuadrón de expedición con él.
@@ -788,7 +818,7 @@ export class GameEngine {
     const startY = groundHeightAt(0, 8.2, this.biomeId);
     this.hero.respawnTimer = 0;
     this.hero.rig.bodyPivot.visible = true;
-    this.hero.syncWithSave(this.saveManager.getData());
+    this.hero.syncForge(this.forge);
     this.hero.hp = this.hero.maxHp;
     this.hero.teleportTo(0, startY, 8.2, 0);
     this.buildings.relocateExpeditionSquad(this.hero.pos, 'main', this.getGroundYForLocation);
@@ -833,6 +863,7 @@ export class GameEngine {
       this.isInfinite,
       this.difficulty,
       buildingCounts,
+      this.buildings.countArmy(),
     );
 
     // Every 3 Days (Day 4, 7, 10, 13...) refill all chests & respawn tougher guardians!
@@ -984,7 +1015,7 @@ export class GameEngine {
 
   /**
    * Restores a previously auto-saved campaign run (biome, day, gold, buildings,
-   * army, chests, relics, Lord level, and provisional crowns) cleanly.
+   * army, chests, relics, Lord level and smithy) cleanly.
    */
   public continueSavedRun(): boolean {
     const savedRun = this.saveManager.loadActiveRun();
@@ -1044,7 +1075,7 @@ export class GameEngine {
       const oldPos = this.hero.pos.clone();
       const oldYaw = this.hero.yaw;
       this.scene.remove(this.hero.rig.root);
-      this.hero = new HeroController(this.biomeId, updatedSave);
+      this.hero = new HeroController(this.biomeId, commanderId, this.forge);
       this.hero.teleportTo(oldPos.x, oldPos.y, oldPos.z, oldYaw);
       this.scene.add(this.hero.rig.root);
       this.recomputePhase4Modifiers();
@@ -1063,7 +1094,7 @@ export class GameEngine {
       this.eventBonuses,
     );
     if (this.hero) {
-      this.hero.syncPhase4(this.phase4Mods, this.saveManager.getData());
+      this.hero.syncPhase4(this.phase4Mods, this.forge);
     }
     if (this.buildings) {
       this.buildings.applyPhase4Modifiers(this.phase4Mods);
@@ -1097,10 +1128,9 @@ export class GameEngine {
   private grantRelicFrom(sourceKind: 'boss' | 'high_chest' | 'event', worldPos: THREE.Vector3): RelicId | null {
     const rolled = rollRelicDrop(this.relics, sourceKind);
     if (!rolled) {
-      // All 6 slots full -> convert duplicate relic into generous Gold + Crowns!
-      this.addGold(32, worldPos, false);
-      this.addCrowns(4, worldPos);
-      this.showBanner('Ranuras de Reliquia llenas (6/6) · Reliquia convertida en +32 Oro y +4 Coronas', 3.4);
+      // All 6 slots full -> convert duplicate relic into Gold.
+      this.addGold(40, worldPos, false);
+      this.showBanner('Ranuras de Reliquia llenas (6/6) · Reliquia convertida en +40 Oro', 3.4);
       return null;
     }
     this.relics.push(rolled);
@@ -1203,7 +1233,6 @@ export class GameEngine {
 
     if (opt.goldCost) this.gold -= opt.goldCost;
     if (opt.goldDelta) this.addGold(opt.goldDelta, this.hero.pos, false);
-    if (opt.crownsDelta) this.addCrowns(opt.crownsDelta, this.hero.pos);
     const applied = applyDawnOptionBonuses(this.eventBonuses, this.nextWaveHpReduction, opt);
     this.eventBonuses = applied.bonuses;
     this.nextWaveHpReduction = applied.nextWaveHpReduction;
@@ -1244,16 +1273,6 @@ export class GameEngine {
       this.input.attackHeld = false;
       this.input.rightDragging = false;
     }
-  }
-
-  public resetAllStats(): void {
-    this.saveManager.resetProgress();
-    const fresh = this.saveManager.getData();
-    this.difficulty = fresh.settings.difficulty;
-    this.hero.syncWithSave(fresh);
-    this.callbacks.onSaveChange({ ...fresh });
-    this.showBanner('Estadísticas y progreso reiniciados desde cero', 3.0);
-    this.emitHud();
   }
 
   public getSaveSlots(): SaveSlotInfo[] {
@@ -1368,7 +1387,7 @@ export class GameEngine {
   }
 
   public selectWeapon(weaponId: WeaponId): void {
-    if (this.hero.equipWeapon(weaponId, this.saveManager.getData())) {
+    if (this.hero.equipWeapon(weaponId, this.forge)) {
       this.emitHud();
     }
   }
@@ -1565,7 +1584,7 @@ export class GameEngine {
     const gates = fortressGates(this.world.layout);
     const hp = (kind: StructureKind) => structureMaxHp(kind, this.biomeId, this.difficulty);
     const groundAt = (x: number, z: number) => groundHeightAt(x, z, this.biomeId);
-    const wave = generateFinalWave(this.biomeId, this.night, this.difficulty, this.getMainBuildingCounts());
+    const wave = generateFinalWave(this.biomeId, this.night, this.difficulty, this.getMainBuildingCounts(), this.buildings.countArmy());
     this.currentWave = wave;
     this.enemies.startWave(wave, false, true);
     this.enemies.setupFortress(
@@ -1663,7 +1682,6 @@ export class GameEngine {
         this.combat.addShake(0.25);
       }
       if (fb.wonTimer <= 0) {
-        this.addCrowns(this.currentWave?.crownReward ?? 0, undefined, true);
         this.finishRun(true);
       }
       return;
@@ -1761,7 +1779,7 @@ export class GameEngine {
       fortressName: f.name,
       lordName: getEnemyLord(this.biomeId).name,
       enemies: this.assaultMenuOpen
-        ? summarizeWave(generateFinalWave(this.biomeId, this.night, this.difficulty, this.getMainBuildingCounts()))
+        ? summarizeWave(generateFinalWave(this.biomeId, this.night, this.difficulty, this.getMainBuildingCounts(), this.buildings.countArmy()))
         : [],
       hasWall: this.buildings.wall.hasWall(),
     };
@@ -2359,7 +2377,7 @@ export class GameEngine {
   }
 
   // --------------------------------------------------------------------------
-  // BUILDING & ARMORY ACTIONS
+  // BUILDING & SMITHY ACTIONS
   // --------------------------------------------------------------------------
 
   public selectFoundation(id: string | null): void {
@@ -2426,28 +2444,30 @@ export class GameEngine {
     }
   }
 
-  public buyArmoryWeapon(weaponId: WeaponId): boolean {
-    const ok = this.saveManager.unlockOrUpgradeWeapon(weaponId);
-    if (ok) {
-      const save = this.saveManager.getData();
-      this.hero.syncWithSave(save);
-      this.audio.playUpgrade();
-      this.callbacks.onSaveChange({ ...save });
-      this.emitHud();
-    }
-    return ok;
+  public buyWeapon(weaponId: WeaponId): boolean {
+    if (!this.payForge(buyWeapon(this.forge, weaponId, this.gold))) return false;
+    // El arma queda abierta también para los demás reinos.
+    this.saveManager.unlockWeapon(weaponId);
+    return true;
   }
 
-  public buyArmoryUpgrade(upgradeId: UpgradeId): boolean {
-    const ok = this.saveManager.buyPermanentUpgrade(upgradeId);
-    if (ok) {
-      const save = this.saveManager.getData();
-      this.hero.syncWithSave(save);
-      this.audio.playUpgrade();
-      this.callbacks.onSaveChange({ ...save });
-      this.emitHud();
-    }
-    return ok;
+  public buyUpgrade(upgradeId: UpgradeId): boolean {
+    return this.payForge(buyUpgrade(this.forge, upgradeId, this.gold));
+  }
+
+  private payForge(purchase: ForgePurchase | null): boolean {
+    if (!purchase) return false;
+    this.gold -= purchase.cost;
+    this.forge = purchase.forge;
+    this.hero.syncForge(this.forge);
+    this.audio.playUpgrade();
+    this.emitHud();
+    return true;
+  }
+
+  private unlockBuilding(type: BuildingType): void {
+    this.saveManager.unlockBuilding(type);
+    this.callbacks.onSaveChange({ ...this.saveManager.getData() });
   }
 
   // --------------------------------------------------------------------------
@@ -2701,6 +2721,7 @@ export class GameEngine {
       world: this.world,
       buildings: this.buildings,
       foundationRadius: 5.8,
+      smithyPos: this.smithy?.pos,
       wallSegments: this.buildings.wall.segments,
     });
     const locKey = this.getCurrentLocationKey();
@@ -2734,7 +2755,9 @@ export class GameEngine {
       return;
     }
 
-    if (target?.kind === 'wall') {
+    if (target?.kind === 'smithy') {
+      this.openSmithy();
+    } else if (target?.kind === 'wall') {
       this.toggleWallMenu();
     } else if (target?.kind === 'castle') {
       this.selectedFoundationId = this.selectedFoundationId === 'castle' ? null : 'castle';
@@ -2752,7 +2775,7 @@ export class GameEngine {
     }
   }
 
-  // Abre el cofre si ya no lo protege ningún guardián: oro, coronas, XP del Señor y posible reliquia.
+  // Abre el cofre si ya no lo protege ningún guardián: oro, XP del Señor y posible reliquia.
   private openChest(c: WorldChest, locKey: string): void {
     const sealedUntil = sealedChestDay(this.campaignDay(), c.id);
     if (sealedUntil !== null) {
@@ -2781,7 +2804,6 @@ export class GameEngine {
     const diff = DIFFICULTIES[this.difficulty];
     const goldAmt = Math.max(6, Math.round(c.gold * diff.killGoldMult));
     this.addGold(goldAmt, c.pos);
-    if (c.crowns > 0) this.addCrowns(c.crowns, c.pos);
     const xpGain = c.tier === 'boss' ? 55 : c.tier === 'epic' ? 35 : c.tier === 'hard' ? 22 : 12;
     this.grantLordXp(xpGain, c.pos);
     this.combat.spawnBurst(
@@ -2799,12 +2821,7 @@ export class GameEngine {
         ? this.grantRelicFrom(c.tier === 'boss' ? 'boss' : 'high_chest', c.pos)
         : null;
     if (!droppedRelic) {
-      this.showBanner(
-        c.crowns > 0
-          ? `¡${c.label}: +${goldAmt} Oro y +${c.crowns} Coronas!`
-          : `¡${c.label}: +${goldAmt} Oro!`,
-        3.4,
-      );
+      this.showBanner(`¡${c.label}: +${goldAmt} Oro!`, 3.4);
     }
     this.evaluateMissions();
     this.emitHud();
@@ -2827,6 +2844,7 @@ export class GameEngine {
       world: this.world,
       enemies: this.enemies,
       buildings: this.buildings,
+      smithyPos: this.smithy?.pos,
       glideTravel: !!this.world.layout.glide,
       chestSealedUntil: (id) => sealedChestDay(this.campaignDay(), id),
     });
@@ -2867,10 +2885,11 @@ export class GameEngine {
         this.completedMissionIds.add(m.id);
         this.audio.playDawnFanfare();
         this.addGold(m.rewardGold, this.hero.pos);
-        this.addCrowns(m.rewardCrowns, this.hero.pos);
+        if (m.rewardBuilding) this.unlockBuilding(m.rewardBuilding);
         this.grantLordXp(45, this.hero.pos);
         this.showBanner(
-          `¡MISIÓN COMPLETADA: ${m.title}! +${m.rewardGold} Oro y +${m.rewardCrowns} Coronas` +
+          `¡MISIÓN COMPLETADA: ${m.title}! +${m.rewardGold} Oro` +
+            (m.rewardBuilding ? ` · Ya puedes construir: ${BUILDINGS[m.rewardBuilding].name}` : '') +
             (missionOfDay(this.campaignDay())?.id === m.id ? ' · Ya puedes iniciar la batalla de hoy' : ''),
           4.6,
         );
@@ -2921,33 +2940,6 @@ export class GameEngine {
     );
   }
 
-  /**
-   * Crowns earned from chests/missions/ambushes during the day stay provisional
-   * until the player survives a Night (banked at Dawn) or achieves Victory,
-   * eliminating the Day-1 enter->loot->quit crown farming exploit!
-   */
-  private addCrowns(amount: number, worldPos?: THREE.Vector3, immediate = false): void {
-    if (amount <= 0) return;
-    const amt = Math.floor(amount);
-    if (immediate) {
-      this.runCrownsEarned += amt;
-      this.saveManager.addCrowns(amt);
-      this.callbacks.onSaveChange({ ...this.saveManager.getData() });
-    } else {
-      this.pendingCrowns += amt;
-    }
-    if (worldPos) {
-      this.combat.emitFloatingText(
-        worldPos.clone().add(new THREE.Vector3(0, 2.9, 0)),
-        immediate ? `+${amt} Coronas` : `+${amt} Coronas (pend.)`,
-        'crown',
-        this.camera,
-        this.viewportW,
-        this.viewportH,
-      );
-    }
-  }
-
   private onEnemyKilled = (e: ActiveEnemy): void => {
     if (e.structure) this.onStructureDestroyed(e);
     if (e.box) return;
@@ -2989,25 +2981,14 @@ export class GameEngine {
 
     const income = this.buildings.spawnDawnIncomeCoins(this.combat);
 
-    const crownBonus =
-      this.currentWave?.crownReward ??
-      computeDawnCrownReward(this.night, this.biomeId, false, this.difficulty);
-    const { totalBanked, nextPending } = computeCrownBankingOnDawn(this.pendingCrowns, crownBonus);
-    const securedFromDay = this.pendingCrowns;
-    this.pendingCrowns = nextPending;
-    this.addCrowns(totalBanked, this.hero.pos, true);
     this.grantLordXp(45, this.hero.pos);
 
     if (this.isInfinite) {
       this.saveManager.recordInfiniteNight(this.night);
     }
 
-    const crownMsg =
-      securedFromDay > 0
-        ? `¡+${totalBanked} Coronas aseguradas (${securedFromDay} botín + ${crownBonus} batalla)!`
-        : `+${totalBanked} Coronas aseguradas`;
     const upkeepMsg = upkeep > 0 ? ` · Mantenimiento del ejército -${upkeep} Oro` : '';
-    this.showBanner(`¡BATALLA GANADA! Amanece un nuevo día · Castillo 100% · +${income} Oro${upkeepMsg} · ${crownMsg}`, 4.0);
+    this.showBanner(`¡BATALLA GANADA! Amanece un nuevo día · Castillo 100% · +${income} Oro${upkeepMsg}`, 4.0);
     this.emitHud();
   }
 
@@ -3016,10 +2997,6 @@ export class GameEngine {
     if (victory) {
       this.audio.playVictory();
       this.saveManager.recordBiomeComplete(this.biomeId);
-      const victoryCrowns = this.difficulty === 'hard' ? 24 : 16;
-      const { totalBanked, nextPending } = computeCrownBankingOnDawn(this.pendingCrowns, victoryCrowns);
-      this.pendingCrowns = nextPending;
-      this.addCrowns(totalBanked, undefined, true);
       this.saveManager.clearActiveRun();
     } else {
       this.audio.playDefeat();
@@ -3038,7 +3015,6 @@ export class GameEngine {
       chestsOpened: this.runChestsOpened,
       missionsCompleted: this.completedMissionIds.size,
       totalGoldEarned: this.runGoldEarned,
-      crownsEarned: this.runCrownsEarned,
       elapsedSeconds: Math.round(this.runElapsed),
       castleHpPercent: Math.round((this.buildings.castleHp / this.buildings.castleMaxHp) * 100),
       retryDayNumber: this.dayCheckpoint?.night ?? this.night,
@@ -3239,9 +3215,10 @@ export class GameEngine {
     this.lastTime = now;
     const realDt = Math.min(Math.max(rawDt, 0.001), 0.05);
     this.elapsed += realDt;
+    if (this.smithy) animateSmithy(this.smithy.model, this.elapsed, this.nightBlend);
 
-    const save = this.saveManager.getData();
     this.syncMouseLook();
+    this.hero.respawnDelay = this.phase === 'night' ? HERO_RESPAWN.battle : HERO_RESPAWN.exploring;
 
     if (this.screen === 'title') {
       this.world.update(realDt, this.elapsed, this.nightBlend, false);
@@ -3256,7 +3233,7 @@ export class GameEngine {
         [],
         this.combat,
         this.audio,
-        save,
+        this.forge,
         this.getGroundYForLocation,
         this.clampPosForLocation,
         () => {},
@@ -3344,13 +3321,14 @@ export class GameEngine {
               dashPressed: this.input.dashQueued,
               attackPressed: this.input.attackQueued,
               attackHeld: attackHeldEffective,
+              autoAttack: this.saveManager.getData().settings.autoAttack,
               specialPressed: this.input.specialQueued,
               cameraYaw: this.cameraRig.yaw,
               aimWorldPos: this.input.aimWorldPos,
               lookDir,
               firstPerson: this.cameraRig.isFirstPerson(),
             },
-            save,
+            this.forge,
             this.enemies,
             this.world.resourceNodes,
             this.combat,
@@ -3400,7 +3378,7 @@ export class GameEngine {
           this.enemies.enemies,
           this.combat,
           this.audio,
-          save,
+          this.forge,
           this.getGroundYForLocation,
           this.clampPosForLocation,
           (enemy, dmg, isCrit, slowFactor, slowDuration, source) => {
@@ -3569,11 +3547,10 @@ export class GameEngine {
         this.lakeAmbushActive = false;
         const rewardPos = this.hero.pos.clone();
         this.addGold(45, rewardPos);
-        this.addCrowns(8, rewardPos);
         this.grantLordXp(35, rewardPos);
         this.combat.spawnBurst(rewardPos.clone().add(new THREE.Vector3(0, 1.4, 0)), 0xfacc15, 22, 7.5, 1.0, 0.65, 5);
         this.audio.playChestOpen();
-        this.showBanner('¡Lago Sombrío despejado! +45 Oro y +8 Coronas', 3.4);
+        this.showBanner('¡Lago Sombrío despejado! +45 Oro', 3.4);
       }
     }
   }
@@ -3692,8 +3669,7 @@ export class GameEngine {
       castleMaxHp: this.buildings.castleMaxHp,
       castleLevel: this.buildings.castleLevel,
       gold: Math.round(this.gold),
-      crowns: save.crowns,
-      pendingCrowns: this.pendingCrowns,
+      forge: this.forge,
       // Solo el título la muestra; leer el guardado en cada actualización de la partida sería un desperdicio.
       savedRunSummary: this.screen === 'title' ? summarizeSavedActiveRun(this.saveManager.loadActiveRun()) : null,
       saveFailed: this.saveManager.hasFailed(),
@@ -3713,7 +3689,7 @@ export class GameEngine {
       specialCooldown: Number(this.hero.specialCooldown.toFixed(1)),
       specialMaxCooldown: weaponCfg.specialCooldown,
       dashCooldown: Number(this.hero.dashCooldown.toFixed(1)),
-      dashMaxCooldown: getHeroDashCooldown(save),
+      dashMaxCooldown: getHeroDashCooldown(this.forge),
       gameSpeed: this.gameSpeed,
       autoAttack: save.settings.autoAttack,
       muted: this.audio.isMuted(),
@@ -3819,7 +3795,11 @@ export class GameEngine {
       isSailing: () => this.sailing !== null,
       isCloseView: () => this.cameraRig.isCloseView(),
       getLocationKind: () => this.location.kind,
-      getClickProxies: () => [...this.buildings.clickProxies, ...this.buildings.wall.clickTargets()],
+      getClickProxies: () => [
+        ...this.buildings.clickProxies,
+        ...this.buildings.wall.clickTargets(),
+        ...(this.smithy ? [this.smithy.model.clickProxy] : []),
+      ],
       unlockAudio: () => this.audio.unlock(),
       startFromTitle: () => {
         if (!this.continueSavedRun()) this.startGame(this.biomeId, false);
@@ -3833,7 +3813,10 @@ export class GameEngine {
         this.tryCommitFoundationPlacement();
       },
       cancelPlacement: () => this.cancelPlacement(),
-      toggleFoundationSelection: (fid) => this.selectFoundation(this.selectedFoundationId === fid ? null : fid),
+      toggleFoundationSelection: (fid) => {
+        if (fid === 'smithy') this.openSmithy();
+        else this.selectFoundation(this.selectedFoundationId === fid ? null : fid);
+      },
       wallClicked: (object, instanceId) => this.handleWallClick(object, instanceId),
       clearSelection: () => {
         if (this.selectedFoundationId) this.selectFoundation(null);

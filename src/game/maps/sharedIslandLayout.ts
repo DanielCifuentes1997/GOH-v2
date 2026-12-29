@@ -27,9 +27,9 @@ export function buildSharedIslandLayout(biomeId: BiomeId): BiomeMapLayout {
       difficultyLabel: 'Caverna Peligrosa (Ejército 3+)',
       roomRadius: 38,
       chests: [
-        { id: 'cave_north_c1', localPos: { x: -18, z: 5 }, gold: 34, crowns: 6, tier: 'hard', label: 'Cofre de la Galería Oeste' },
-        { id: 'cave_north_c2', localPos: { x: 18, z: -5 }, gold: 48, crowns: 9, tier: 'epic', label: 'Cofre de Cristal' },
-        { id: 'cave_north_boss', localPos: { x: 0, z: -26 }, gold: 105, crowns: 19, tier: 'boss', label: 'Cofre del Señor de la Gruta' },
+        { id: 'cave_north_c1', localPos: { x: -18, z: 5 }, gold: 34, tier: 'hard', label: 'Cofre de la Galería Oeste' },
+        { id: 'cave_north_c2', localPos: { x: 18, z: -5 }, gold: 48, tier: 'epic', label: 'Cofre de Cristal' },
+        { id: 'cave_north_boss', localPos: { x: 0, z: -26 }, gold: 105, tier: 'boss', label: 'Cofre del Señor de la Gruta' },
       ],
       resourceNodes: [
         { localPos: { x: -22, z: 16 }, kind: 'crystal', hits: 3, goldPerHit: 5 },
@@ -57,9 +57,9 @@ export function buildSharedIslandLayout(biomeId: BiomeId): BiomeMapLayout {
       difficultyLabel: 'Caverna Letal (Ejército 6+)',
       roomRadius: 42,
       chests: [
-        { id: 'cave_east_c1', localPos: { x: -21, z: 3 }, gold: 56, crowns: 10, tier: 'epic', label: 'Arca de las Sombras' },
-        { id: 'cave_east_c2', localPos: { x: 21, z: -4 }, gold: 68, crowns: 13, tier: 'epic', label: 'Tesoro del Abismo' },
-        { id: 'cave_east_boss', localPos: { x: 0, z: -30 }, gold: 155, crowns: 28, tier: 'boss', label: 'Reliquia del Titán Subterráneo' },
+        { id: 'cave_east_c1', localPos: { x: -21, z: 3 }, gold: 56, tier: 'epic', label: 'Arca de las Sombras' },
+        { id: 'cave_east_c2', localPos: { x: 21, z: -4 }, gold: 68, tier: 'epic', label: 'Tesoro del Abismo' },
+        { id: 'cave_east_boss', localPos: { x: 0, z: -30 }, gold: 155, tier: 'boss', label: 'Reliquia del Titán Subterráneo' },
       ],
       resourceNodes: [
         { localPos: { x: -24, z: 18 }, kind: 'crystal', hits: 4, goldPerHit: 6 },
@@ -88,9 +88,9 @@ export function buildSharedIslandLayout(biomeId: BiomeId): BiomeMapLayout {
       difficultyLabel: 'Caverna Suprema (Ejército 8+)',
       roomRadius: 46,
       chests: [
-        { id: 'cave_abyss_c1', localPos: { x: -24, z: 2 }, gold: 76, crowns: 14, tier: 'epic', label: 'Cofre de Guerra Antiguo' },
-        { id: 'cave_abyss_c2', localPos: { x: 24, z: 2 }, gold: 76, crowns: 14, tier: 'epic', label: 'Arca del Centinela' },
-        { id: 'cave_abyss_boss', localPos: { x: 0, z: -33 }, gold: 215, crowns: 40, tier: 'boss', label: 'Corona del Soberano Oscuro' },
+        { id: 'cave_abyss_c1', localPos: { x: -24, z: 2 }, gold: 76, tier: 'epic', label: 'Cofre de Guerra Antiguo' },
+        { id: 'cave_abyss_c2', localPos: { x: 24, z: 2 }, gold: 76, tier: 'epic', label: 'Arca del Centinela' },
+        { id: 'cave_abyss_boss', localPos: { x: 0, z: -33 }, gold: 215, tier: 'boss', label: 'Corona del Soberano Oscuro' },
       ],
       resourceNodes: [
         { localPos: { x: -24, z: 20 }, kind: 'crystal', hits: 5, goldPerHit: 8 },
@@ -125,11 +125,11 @@ export function buildSharedIslandLayout(biomeId: BiomeId): BiomeMapLayout {
       radius: 104,
       dockPos: { x: -82, z: -24 },
       chests: [
-        { id: 'isl_smug_c1', localPos: { x: -42, z: 24 }, gold: 38, crowns: 7, tier: 'hard', label: 'Botín de la Cala' },
-        { id: 'isl_smug_c2', localPos: { x: -10, z: -46 }, gold: 56, crowns: 10, tier: 'epic', label: 'Cofre del Vigía' },
-        { id: 'isl_smug_c3', localPos: { x: 24, z: 42 }, gold: 72, crowns: 14, tier: 'epic', label: 'Arca del Polvorín' },
-        { id: 'isl_smug_c4', localPos: { x: 54, z: 10 }, gold: 84, crowns: 16, tier: 'epic', label: 'Fortín de los Bucaneros' },
-        { id: 'isl_smug_boss', localPos: { x: 60, z: -34 }, gold: 155, crowns: 28, tier: 'boss', label: 'Tesoro del Capitán Coloso' },
+        { id: 'isl_smug_c1', localPos: { x: -42, z: 24 }, gold: 38, tier: 'hard', label: 'Botín de la Cala' },
+        { id: 'isl_smug_c2', localPos: { x: -10, z: -46 }, gold: 56, tier: 'epic', label: 'Cofre del Vigía' },
+        { id: 'isl_smug_c3', localPos: { x: 24, z: 42 }, gold: 72, tier: 'epic', label: 'Arca del Polvorín' },
+        { id: 'isl_smug_c4', localPos: { x: 54, z: 10 }, gold: 84, tier: 'epic', label: 'Fortín de los Bucaneros' },
+        { id: 'isl_smug_boss', localPos: { x: 60, z: -34 }, gold: 155, tier: 'boss', label: 'Tesoro del Capitán Coloso' },
       ],
       resourceNodes: [
         { localPos: { x: -54, z: 2 }, kind: 'gold', hits: 4, goldPerHit: 6 },
@@ -165,8 +165,8 @@ export function buildSharedIslandLayout(biomeId: BiomeId): BiomeMapLayout {
           difficultyLabel: 'Caverna Insular · Alta',
           roomRadius: 40,
           chests: [
-            { id: 'cave_smug1_c1', localPos: { x: -16, z: -6 }, gold: 52, crowns: 10, tier: 'epic', label: 'Cofre del Galeón' },
-            { id: 'cave_smug1_boss', localPos: { x: 6, z: -26 }, gold: 135, crowns: 24, tier: 'boss', label: 'Cofre del Kráken de Piedra' },
+            { id: 'cave_smug1_c1', localPos: { x: -16, z: -6 }, gold: 52, tier: 'epic', label: 'Cofre del Galeón' },
+            { id: 'cave_smug1_boss', localPos: { x: 6, z: -26 }, gold: 135, tier: 'boss', label: 'Cofre del Kráken de Piedra' },
           ],
           resourceNodes: [
             { localPos: { x: -20, z: 14 }, kind: 'gold', hits: 4, goldPerHit: 6 },
@@ -189,8 +189,8 @@ export function buildSharedIslandLayout(biomeId: BiomeId): BiomeMapLayout {
           difficultyLabel: 'Caverna Insular · Letal',
           roomRadius: 42,
           chests: [
-            { id: 'cave_smug2_c1', localPos: { x: -18, z: -4 }, gold: 64, crowns: 12, tier: 'epic', label: 'Bóveda de Plata' },
-            { id: 'cave_smug2_boss', localPos: { x: 0, z: -29 }, gold: 168, crowns: 30, tier: 'boss', label: 'Tesoro Perdido del Almirante' },
+            { id: 'cave_smug2_c1', localPos: { x: -18, z: -4 }, gold: 64, tier: 'epic', label: 'Bóveda de Plata' },
+            { id: 'cave_smug2_boss', localPos: { x: 0, z: -29 }, gold: 168, tier: 'boss', label: 'Tesoro Perdido del Almirante' },
           ],
           resourceNodes: [
             { localPos: { x: -22, z: 14 }, kind: 'crystal', hits: 4, goldPerHit: 7 },
@@ -216,11 +216,11 @@ export function buildSharedIslandLayout(biomeId: BiomeId): BiomeMapLayout {
       radius: 110,
       dockPos: { x: 86, z: -24 },
       chests: [
-        { id: 'isl_rel_c1', localPos: { x: 38, z: 32 }, gold: 64, crowns: 13, tier: 'epic', label: 'Relicario del Alba' },
-        { id: 'isl_rel_c2', localPos: { x: -12, z: -48 }, gold: 82, crowns: 17, tier: 'epic', label: 'Cámara del Centinela' },
-        { id: 'isl_rel_c3', localPos: { x: -46, z: 42 }, gold: 98, crowns: 19, tier: 'epic', label: 'Altar de Guerra' },
-        { id: 'isl_rel_c4', localPos: { x: 6, z: 58 }, gold: 108, crowns: 21, tier: 'epic', label: 'Pabellón del Guardián' },
-        { id: 'isl_rel_boss', localPos: { x: -66, z: -24 }, gold: 215, crowns: 40, tier: 'boss', label: 'Cofre Supremo de la Reliquia' },
+        { id: 'isl_rel_c1', localPos: { x: 38, z: 32 }, gold: 64, tier: 'epic', label: 'Relicario del Alba' },
+        { id: 'isl_rel_c2', localPos: { x: -12, z: -48 }, gold: 82, tier: 'epic', label: 'Cámara del Centinela' },
+        { id: 'isl_rel_c3', localPos: { x: -46, z: 42 }, gold: 98, tier: 'epic', label: 'Altar de Guerra' },
+        { id: 'isl_rel_c4', localPos: { x: 6, z: 58 }, gold: 108, tier: 'epic', label: 'Pabellón del Guardián' },
+        { id: 'isl_rel_boss', localPos: { x: -66, z: -24 }, gold: 215, tier: 'boss', label: 'Cofre Supremo de la Reliquia' },
       ],
       resourceNodes: [
         { localPos: { x: 52, z: 2 }, kind: 'crystal', hits: 4, goldPerHit: 7 },
@@ -257,8 +257,8 @@ export function buildSharedIslandLayout(biomeId: BiomeId): BiomeMapLayout {
           difficultyLabel: 'Caverna Abisal · Extrema',
           roomRadius: 42,
           chests: [
-            { id: 'cave_rel1_c1', localPos: { x: -20, z: -4 }, gold: 78, crowns: 15, tier: 'epic', label: 'Urna de los Reyes' },
-            { id: 'cave_rel1_boss', localPos: { x: 0, z: -29 }, gold: 185, crowns: 34, tier: 'boss', label: 'Trono de Obsidiana' },
+            { id: 'cave_rel1_c1', localPos: { x: -20, z: -4 }, gold: 78, tier: 'epic', label: 'Urna de los Reyes' },
+            { id: 'cave_rel1_boss', localPos: { x: 0, z: -29 }, gold: 185, tier: 'boss', label: 'Trono de Obsidiana' },
           ],
           resourceNodes: [
             { localPos: { x: -22, z: 16 }, kind: 'crystal', hits: 4, goldPerHit: 8 },
@@ -281,9 +281,9 @@ export function buildSharedIslandLayout(biomeId: BiomeId): BiomeMapLayout {
           difficultyLabel: 'Caverna Suprema · Ejército 10+',
           roomRadius: 46,
           chests: [
-            { id: 'cave_rel2_c1', localPos: { x: -22, z: -4 }, gold: 94, crowns: 17, tier: 'epic', label: 'Cámara del Dragón' },
-            { id: 'cave_rel2_c2', localPos: { x: 22, z: -4 }, gold: 94, crowns: 17, tier: 'epic', label: 'Altar de Estrellas' },
-            { id: 'cave_rel2_boss', localPos: { x: 0, z: -33 }, gold: 240, crowns: 46, tier: 'boss', label: 'Tesoro Mítico del Abismo' },
+            { id: 'cave_rel2_c1', localPos: { x: -22, z: -4 }, gold: 94, tier: 'epic', label: 'Cámara del Dragón' },
+            { id: 'cave_rel2_c2', localPos: { x: 22, z: -4 }, gold: 94, tier: 'epic', label: 'Altar de Estrellas' },
+            { id: 'cave_rel2_boss', localPos: { x: 0, z: -33 }, gold: 240, tier: 'boss', label: 'Tesoro Mítico del Abismo' },
           ],
           resourceNodes: [
             { localPos: { x: -24, z: 18 }, kind: 'crystal', hits: 5, goldPerHit: 8 },
@@ -316,7 +316,6 @@ export function buildSharedIslandLayout(biomeId: BiomeId): BiomeMapLayout {
       center: { x: -54, z: -24 },
       chestPos: { x: -60, z: -28 },
       chestGold: 18,
-      chestCrowns: 3,
       chestTier: 'normal',
       resourceNodes: [
         { pos: { x: -48, z: -18 }, kind: 'gold', hits: 3, goldPerHit: 3 },
@@ -335,7 +334,6 @@ export function buildSharedIslandLayout(biomeId: BiomeId): BiomeMapLayout {
       center: { x: 58, z: -18 },
       chestPos: { x: 64, z: -22 },
       chestGold: 28,
-      chestCrowns: 5,
       chestTier: 'hard',
       resourceNodes: [
         { pos: { x: 50, z: -14 }, kind: 'crystal', hits: 3, goldPerHit: 4 },
@@ -357,7 +355,6 @@ export function buildSharedIslandLayout(biomeId: BiomeId): BiomeMapLayout {
       center: { x: 34, z: -84 },
       chestPos: { x: 38, z: -90 },
       chestGold: 48,
-      chestCrowns: 8,
       chestTier: 'epic',
       resourceNodes: [
         { pos: { x: 28, z: -78 }, kind: 'gold', hits: 4, goldPerHit: 5 },
@@ -377,7 +374,6 @@ export function buildSharedIslandLayout(biomeId: BiomeId): BiomeMapLayout {
       center: { x: -46, z: 76 },
       chestPos: { x: -50, z: 82 },
       chestGold: 56,
-      chestCrowns: 10,
       chestTier: 'epic',
       resourceNodes: [
         { pos: { x: -38, z: 72 }, kind: 'crystal', hits: 4, goldPerHit: 5 },
@@ -398,7 +394,6 @@ export function buildSharedIslandLayout(biomeId: BiomeId): BiomeMapLayout {
       center: { x: -88, z: -18 },
       chestPos: { x: -94, z: -20 },
       chestGold: 64,
-      chestCrowns: 12,
       chestTier: 'epic',
       resourceNodes: [
         { pos: { x: -82, z: -12 }, kind: 'crystal', hits: 4, goldPerHit: 6 },
@@ -420,7 +415,6 @@ export function buildSharedIslandLayout(biomeId: BiomeId): BiomeMapLayout {
       center: { x: 82, z: 76 },
       chestPos: { x: 88, z: 82 },
       chestGold: 135,
-      chestCrowns: 24,
       chestTier: 'boss',
       resourceNodes: [
         { pos: { x: 74, z: 70 }, kind: 'crystal', hits: 4, goldPerHit: 7 },
@@ -440,7 +434,6 @@ export function buildSharedIslandLayout(biomeId: BiomeId): BiomeMapLayout {
       center: { x: -86, z: -78 },
       chestPos: { x: -92, z: -84 },
       chestGold: 175,
-      chestCrowns: 32,
       chestTier: 'boss',
       resourceNodes: [
         { pos: { x: -78, z: -72 }, kind: 'crystal', hits: 5, goldPerHit: 8 },

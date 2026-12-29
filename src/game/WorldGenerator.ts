@@ -78,9 +78,7 @@ export interface WorldChest {
   tier: ChestTier;
   pos: THREE.Vector3;
   baseGold: number;
-  baseCrowns: number;
   gold: number;
-  crowns: number;
   opened: boolean;
   openProgress: number;
   group: THREE.Group;
@@ -594,9 +592,7 @@ export class WorldGenerator {
         tier: cDef.tier,
         pos: new THREE.Vector3(cDef.localPos.x, 0, cDef.localPos.z),
         baseGold: cDef.gold,
-        baseCrowns: cDef.crowns,
         gold: cDef.gold,
-        crowns: cDef.crowns,
         opened: false,
         openProgress: 0,
         group: chestModel.group,
@@ -670,9 +666,7 @@ export class WorldGenerator {
         tier: zone.chestTier,
         pos: new THREE.Vector3(zone.chestPos.x, chestY, zone.chestPos.z),
         baseGold: zone.chestGold,
-        baseCrowns: zone.chestCrowns,
         gold: zone.chestGold,
-        crowns: zone.chestCrowns,
         opened: false,
         openProgress: 0,
         group: chestModel.group,
@@ -1838,9 +1832,7 @@ export class WorldGenerator {
           tier: cDef.tier,
           pos: new THREE.Vector3(cx, cy, cz),
           baseGold: cDef.gold,
-          baseCrowns: cDef.crowns,
           gold: cDef.gold,
-          crowns: cDef.crowns,
           opened: false,
           openProgress: 0,
           group: chestModel.group,
@@ -1963,7 +1955,7 @@ export class WorldGenerator {
 
   /**
    * Every 3 Days: Refills all chests across Main Island, all 6 Caves & both
-   * Remote Islands with escalating gold/crowns, and regenerates resource veins!
+   * Remote Islands with escalating gold, and regenerates resource veins!
    */
   public refillChestsAndResourcesForCycle(cycle: number): void {
     const { rewardMult } = getChestCycleScaling(cycle);
@@ -1973,7 +1965,6 @@ export class WorldGenerator {
       c.lid.rotation.x = 0;
       c.glow.visible = true;
       c.gold = Math.round(c.baseGold * rewardMult);
-      c.crowns = Math.max(1, Math.round(c.baseCrowns * rewardMult));
     }
     for (const n of this.resourceNodes) {
       n.hitsLeft = n.maxHits;
@@ -1990,7 +1981,6 @@ export class WorldGenerator {
     const { rewardMult } = getChestCycleScaling(cycle);
     for (const c of this.chests) {
       c.gold = Math.round(c.baseGold * rewardMult);
-      c.crowns = Math.max(1, Math.round(c.baseCrowns * rewardMult));
       const isOpened = openedIds.has(c.id);
       c.opened = isOpened;
       c.openProgress = isOpened ? 1 : 0;

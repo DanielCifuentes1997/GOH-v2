@@ -7,11 +7,13 @@ import {
   BUILDING_ORDER,
   BUILDINGS,
   DEFAULT_SAVE_DATA,
+  findBuildingReward,
   ENEMIES,
   FACTIONS,
   MISSIONS,
   getBiomeMapLayout,
 } from './config';
+import { createForge } from './Forge';
 import {
   COMMANDER_ORDER,
   COMMANDERS,
@@ -29,9 +31,7 @@ import {
   clampToPlayableIsland,
   computeAllyIncomingDamage,
   computeBossPhase,
-  computeCrownBankingOnDawn,
   computeDamageWithCrit,
-  computeDawnCrownReward,
   computeFactionAdaptation,
   computeJoystickVector,
   computePhase4Modifiers,
@@ -130,17 +130,12 @@ test('free foundation placement rejects castle, trees, rocks, overlap and accept
   assert.match(rockBlocked.reason || '', /roca/i);
 });
 
-test('difficulty normal vs hard adjusts starting gold, building costs, foundation costs, and crowns', () => {
-  const save = structuredClone(DEFAULT_SAVE_DATA);
-  assert.ok(getStartingGold(save, 'emerald', 'hard') < getStartingGold(save, 'emerald', 'normal'));
+test('difficulty normal vs hard adjusts starting gold, building costs, and foundation costs', () => {
+  assert.ok(getStartingGold('emerald', 'hard') < getStartingGold('emerald', 'normal'));
   assert.ok(getFoundationCost('hard', 0) > getFoundationCost('normal', 0));
   assert.ok(
     (getBuildingActionCost('cannon', 0, 'hard') ?? 0) >
       (getBuildingActionCost('cannon', 0, 'normal') ?? 0),
-  );
-  assert.ok(
-    computeDawnCrownReward(3, 'emerald', false, 'hard') >
-      computeDawnCrownReward(3, 'emerald', false, 'normal'),
   );
 });
 
@@ -153,29 +148,25 @@ test('destroyed buildings do NOT regenerate at dawn while surviving damaged buil
   assert.ok(partialHard < partialNormal);
 });
 
-test('permanent upgrades scale hero vitality, speed, dash cooldown, and starting gold', () => {
-  const save = structuredClone(DEFAULT_SAVE_DATA);
+test('smithy upgrades scale hero vitality, speed and dash cooldown', () => {
+  const save = createForge(DEFAULT_SAVE_DATA.weaponsUnlocked);
   const baseHp = getHeroMaxHp(save);
   const baseSpeed = getHeroMoveSpeed(save);
   const baseDash = getHeroDashCooldown(save);
-  const baseGold = getStartingGold(save, 'emerald', 'normal');
 
   save.upgrades.vitality = 3;
   save.upgrades.boots = 3;
-  save.upgrades.treasury = 2;
 
   assert.equal(getHeroMaxHp(save), baseHp + 60);
   assert.ok(getHeroMoveSpeed(save) > baseSpeed);
   assert.ok(getHeroDashCooldown(save) < baseDash);
-  assert.equal(getStartingGold(save, 'emerald', 'normal'), baseGold + 12);
 });
 
 test('ice tower unlock, max building level null, weapon scaling, and wave boss rules', () => {
-  const save = structuredClone(DEFAULT_SAVE_DATA);
-  assert.equal(isBuildingUnlocked('archer', save), true);
-  assert.equal(isBuildingUnlocked('ice', save), false);
-  save.upgrades.iceTower = 1;
-  assert.equal(isBuildingUnlocked('ice', save), true);
+  assert.equal(isBuildingUnlocked('archer', []), true);
+  assert.equal(isBuildingUnlocked('ice', []), false);
+  assert.equal(isBuildingUnlocked('ice', ['ice']), true);
+  assert.deepEqual(findBuildingReward('ice'), { biomeId: 'fjord', night: 2 });
 
   assert.equal(getBuildingActionCost('farm', 3, 'normal'), null);
   assert.equal(getCastleUpgradeCost(3, 'normal'), null);
@@ -193,10 +184,12 @@ test('ice tower unlock, max building level null, weapon scaling, and wave boss r
 
 test('sanitizeSaveData safely handles corrupted payloads and preserves difficulty', () => {
   const dirty = sanitizeSaveData({
-    crowns: -50,
+    bestInfiniteNight: -50,
+    buildingsUnlocked: ['ice', 'inventado', 7],
     settings: { muted: true, autoAttack: false, difficulty: 'hard' },
   });
-  assert.equal(dirty.crowns, DEFAULT_SAVE_DATA.crowns);
+  assert.equal(dirty.bestInfiniteNight, 0);
+  assert.deepEqual(dirty.buildingsUnlocked, ['ice']);
   assert.equal(dirty.settings.difficulty, 'hard');
   assert.equal(dirty.settings.muted, true);
 });
@@ -351,10 +344,12 @@ test('Phase 2: faction waves are biome-distinct and adapt (~30%) to repetitive p
   assert.equal(antiWall?.id, 'anti_wall');
   assert.ok(antiWall?.bonusUnits.includes('pyromancer'));
 
-  // Melee army spam -> anti_army adaptation spawns Skirmishers/Crossbowmen/Shamans!
-  const antiArmy = computeFactionAdaptation('emerald', { barracks: 2, stables: 1 }, 3);
+  // Un ejército de pura caballería trae lanceros; uno variado no le da a la facción por dónde atacar.
+  const antiArmy = computeFactionAdaptation('emerald', { stables: 2 }, 3, { scout_rider: 6, heavy_knight: 2 });
   assert.equal(antiArmy?.id, 'anti_army');
-  assert.ok(antiArmy?.bonusUnits.includes('shaman'));
+  assert.deepEqual(antiArmy?.bonusUnits, ['lancer']);
+  assert.match(antiArmy!.counterLabel, /Jinete Explorador.*Lanceros/);
+  assert.equal(computeFactionAdaptation('emerald', { stables: 1, barracks: 1 }, 3, { scout_rider: 3, pikeman: 3, shock_swordsman: 3, archer: 3 }), null);
 });
 
 test('HUD Bugfix: wild guardian boss HP bar hides once hero leaves proximity range', () => {
@@ -389,17 +384,17 @@ test('Phase 3: all 12 iconic Casa Vaelor troops and all 18 buildings are configu
 });
 
 test('Phase 3: Supplies capacity, 1★–3★ troop scaling, and Infirmary dawn repair bonus', () => {
-  assert.equal(computeSuppliesCapacity(1, []), 6);
+  assert.equal(computeSuppliesCapacity(1, []), 4);
   assert.equal(
     computeSuppliesCapacity(1, [{ buildingType: 'farm', level: 1 }]),
-    10,
+    8,
   );
   assert.equal(
     computeSuppliesCapacity(2, [
       { buildingType: 'farm', level: 3 },
       { buildingType: 'farm', level: 1, destroyed: true },
     ]),
-    20,
+    16,
   );
   assert.equal(
     computeSuppliesUsed([
@@ -655,24 +650,14 @@ test('Walkable Northern Mountain Plateau (trazado redondo), solid tree/rock coll
   for (const biome of ['emerald', 'fjord', 'crater'] as const) assert.notDeepEqual(getAmbushLake(biome), SWAMP_AMBUSH_LAKE);
 });
 
-test('Progression balance, provisional crown banking, campaign auto-save, and virtual joystick math', () => {
-  // 1. Provisional crown banking on Dawn deposits pending + dawn bonus and resets pending to 0
-  const banked = computeCrownBankingOnDawn(45, 25);
-  assert.equal(banked.totalBanked, 70);
-  assert.equal(banked.nextPending, 0);
-  assert.equal(computeCrownBankingOnDawn(-10, 15).totalBanked, 15);
-
-  // 2. Rebalanced Armory caps keep Day 1-2 engaging (variety > power creep)
-  const maxedSave = structuredClone(DEFAULT_SAVE_DATA);
+test('Progression balance, campaign auto-save, and virtual joystick math', () => {
+  // 1. Smithy caps keep the hero from winning alone (variety > power creep)
+  const maxedSave = createForge(DEFAULT_SAVE_DATA.weaponsUnlocked);
   maxedSave.upgrades.vitality = 5;
-  maxedSave.upgrades.treasury = 5;
   assert.ok(getHeroMaxHp(maxedSave) <= 260, `max hero HP should stay <= 260, got ${getHeroMaxHp(maxedSave)}`);
-  assert.ok(
-    getStartingGold(maxedSave, 'emerald', 'normal') - getStartingGold(DEFAULT_SAVE_DATA, 'emerald', 'normal') <= 30,
-  );
   assert.ok(getWeaponDamage('sword', 5) < 55, `max sword Lv.5 damage should stay < 55, got ${getWeaponDamage('sword', 5)}`);
 
-  // 3. Active campaign auto-save sanitization & summary
+  // 2. Active campaign auto-save sanitization & summary
   assert.equal(sanitizeSavedActiveRun(null), null);
   assert.equal(sanitizeSavedActiveRun({ biomeId: 'invalid_biome' }), null);
   const restored = sanitizeSavedActiveRun({
@@ -682,7 +667,7 @@ test('Progression balance, provisional crown banking, campaign auto-save, and vi
     difficulty: 'hard',
     night: 3,
     gold: 180,
-    pendingCrowns: 35,
+    forge: { weaponsUnlocked: { bow: true }, weaponLevels: { bow: 99 }, upgrades: { vitality: 2 } },
     castleLevel: 2,
     castleHp: 620,
     foundations: [{ x: 14, z: 0, buildingType: 'archer', level: 2, hp: 180 }],
@@ -701,16 +686,17 @@ test('Progression balance, provisional crown banking, campaign auto-save, and vi
   assert.ok(restored !== null);
   assert.equal(restored!.biomeId, 'fjord');
   assert.equal(restored!.night, 3);
-  assert.equal(restored!.pendingCrowns, 35);
+  assert.deepEqual(restored!.forge?.weaponsUnlocked, { sword: true, bow: true, staff: false });
+  assert.equal(restored!.forge?.weaponLevels.bow, 5);
+  assert.equal(restored!.forge?.upgrades.vitality, 2);
   assert.equal(restored!.foundations.length, 1);
 
   const summary = summarizeSavedActiveRun(restored);
   assert.ok(summary !== null);
   assert.equal(summary!.night, 3);
-  assert.equal(summary!.pendingCrowns, 35);
   assert.equal(summary!.gold, 180);
 
-  // 4. Virtual mobile joystick deadzone & unit-circle clamping
+  // 3. Virtual mobile joystick deadzone & unit-circle clamping
   assert.deepEqual(computeJoystickVector(2, 2, 42), { x: 0, z: 0 });
   const diag = computeJoystickVector(100, 100, 42);
   assert.ok(Math.hypot(diag.x, diag.z) <= 1.0001 && Math.hypot(diag.x, diag.z) >= 0.99);

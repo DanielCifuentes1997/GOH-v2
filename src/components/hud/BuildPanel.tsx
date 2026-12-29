@@ -2,9 +2,10 @@ import {
   Lock,
   X,
 } from 'lucide-react';
-import { BUILDINGS, BUILD_MENU_ORDER, CASTLE_LEVELS } from '../../game/config';
+import { BIOMES, BUILDINGS, BUILD_MENU_ORDER, CASTLE_LEVELS, findBuildingReward } from '../../game/config';
+import { buildingMatchup } from '../../game/Matchups';
 import { getBuildingActionCost, getCastleUpgradeCost, isBuildingUnlocked } from '../../game/rules';
-import type { BuildingCategory } from '../../game/types';
+import type { BuildingCategory, BuildingType } from '../../game/types';
 import type { GameHUDProps } from './hudProps';
 
 const BUILDING_GROUPS: Array<{ key: BuildingCategory; label: string; colorClass: string }> = [
@@ -12,6 +13,31 @@ const BUILDING_GROUPS: Array<{ key: BuildingCategory; label: string; colorClass:
   { key: 'defense', label: 'Defensa', colorClass: 'text-[#93c5fd]' },
   { key: 'army', label: 'Ejército (Expediciones y Defensa)', colorClass: 'text-[#86efac]' },
 ];
+
+function lockedText(type: BuildingType): string {
+  const reward = findBuildingReward(type);
+  return reward ? `Premio: ${BIOMES[reward.biomeId].name}, día ${reward.night}` : 'Aún no se puede construir';
+}
+
+// Contra quién sirve y contra quién no un edificio de ejército; las torres y la economía no lo muestran.
+function MatchupLines({ type, level }: { type: BuildingType; level: number }) {
+  const matchup = buildingMatchup(type, level);
+  if (!matchup) return null;
+  return (
+    <div data-testid="building-matchup" className="mt-1 text-[11px] leading-snug">
+      {matchup.strong.length > 0 && (
+        <div className="text-[#d6cbb8]">
+          <span className="font-bold text-[#86efac]">Fuerte contra:</span> {matchup.strong.join(', ')}
+        </div>
+      )}
+      {matchup.weak.length > 0 && (
+        <div className="text-[#d6cbb8]">
+          <span className="font-bold text-[#fca5a5]">Débil contra:</span> {matchup.weak.join(', ')}
+        </div>
+      )}
+    </div>
+  );
+}
 
 type BuildPanelProps = Pick<
   GameHUDProps,
@@ -132,7 +158,7 @@ export function BuildPanel({
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {groupItems.map((bType) => {
                       const cfg = BUILDINGS[bType];
-                      const unlocked = isBuildingUnlocked(bType, save);
+                      const unlocked = isBuildingUnlocked(bType, save.buildingsUnlocked);
                       const cost =
                         getBuildingActionCost(bType, 0, hud.difficulty, hud.buildingCostMult) ??
                         cfg.levels[0].cost;
@@ -155,7 +181,10 @@ export function BuildPanel({
                             <span className="text-xs font-bold text-[#fbf5e8] truncate">{cfg.name}</span>
                             {!unlocked && <Lock className="w-3.5 h-3.5 text-[#94a3b8] shrink-0" />}
                           </div>
-                          <div className="text-[11px] text-[#b8ae9c] mt-0.5 truncate">{cfg.shortRole}</div>
+                          <div className="text-[11px] text-[#b8ae9c] mt-0.5 truncate">
+                            {unlocked ? cfg.shortRole : lockedText(bType)}
+                          </div>
+                          {unlocked && <MatchupLines type={bType} level={1} />}
                           <div className="mt-1.5 flex items-center justify-between text-[11px]">
                             <span className={grp.colorClass}>
                               {bType === 'farm'
@@ -165,7 +194,7 @@ export function BuildPanel({
                                   : grp.label}
                             </span>
                             <span className="font-mono-num font-bold text-[#f5c84c]">
-                              {unlocked ? `${cost}g` : 'Armería'}
+                              {unlocked ? `${cost}g` : 'Cerrada'}
                             </span>
                           </div>
                         </button>
@@ -196,6 +225,8 @@ export function BuildPanel({
               ))}
           </div>
         )}
+
+        {selected.buildingType && <MatchupLines type={selected.buildingType} level={selected.level} />}
 
         {/* Case C: Existing Building -> Upgrade to Level 2 or 3 */}
         {!selected.isCastle && selected.buildingType && (

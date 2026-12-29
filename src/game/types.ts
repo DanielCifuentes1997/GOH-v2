@@ -86,6 +86,7 @@ export type EnemyType =
   | 'crossbowman'
   | 'shieldbearer'
   | 'berserker'
+  | 'lancer'
   | 'shaman'
   | 'pyromancer'
   | 'brute'
@@ -114,9 +115,7 @@ export interface FactionAdaptationInfo {
 export type UpgradeId =
   | 'vitality'
   | 'boots'
-  | 'treasury'
-  | 'siege'
-  | 'iceTower';
+  | 'siege';
 
 export type GameScreenState = 'title' | 'playing' | 'paused' | 'gameover';
 
@@ -156,7 +155,6 @@ export interface DifficultyConfig {
   enemyDamageMult: number;
   enemySpeedMult: number;
   killGoldMult: number;
-  crownRewardMult: number;
   dawnRepairRatio: number;
 }
 
@@ -227,7 +225,8 @@ export interface BuildingConfig {
   category: BuildingCategory;
   shortRole: string;
   description: string;
-  requiresUnlock?: UpgradeId;
+  // Está cerrado hasta que una misión lo entrega.
+  missionReward?: boolean;
   levels: [BuildingLevelStats, BuildingLevelStats, BuildingLevelStats];
 }
 
@@ -261,7 +260,7 @@ export interface WeaponConfig {
   specialRadius: number;
 }
 
-export interface PermanentUpgradeConfig {
+export interface UpgradeConfig {
   id: UpgradeId;
   name: string;
   description: string;
@@ -307,7 +306,6 @@ export interface WaveDefinition {
   night: number;
   factionId: FactionId;
   groups: WaveGroup[];
-  crownReward: number;
   isBossNight: boolean;
   adaptation: FactionAdaptationInfo | null;
 }
@@ -416,7 +414,6 @@ export interface DawnEventOption {
   effectSummary: string;
   goldCost?: number;
   goldDelta?: number;
-  crownsDelta?: number;
   xpDelta?: number;
   suppliesDelta?: number;
   heroMaxHpDelta?: number;
@@ -489,7 +486,7 @@ export interface ControlKeyLabels {
   confirmFoundation: string;
   army: string;
   missions: string;
-  armory: string;
+  smithy: string;
   codex: string;
   night: string;
   mute: string;
@@ -503,12 +500,18 @@ export interface ControlKeyLabels {
   summaryLine: string;
 }
 
-export interface SaveData {
-  version: number;
-  crowns: number;
+// Lo que el héroe lleva comprado en la Herrería durante esta campaña.
+export interface ForgeState {
   weaponsUnlocked: Record<WeaponId, boolean>;
   weaponLevels: Record<WeaponId, number>;
   upgrades: Record<UpgradeId, number>;
+}
+
+export interface SaveData {
+  version: number;
+  weaponsUnlocked: Record<WeaponId, boolean>;
+  // Edificios que ya entregó una misión; quedan abiertos para siempre.
+  buildingsUnlocked: BuildingType[];
   biomesUnlocked: Record<BiomeId, boolean>;
   biomesCompleted: Record<BiomeId, boolean>;
   infiniteUnlocked: boolean;
@@ -536,7 +539,6 @@ export interface ChestLayoutDef {
   id: string;
   localPos: Vec2;
   gold: number;
-  crowns: number;
   tier: ChestTier;
   label?: string;
 }
@@ -556,7 +558,6 @@ export interface OuterZoneLayout {
   center: Vec2;
   chestPos: Vec2;
   chestGold: number;
-  chestCrowns: number;
   chestTier: ChestTier;
   resourceNodes: Array<{ pos: Vec2; kind: 'gold' | 'crystal'; hits: number; goldPerHit: number }>;
   guardians: Array<{ type: EnemyType; pos: Vec2; scaleMult: number; customName?: string }>;
@@ -665,7 +666,7 @@ export interface MissionDefinition {
   targetKind: 'chest' | 'camp_clear' | 'cave_clear' | 'island_clear';
   targetId: string;
   rewardGold: number;
-  rewardCrowns: number;
+  rewardBuilding?: BuildingType;
 }
 
 export interface MissionProgressItem {
@@ -676,7 +677,7 @@ export interface MissionProgressItem {
   unlocked: boolean;
   locationLabel: string;
   rewardGold: number;
-  rewardCrowns: number;
+  rewardBuilding?: BuildingType;
   completed: boolean;
   steps: MissionStep[];
 }
@@ -731,7 +732,7 @@ export interface DayCheckpoint {
   eventAllyHpBonus?: number;
   eventTowerDamageBonus?: number;
   nextWaveHpReduction?: number;
-  pendingCrowns?: number;
+  forge?: ForgeState;
   lakeAmbushTriggeredCycle?: number;
   equippedWeapon?: WeaponId;
   wall?: SavedWallState;
@@ -769,7 +770,6 @@ export interface SavedActiveRun extends DayCheckpoint {
   runEnemiesDefeated: number;
   runChestsOpened: number;
   runGoldEarned: number;
-  runCrownsEarned: number;
   // Cómo empezó el día, para poder repetirlo después de cerrar el juego.
   dawn?: SavedActiveRun;
 }
@@ -781,7 +781,6 @@ export interface SavedRunSummary {
   isInfinite: boolean;
   night: number;
   gold: number;
-  pendingCrowns: number;
 }
 
 export type SaveSlotId = 1 | 2 | 3;
@@ -793,7 +792,6 @@ export interface SaveSlotInfo {
   run: SavedRunSummary | null;
   savedAt: number | null;
   kingdoms: number;
-  crowns: number;
 }
 
 export interface SelectedFoundationInfo {
@@ -827,7 +825,6 @@ export interface RunStats {
   chestsOpened: number;
   missionsCompleted: number;
   totalGoldEarned: number;
-  crownsEarned: number;
   elapsedSeconds: number;
   castleHpPercent: number;
   retryDayNumber: number;
@@ -836,7 +833,7 @@ export interface RunStats {
 export interface FloatingNumberItem {
   id: number;
   text: string;
-  kind: 'damage' | 'crit' | 'gold' | 'heal' | 'crown' | 'info';
+  kind: 'damage' | 'crit' | 'gold' | 'heal' | 'info';
   x: number;
   y: number;
 }
@@ -938,8 +935,7 @@ export interface HudSnapshot {
   castleMaxHp: number;
   castleLevel: number;
   gold: number;
-  crowns: number;
-  pendingCrowns: number;
+  forge: ForgeState;
   savedRunSummary: SavedRunSummary | null;
   saveFailed: boolean;
   foundationCost: number;

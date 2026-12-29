@@ -1,5 +1,6 @@
 import { BIOMES, DIFFICULTIES } from './config';
-import { computeDawnCrownReward, generateWaveDefinition } from './rules';
+import type { ArmyCount } from './Matchups';
+import { generateWaveDefinition } from './rules';
 import type { BiomeId, BuildingType, DifficultyId, EnemyType, Vec2, WaveDefinition, WaveGroup } from './types';
 
 // Batalla final: el ejército del señor enemigo sale al campo, se retira a su fortaleza si va perdiendo
@@ -116,9 +117,10 @@ export function generateFinalWave(
   night: number,
   difficulty: DifficultyId,
   buildingCounts?: Partial<Record<BuildingType, number>>,
+  army?: ArmyCount,
 ): WaveDefinition {
   const lord = getEnemyLord(biomeId);
-  const base = generateWaveDefinition(biomeId, night, false, difficulty, buildingCounts);
+  const base = generateWaveDefinition(biomeId, night, false, difficulty, buildingCounts, army);
   const totals = new Map<EnemyType, number>();
   for (const g of base.groups) totals.set(g.type, (totals.get(g.type) ?? 0) + g.count);
 
@@ -136,7 +138,7 @@ export function generateFinalWave(
   }
   groups.push({ type: lord.type, count: 1, portalIndex: 0, delayBetween: 1 });
 
-  return { ...base, groups, isBossNight: true, crownReward: computeDawnCrownReward(night, biomeId, true, difficulty) };
+  return { ...base, groups, isBossNight: true };
 }
 
 export function shouldRetreat(lord: EnemyLord, initial: number, alive: number): boolean {

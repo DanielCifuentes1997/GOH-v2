@@ -3,12 +3,15 @@ import { test } from 'node:test';
 import * as THREE from 'three';
 import { BuildingSystem } from './BuildingSystem';
 import { DEFAULT_SAVE_DATA } from './config';
+import { createForge } from './Forge';
 import type { ActiveEnemy } from './EnemyManager';
 import { groundHeightAt, sanitizeSavedWall } from './rules';
 import { fakeAudio as audio, installCanvasStub, noop } from './testing/browserStubs';
 import type { CombatAndFX } from './CombatAndFX';
 import type { Vec2 } from './types';
 import { WallSystem } from './WallSystem';
+
+const FORGE = createForge(DEFAULT_SAVE_DATA.weaponsUnlocked);
 
 installCanvasStub();
 
@@ -129,7 +132,7 @@ test('un torreón de arqueros alcanza a 22 m, donde una torre de arqueros sobre 
     } as unknown as ActiveEnemy;
     buildings.update(
       0.05, 0, 'night', 1, 'main', new THREE.Vector3(0, 0, 200), false, [enemy], combat, audio,
-      DEFAULT_SAVE_DATA, (x, z) => groundHeightAt(x, z, 'emerald'), (x, z) => ({ x, z }), () => {},
+      FORGE, (x, z) => groundHeightAt(x, z, 'emerald'), (x, z) => ({ x, z }), () => {},
     );
     return shots.length;
   };

@@ -68,3 +68,13 @@ test('un jefe paga más que una zona fácil y los cofres de un lugar conservan s
   const ratio = cave.chests[0].gold / rawCave.chests[0].gold;
   cave.chests.forEach((c, i) => assert.ok(Math.abs(c.gold / rawCave.chests[i].gold - ratio) < 0.05));
 });
+
+test('el oro al alcance el primer día no compra un ejército completo', () => {
+  for (const biome of BIOME_ORDER) {
+    const layout = getBiomeMapLayout(biome);
+    const minerals = layout.outerZones.flatMap((z) => z.resourceNodes).reduce((sum, n) => sum + n.hits * n.goldPerHit, 0);
+    const chests = layout.outerZones.filter((z) => z.tier !== 'boss').reduce((sum, z) => sum + z.chestGold * normal.killGoldMult, 0);
+    assert.ok(minerals < chests, `${biome}: minerales ${minerals}, cofres ${Math.round(chests)}`);
+    assert.ok(layout.outerZones.every((z) => z.resourceNodes.every((n) => n.goldPerHit >= 1)));
+  }
+});

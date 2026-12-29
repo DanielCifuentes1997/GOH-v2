@@ -1,4 +1,5 @@
 import {
+  Anvil,
   ArrowRight,
   BookOpen,
   Compass,
@@ -107,7 +108,7 @@ export function WelcomeIntroModal({
                 <span>3. Crece y Conquista</span>
               </div>
               <p className="text-[11px] text-[#cbd5e1] leading-snug">
-                Gana <strong>Coronas</strong> para mejorar armas y vida en la <strong>Armería</strong>, cambia entre
+                Gasta tu oro en granjas, tropas o en la <strong>Herrería</strong>, que mejora armas y vida. Cambia entre
                 5 comandantes y conquista los 3 biomas.
               </p>
             </div>
@@ -190,7 +191,7 @@ export function ControlsModal({ controlScheme, onChangeControlScheme, onClose }:
           ['Tab', 'Abrir tu Ejército: escolta, comandante, reliquias y estado del reino'],
           ['O', 'Ver las misiones y los pasos de la de hoy'],
           ['G', 'Abrir Guía Rápida / Códice (triángulo táctico, tropas y terreno)'],
-          ['L · T · N', 'Subir Nivel Señor [L] · Armería [T] · Iniciar Batalla [N]'],
+          ['L · T · N', 'Subir Nivel Señor [L] · Herrería [T] · Iniciar Batalla [N]'],
           ['1 · 2 · 3', 'Cambiar arma (Espada, Arco, Báculo)'],
           ['Arrastrar Der. / Rueda', 'Rotar cámara táctica y hacer zoom'],
           ['Y', 'Vista cercana: el ratón mira, la rueda acerca hasta los ojos del héroe y con Alt aparece el cursor para los botones'],
@@ -206,7 +207,7 @@ export function ControlsModal({ controlScheme, onChangeControlScheme, onClose }:
           ['E · X · H · J (o Clic)', 'Órdenes de Escolta: Seguir [E] · Cargar [X] · Mantener [H] · Retirada [J]'],
           ['E · B · U', 'Sin escolta, [E] la llama · [B] la manda a la base · [U] todos a defender la muralla'],
           ['I · N · Enter', 'Muralla: trazarla o abrir su menú [I] · Velocidad [N] · Atacar la fortaleza [Enter]'],
-          ['Z · O · G · L · T · K', 'Ejército [Z] · Misiones [O] · Guía [G] · Señor [L] · Armería [T] · Batalla [K]'],
+          ['Z · O · G · L · T · K', 'Ejército [Z] · Misiones [O] · Guía [G] · Señor [L] · Herrería [T] · Batalla [K]'],
           ['1 · 2 · 3', 'Cambiar arma (Espada, Arco, Báculo)'],
           ['R / Arrastrar Der. / Rueda', 'Rotar cámara táctica y hacer zoom'],
           ['Y', 'Vista cercana: el ratón mira, la rueda acerca hasta los ojos del héroe y con Alt aparece el cursor para los botones'],
@@ -326,7 +327,6 @@ export function ControlsModal({ controlScheme, onChangeControlScheme, onClose }:
 interface PauseModalProps {
   biomeName: string;
   night: number;
-  pendingCrowns?: number;
   saveFailed: boolean;
   onDownloadSave: () => void;
   muted: boolean;
@@ -340,7 +340,7 @@ interface PauseModalProps {
   controlScheme?: ControlScheme;
   onChangeControlScheme?: (scheme: ControlScheme) => void;
   onResume: () => void;
-  onOpenArmory: () => void;
+  onOpenSmithy: () => void;
   onOpenCodex: () => void;
   onRestart: () => void;
   // Sin valor cuando el día no se puede repetir (al amanecer o con la partida ganada).
@@ -367,7 +367,6 @@ function PauseSwitch({ label, on, onClick, testId }: { label: string; on: boolea
 export function PauseModal({
   biomeName,
   night,
-  pendingCrowns = 0,
   saveFailed,
   onDownloadSave,
   muted,
@@ -381,7 +380,7 @@ export function PauseModal({
   controlScheme = 'wasd',
   onChangeControlScheme,
   onResume,
-  onOpenArmory,
+  onOpenSmithy,
   onOpenCodex,
   onRestart,
   onRepeatDay,
@@ -417,12 +416,6 @@ export function PauseModal({
 
         {/* Scrollable Content (fits 100% without scroll on 844x390 and 667x375!) */}
         <div className="flex-1 overflow-y-auto px-4 py-2.5 sm:px-5 sm:py-4 space-y-2.5">
-          {pendingCrowns > 0 && (
-            <p className="rounded-md bg-[#2a1f0e] border border-[#f59e0b]/35 px-2.5 py-1.5 text-[11px] text-[#fde68a] text-center">
-              +{pendingCrowns} coronas provisionales: gana la batalla para depositarlas.
-            </p>
-          )}
-
           {saveFailed && (
             <p role="alert" className="rounded-md bg-[#3a1512] px-2.5 py-1.5 text-xs text-[#fecaca]">
               Este navegador no dejó guardar la partida. Descárgala para no perderla.
@@ -486,11 +479,11 @@ export function PauseModal({
 
             <button
               type="button"
-              onClick={onOpenArmory}
+              onClick={onOpenSmithy}
               className="goh-btn-secondary rounded-lg px-3 py-2 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <Crown className="w-3.5 h-3.5 text-[#f5c84c] shrink-0" aria-hidden="true" />
-              <span className="truncate">Armería</span>
+              <Anvil className="w-3.5 h-3.5 text-[#f5c84c] shrink-0" aria-hidden="true" />
+              <span className="truncate">Herrería</span>
             </button>
 
             <button
@@ -610,7 +603,6 @@ interface OutcomeModalProps {
   onRetryDay: () => void;
   onRetry: () => void;
   onNextBiome: (nextId: BiomeId) => void;
-  onOpenArmory: () => void;
   onReturnTitle: () => void;
 }
 
@@ -619,7 +611,6 @@ export function OutcomeModal({
   onRetryDay,
   onRetry,
   onNextBiome,
-  onOpenArmory,
   onReturnTitle,
 }: OutcomeModalProps) {
   const currentIdx = BIOME_ORDER.indexOf(stats.biomeId);
@@ -663,8 +654,8 @@ export function OutcomeModal({
         <div className="flex-1 overflow-y-auto px-4 py-2.5 sm:px-5 sm:py-3.5 space-y-2.5">
           {!stats.victory && (
             <p className="text-[11px] sm:text-xs text-[#93c5fd] leading-snug">
-              Reintenta el <strong>Día {stats.retryDayNumber}</strong> exactamente como lo empezaste, o mejora tu equipo
-              en la Armería antes de volver.
+              Reintenta el <strong>Día {stats.retryDayNumber}</strong> tal como lo empezaste: el oro vuelve
+              y puedes gastarlo de otra forma.
             </p>
           )}
 
@@ -693,8 +684,8 @@ export function OutcomeModal({
               <div className="font-mono-num text-sm sm:text-base font-bold text-[#fde047]">{stats.chestsOpened}</div>
             </div>
             <div className="rounded-lg bg-[#11151b] border border-[#d6b370]/35 p-2 text-center">
-              <div className="text-[10px] text-[#f0c76e]">Coronas</div>
-              <div className="font-mono-num text-sm sm:text-base font-bold text-[#f5c84c]">+{stats.crownsEarned}</div>
+              <div className="text-[10px] text-[#f0c76e]">Oro ganado</div>
+              <div className="font-mono-num text-sm sm:text-base font-bold text-[#f5c84c]">{stats.totalGoldEarned}</div>
             </div>
             <div className="rounded-lg bg-[#11151b] border border-white/10 p-2 text-center">
               <div className="text-[10px] text-[#a99f8d]">Castillo</div>
@@ -751,14 +742,6 @@ export function OutcomeModal({
                 <span className="truncate">Día 1</span>
               </button>
             )}
-            <button
-              type="button"
-              onClick={onOpenArmory}
-              className="goh-btn-secondary rounded-lg px-2.5 py-2 text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer"
-            >
-              <Crown className="w-3.5 h-3.5 text-[#f5c84c] shrink-0" aria-hidden="true" />
-              <span className="truncate">Armería</span>
-            </button>
             <button
               type="button"
               onClick={onReturnTitle}

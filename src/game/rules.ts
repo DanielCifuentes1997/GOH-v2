@@ -10,16 +10,18 @@ import {
   BUILDINGS,
   CASTLE_LEVELS,
   DANGER_RING_RADII,
+  BUILDING_ORDER,
   DEFAULT_SAVE_DATA,
   DIFFICULTIES,
   ENEMIES,
   FACTIONS,
   FAST_MARCH_SPEED_MULT,
-  PERMANENT_UPGRADES,
   WEAPONS,
   getBiomeMapLayout,
   getDangerRings,
 } from './config';
+import { sanitizeForge } from './Forge';
+import { ENEMY_PLURALS, huntersOf, hunterMultiplier, MATCHUPS, type ArmyCount } from './Matchups';
 import { getWorldShape } from './maps';
 import { clampToShape, shapeGroundHeight, shapeRegionAt, type AmbushLake } from './maps/worldShape';
 import {
@@ -43,6 +45,7 @@ import type {
   DangerZoneTier,
   DawnEventConfig,
   DifficultyId,
+  ForgeState,
   EnemyDamageSource,
   EnemyType,
   FactionAdaptationInfo,
@@ -57,7 +60,6 @@ import type {
   SavedRunSummary,
   SquadOrder,
   TerrainRegionInfo,
-  UpgradeId,
   Vec2,
   WaveDefinition,
   WaveGroup,
@@ -714,61 +716,15 @@ export function computeSuppliesUsed(
   return used;
 }
 
-/**
- * Tactical Triangle + Flanking (+20%) combat modifier for the 12 iconic units:
- * - Pikemen: +35% vs heavy/armored/bosses (Brutes, Shieldbearers, Bosses)
- * - Crossbowmen & Mobile Ballistas: +30% vs armored/heavy/bosses (plus 'siege' bypasses ranged shield!)
- * - Cavalry & War Dogs: +35% vs ranged & support backliners (Skirmishers, Crossbowmen, Mages, Shamans, Pyromancers)
- * - Archers: +30% vs light/flying (Wraiths, Goblins, Berserkers)
- * - Flanking from side/rear: +20%
- */
+// Cada tropa pega más fuerte a su presa (ver Matchups.ts) y un 20% más por el costado o la espalda.
 export function computeTacticalDamageModifier(
   unitType: AllyUnitType,
   targetEnemyType: EnemyType,
   isFlanking: boolean,
 ): { multiplier: number; counterBonus: boolean; flankingBonus: boolean } {
-  let counterBonus = false;
-  let mult = 1.0;
-
-  const isHeavyOrBoss =
-    targetEnemyType === 'brute' ||
-    targetEnemyType === 'shieldbearer' ||
-    targetEnemyType === 'boss_golem' ||
-    targetEnemyType === 'boss_titan' ||
-    targetEnemyType === 'boss_obsidian';
-
-  const isRangedOrSupport =
-    targetEnemyType === 'skirmisher' ||
-    targetEnemyType === 'crossbowman' ||
-    targetEnemyType === 'mage' ||
-    targetEnemyType === 'shaman' ||
-    targetEnemyType === 'pyromancer';
-
-  const isLightOrFlying =
-    targetEnemyType === 'wraith' ||
-    targetEnemyType === 'goblin' ||
-    targetEnemyType === 'berserker';
-
-  if (unitType === 'pikeman' && isHeavyOrBoss) {
-    mult *= 1.35;
-    counterBonus = true;
-  } else if ((unitType === 'crossbowman' || unitType === 'mobile_ballista') && isHeavyOrBoss) {
-    mult *= 1.3;
-    counterBonus = true;
-  } else if (
-    (unitType === 'scout_rider' || unitType === 'heavy_knight' || unitType === 'war_dog') &&
-    isRangedOrSupport
-  ) {
-    mult *= 1.35;
-    counterBonus = true;
-  } else if (unitType === 'archer' && isLightOrFlying) {
-    mult *= 1.3;
-    counterBonus = true;
-  }
-
-  if (isFlanking) {
-    mult *= 1.2;
-  }
+  const matchup = MATCHUPS[unitType];
+  const counterBonus = matchup.strong.includes(targetEnemyType);
+  const mult = (counterBonus ? matchup.bonus : 1) * (isFlanking ? 1.2 : 1);
 
   return {
     multiplier: Number(mult.toFixed(3)),
@@ -777,15 +733,14 @@ export function computeTacticalDamageModifier(
   };
 }
 
-/**
- * Shield Infantry raises tower shields to block 40% of enemy ranged fire!
- */
 export function computeAllyIncomingDamage(
   rawDamage: number,
   unitType: AllyUnitType,
   fromRanged: boolean,
+  attacker?: EnemyType,
 ): { amount: number; blocked: boolean } {
   const cfg = ALLY_UNITS[unitType];
+  rawDamage *= hunterMultiplier(attacker, unitType);
   if (fromRanged && cfg.rangedResistance && cfg.rangedResistance > 0) {
     return {
       amount: Math.max(1, Math.round(rawDamage * (1 - cfg.rangedResistance))),
@@ -817,7 +772,7 @@ export function getDaysUntilNextChestRespawn(dayNumber: number): number {
 }
 
 /**
- * Scales chest gold/crown rewards and guardian difficulty per 3-day respawn cycle.
+ * Scales chest gold rewards and guardian difficulty per 3-day respawn cycle.
  */
 export function getChestCycleScaling(cycle: number): {
   rewardMult: number;
@@ -831,37 +786,33 @@ export function getChestCycleScaling(cycle: number): {
 }
 
 // ----------------------------------------------------------------------------
-// 4. HERO, WEAPON, DIFFICULTY & PERMANENT UPGRADE FORMULAS
+// 4. HERO, WEAPON, DIFFICULTY & UPGRADE FORMULAS
 // ----------------------------------------------------------------------------
 
 export function getDifficultyConfig(difficulty: DifficultyId) {
   return DIFFICULTIES[difficulty] ?? DIFFICULTIES.normal;
 }
 
-export function getHeroMaxHp(save: SaveData): number {
-  return 155 + (save.upgrades.vitality || 0) * 20;
+export function getHeroMaxHp(forge: ForgeState): number {
+  return 155 + forge.upgrades.vitality * 20;
 }
 
-export function getHeroRegenPerSec(save: SaveData): number {
-  return 2.0 + (save.upgrades.vitality || 0) * 0.8;
+export function getHeroRegenPerSec(forge: ForgeState): number {
+  return 2.0 + forge.upgrades.vitality * 0.8;
 }
 
-export function getHeroMoveSpeed(save: SaveData): number {
-  return 11.4 * (1 + (save.upgrades.boots || 0) * 0.05);
+export function getHeroMoveSpeed(forge: ForgeState): number {
+  return 11.4 * (1 + forge.upgrades.boots * 0.05);
 }
 
-export function getHeroDashCooldown(save: SaveData): number {
-  return Math.max(1.25, 2.5 - (save.upgrades.boots || 0) * 0.18);
+export function getHeroDashCooldown(forge: ForgeState): number {
+  return Math.max(1.25, 2.5 - forge.upgrades.boots * 0.18);
 }
 
-export function getStartingGold(
-  save: SaveData,
-  biomeId: BiomeId,
-  difficulty: DifficultyId = save.settings.difficulty || 'normal',
-): number {
+export function getStartingGold(biomeId: BiomeId, difficulty: DifficultyId): number {
   const diff = getDifficultyConfig(difficulty);
   const biomeBase = biomeId === 'emerald' ? 36 : biomeId === 'fjord' ? 40 : 44;
-  return Math.round(biomeBase * diff.startingGoldMult) + (save.upgrades.treasury || 0) * 6;
+  return Math.round(biomeBase * diff.startingGoldMult);
 }
 
 export function getFoundationCost(
@@ -872,12 +823,12 @@ export function getFoundationCost(
   return base + Math.floor(currentFoundationCount / 3) * 2;
 }
 
-export function getSiegeDamageMultiplier(save: SaveData): number {
-  return 1 + (save.upgrades.siege || 0) * 0.07;
+export function getSiegeDamageMultiplier(forge: ForgeState): number {
+  return 1 + forge.upgrades.siege * 0.07;
 }
 
-export function getSiegeRangeMultiplier(save: SaveData): number {
-  return 1 + (save.upgrades.siege || 0) * 0.04;
+export function getSiegeRangeMultiplier(forge: ForgeState): number {
+  return 1 + forge.upgrades.siege * 0.04;
 }
 
 export function getWeaponDamage(weaponId: WeaponId, level: number): number {
@@ -886,21 +837,8 @@ export function getWeaponDamage(weaponId: WeaponId, level: number): number {
   return cfg.baseDamage + (lv - 1) * cfg.damagePerLevel;
 }
 
-export function getWeaponUpgradeCost(weaponId: WeaponId, currentLevel: number): number {
-  const cfg = WEAPONS[weaponId];
-  return Math.round(cfg.upgradeBaseCost * Math.pow(1.48, Math.max(0, currentLevel - 1)));
-}
-
-export function getNextUpgradeCost(upgradeId: UpgradeId, currentLevel: number): number | null {
-  const cfg = PERMANENT_UPGRADES[upgradeId];
-  if (currentLevel >= cfg.maxLevel) return null;
-  return cfg.costs[currentLevel] ?? null;
-}
-
-export function isBuildingUnlocked(type: BuildingType, save: SaveData): boolean {
-  const cfg = BUILDINGS[type];
-  if (!cfg.requiresUnlock) return true;
-  return (save.upgrades[cfg.requiresUnlock] || 0) > 0;
+export function isBuildingUnlocked(type: BuildingType, unlocked: BuildingType[]): boolean {
+  return !BUILDINGS[type].missionReward || unlocked.includes(type);
 }
 
 // ----------------------------------------------------------------------------
@@ -936,18 +874,6 @@ export function computeDamageWithCrit(
   const isCrit = roll < critChance;
   const amount = Math.round(isCrit ? baseDamage * 1.6 : baseDamage);
   return { amount, isCrit };
-}
-
-export function computeDawnCrownReward(
-  night: number,
-  biomeId: BiomeId,
-  isBossNight: boolean,
-  difficulty: DifficultyId = 'normal',
-): number {
-  const biomeBonus = biomeId === 'emerald' ? 0 : biomeId === 'fjord' ? 2 : 4;
-  const base = 4 + night * 2 + biomeBonus;
-  const raw = isBossNight ? base + 14 : base;
-  return Math.round(raw * getDifficultyConfig(difficulty).crownRewardMult);
 }
 
 /**
@@ -1049,28 +975,36 @@ export function computeFactionAdaptation(
   biomeId: BiomeId,
   buildingCounts: Partial<Record<BuildingType, number>> | undefined,
   night: number,
+  army: ArmyCount = {},
 ): FactionAdaptationInfo | null {
   if (!buildingCounts || night < 2) return null;
 
-  const archerWeight =
-    (buildingCounts.archer ?? 0) + (buildingCounts.archery_camp ?? 0);
+  const archerWeight = buildingCounts.archer ?? 0;
   const cannonWeight =
     (buildingCounts.cannon ?? 0) +
     (buildingCounts.ice ?? 0) +
     (buildingCounts.ballista_tower ?? 0) +
-    (buildingCounts.brazier_tower ?? 0) +
-    (buildingCounts.siege_workshop ?? 0);
+    (buildingCounts.brazier_tower ?? 0);
   const wallWeight = (buildingCounts.wall ?? 0) + (buildingCounts.spike_trap ?? 0);
-  const meleeArmyWeight =
-    (buildingCounts.barracks ?? 0) +
-    (buildingCounts.stables ?? 0) +
-    (buildingCounts.kennel ?? 0) +
-    (buildingCounts.sanctuary ?? 0);
+  const armyWeight = ARMY_BUILDINGS.reduce((sum, type) => sum + (buildingCounts[type] ?? 0), 0);
+  const totalDefense = archerWeight + cannonWeight + wallWeight + armyWeight;
 
-  const totalDefense = archerWeight + cannonWeight + wallWeight + meleeArmyWeight;
+  const faction = FACTIONS[BIOMES[biomeId].factionId];
+  const factionName = faction.name;
+
+  // Si el jugador vive de su ejército, llega el que de verdad le gana a su tropa más usada.
+  if (armyWeight > 0 && armyWeight / totalDefense >= 0.45) {
+    const found = huntersOf(army, new Set(faction.signatureUnits));
+    if (found) {
+      return {
+        id: 'anti_army',
+        counterReason: 'ejército de un solo tipo',
+        counterLabel: `El enemigo vio que dependes de una sola tropa (${ALLY_UNITS[found.mainTroop].label}): traerá ${found.hunters.map((h) => ENEMY_PLURALS[h]).join(' y ')}`,
+        bonusUnits: found.hunters,
+      };
+    }
+  }
   if (totalDefense < 2) return null;
-
-  const factionName = FACTIONS[BIOMES[biomeId].factionId].name;
 
   if (archerWeight >= 2 && archerWeight / totalDefense >= 0.45) {
     return {
@@ -1096,15 +1030,26 @@ export function computeFactionAdaptation(
       bonusUnits: ['brute', 'pyromancer'],
     };
   }
-  if (meleeArmyWeight >= 2 && meleeArmyWeight / totalDefense >= 0.45) {
-    return {
-      id: 'anti_army',
-      counterReason: 'ejército cuerpo a cuerpo',
-      counterLabel: `${factionName} detectó tu ejército frontal: responderá con Hostigadores, Ballesteros y Chamanes`,
-      bonusUnits: ['skirmisher', 'crossbowman', 'shaman'],
-    };
-  }
   return null;
+}
+
+const ARMY_BUILDINGS: BuildingType[] = ['barracks', 'archery_camp', 'stables', 'kennel', 'sanctuary', 'siege_workshop'];
+
+// Parte de la infantería de cada facción que llega con lanza, desde qué día.
+const LANCER_SHARE: Record<BiomeId, { replaces: EnemyType; share: number; fromDay: number }> = {
+  emerald: { replaces: 'orc', share: 0.5, fromDay: 4 },
+  fjord: { replaces: 'orc', share: 0.5, fromDay: 2 },
+  crater: { replaces: 'berserker', share: 0.4, fromDay: 1 },
+};
+
+function splitLancers(groups: WaveGroup[], biomeId: BiomeId, night: number): WaveGroup[] {
+  const { replaces, share, fromDay } = LANCER_SHARE[biomeId];
+  if (night < fromDay) return groups;
+  return groups.flatMap((g) => {
+    if (g.type !== replaces) return [g];
+    const lancers = Math.max(1, Math.round(g.count * share));
+    return [{ ...g, count: g.count - lancers }, { ...g, type: 'lancer' as const, count: lancers }].filter((x) => x.count > 0);
+  });
 }
 
 export function generateWaveDefinition(
@@ -1113,6 +1058,7 @@ export function generateWaveDefinition(
   isInfinite: boolean,
   difficulty: DifficultyId = 'normal',
   buildingCounts?: Partial<Record<BuildingType, number>>,
+  army?: ArmyCount,
 ): WaveDefinition {
   const biome = BIOMES[biomeId];
   const factionId = biome.factionId;
@@ -1127,7 +1073,7 @@ export function generateWaveDefinition(
   const sizeNight = isInfinite ? night : getCampaignSizeNight(biomeId, night);
   const effectiveNight = sizeNight + biomeDiff;
 
-  const groups: WaveGroup[] = [];
+  let groups: WaveGroup[] = [];
   const activePortals = Math.min(portalCount, night === 1 ? 1 : night === 2 ? 2 : portalCount);
   const portalFor = (slot: number) => (slot + night - 1) % activePortals;
 
@@ -1268,8 +1214,10 @@ export function generateWaveDefinition(
     }
   }
 
+  groups = splitLancers(groups, biomeId, night);
+
   // Visible ~30% Faction Adaptation counter-squad injected when base leans heavily into one tactic
-  const adaptation = computeFactionAdaptation(biomeId, buildingCounts, night);
+  const adaptation = computeFactionAdaptation(biomeId, buildingCounts, night, army);
   if (adaptation) {
     const baseTotal = groups.reduce((acc, g) => acc + g.count, 0);
     const adaptiveBudget = Math.max(2, Math.round(baseTotal * 0.3));
@@ -1300,7 +1248,6 @@ export function generateWaveDefinition(
     night,
     factionId,
     groups,
-    crownReward: computeDawnCrownReward(night, biomeId, isBossNight, difficulty),
     isBossNight,
     adaptation,
   };
@@ -1324,11 +1271,14 @@ export function summarizeWave(wave: WaveDefinition): IncomingWaveSummaryItem[] {
 
 export const CAMPAIGN_EXTRA_SIZE_DAYS = 2;
 
+// Mayor que 1: la mejora casi no se nota los primeros días y pesa más en los últimos.
+const QUALITY_CURVE = 1.9;
+
 // Tamaño del ejército el día que se abre la fortaleza y cuánto mejoran sus soldados entre el primer día y ese.
 const CAMPAIGN_ARMIES: Record<BiomeId, { finalSize: number; quality: [number, number] }> = {
-  emerald: { finalSize: 5, quality: [1, 1.25] },
-  fjord: { finalSize: 6, quality: [1, 1.3] },
-  crater: { finalSize: 7, quality: [1.5, 1.75] },
+  emerald: { finalSize: 5, quality: [1, 1.8] },
+  fjord: { finalSize: 6, quality: [1, 1.45] },
+  crater: { finalSize: 7, quality: [1.3, 1.8] },
 };
 
 // Una campaña más larga no trae más gente: el tamaño crece más despacio y lo que sube es la calidad.
@@ -1343,7 +1293,8 @@ export function getCampaignSizeNight(biomeId: BiomeId, night: number): number {
 export function getCampaignEnemyScale(biomeId: BiomeId, night: number): number {
   const { nights } = BIOMES[biomeId];
   const [from, to] = CAMPAIGN_ARMIES[biomeId].quality;
-  const quality = from + ((to - from) * (Math.min(night, nights) - 1)) / (nights - 1);
+  const progress = (Math.min(night, nights) - 1) / (nights - 1);
+  const quality = from + (to - from) * progress ** QUALITY_CURVE;
   const extra = night - nights - CAMPAIGN_EXTRA_SIZE_DAYS;
   return quality * (1 + Math.min(5, Math.max(0, extra)) * 0.06);
 }
@@ -1364,29 +1315,13 @@ export function sanitizeSaveData(raw: unknown): SaveData {
   const obj = raw as Partial<SaveData>;
   const safe: SaveData = structuredClone(DEFAULT_SAVE_DATA);
 
-  if (typeof obj.crowns === 'number' && Number.isFinite(obj.crowns) && obj.crowns >= 0) {
-    safe.crowns = Math.floor(obj.crowns);
-  }
-  if (obj.weaponsUnlocked) {
-    safe.weaponsUnlocked.sword = true;
+  // Hasta la versión 3 las armas se compraban con coronas: esas compras ya no cuentan.
+  if (obj.weaponsUnlocked && typeof obj.version === 'number' && obj.version >= 4) {
     safe.weaponsUnlocked.bow = Boolean(obj.weaponsUnlocked.bow);
     safe.weaponsUnlocked.staff = Boolean(obj.weaponsUnlocked.staff);
   }
-  if (obj.weaponLevels) {
-    (['sword', 'bow', 'staff'] as WeaponId[]).forEach((w) => {
-      const lv = obj.weaponLevels?.[w];
-      if (typeof lv === 'number' && Number.isFinite(lv)) {
-        safe.weaponLevels[w] = Math.max(1, Math.min(WEAPONS[w].maxLevel, Math.floor(lv)));
-      }
-    });
-  }
-  if (obj.upgrades) {
-    (['vitality', 'boots', 'treasury', 'siege', 'iceTower'] as UpgradeId[]).forEach((u) => {
-      const lv = obj.upgrades?.[u];
-      if (typeof lv === 'number' && Number.isFinite(lv)) {
-        safe.upgrades[u] = Math.max(0, Math.min(PERMANENT_UPGRADES[u].maxLevel, Math.floor(lv)));
-      }
-    });
+  if (Array.isArray(obj.buildingsUnlocked)) {
+    safe.buildingsUnlocked = BUILDING_ORDER.filter((type) => obj.buildingsUnlocked?.includes(type));
   }
   if (obj.biomesCompleted) {
     (['emerald', 'fjord', 'crater'] as BiomeId[]).forEach((b) => {
@@ -1754,25 +1689,8 @@ export function countRemainingChestGuardians(
 }
 
 // ----------------------------------------------------------------------------
-// 10. PROVISIONAL CROWNS, ACTIVE CAMPAIGN AUTO-SAVE & MOBILE JOYSTICK MATH
+// 10. ACTIVE CAMPAIGN AUTO-SAVE & MOBILE JOYSTICK MATH
 // ----------------------------------------------------------------------------
-
-/**
- * Provisional Crowns Anti-Exploit Banking:
- * Crowns collected from chests, missions, or lake ambushes during the day stay
- * provisional until the player survives a Night (at Dawn) or achieves Victory.
- */
-export function computeCrownBankingOnDawn(
-  pendingCrowns: number,
-  dawnBonusCrowns: number,
-): { totalBanked: number; nextPending: number } {
-  const safePending = Math.max(0, Math.floor(pendingCrowns || 0));
-  const safeBonus = Math.max(0, Math.floor(dawnBonusCrowns || 0));
-  return {
-    totalBanked: safePending + safeBonus,
-    nextPending: 0,
-  };
-}
 
 /**
  * Validates and sanitizes a persisted active campaign run from localStorage.
@@ -1964,10 +1882,7 @@ export function sanitizeSavedActiveRun(raw: unknown): SavedActiveRun | null {
     eventAllyHpBonus: Number(src.eventAllyHpBonus) || 0,
     eventTowerDamageBonus: Number(src.eventTowerDamageBonus) || 0,
     nextWaveHpReduction: Number(src.nextWaveHpReduction) || 0,
-    pendingCrowns:
-      typeof src.pendingCrowns === 'number' && Number.isFinite(src.pendingCrowns)
-        ? Math.max(0, Math.floor(src.pendingCrowns))
-        : 0,
+    forge: sanitizeForge(src.forge),
     lakeAmbushTriggeredCycle:
       typeof src.lakeAmbushTriggeredCycle === 'number' && Number.isFinite(src.lakeAmbushTriggeredCycle)
         ? Math.floor(src.lakeAmbushTriggeredCycle)
@@ -1993,10 +1908,6 @@ export function sanitizeSavedActiveRun(raw: unknown): SavedActiveRun | null {
       typeof src.runGoldEarned === 'number' && Number.isFinite(src.runGoldEarned)
         ? Math.max(0, Math.floor(src.runGoldEarned))
         : 0,
-    runCrownsEarned:
-      typeof src.runCrownsEarned === 'number' && Number.isFinite(src.runCrownsEarned)
-        ? Math.max(0, Math.floor(src.runCrownsEarned))
-        : 0,
   };
 }
 
@@ -2009,7 +1920,6 @@ export function summarizeSavedActiveRun(run: SavedActiveRun | null): SavedRunSum
     isInfinite: run.isInfinite,
     night: run.night,
     gold: run.gold,
-    pendingCrowns: run.pendingCrowns ?? 0,
   };
 }
 
@@ -2056,7 +1966,7 @@ export function getControlKeyLabels(scheme: ControlScheme): ControlKeyLabels {
       confirmFoundation: 'W',
       army: 'Z',
       missions: 'O',
-      armory: 'T',
+      smithy: 'T',
       codex: 'G',
       night: 'K',
       mute: 'V',
@@ -2092,7 +2002,7 @@ export function getControlKeyLabels(scheme: ControlScheme): ControlKeyLabels {
     confirmFoundation: 'E/Clic',
     army: 'Tab',
     missions: 'O',
-    armory: 'T',
+    smithy: 'T',
     codex: 'G',
     night: 'N',
     mute: 'M',

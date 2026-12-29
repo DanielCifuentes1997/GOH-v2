@@ -20,7 +20,7 @@ import type {
   FactionConfig,
   FactionId,
   MissionDefinition,
-  PermanentUpgradeConfig,
+  UpgradeConfig,
   SaveData,
   UpgradeId,
   WeaponConfig,
@@ -45,14 +45,13 @@ export const DIFFICULTIES: Record<DifficultyId, DifficultyConfig> = {
     enemyDamageMult: 1.25,
     enemySpeedMult: 1.04,
     killGoldMult: 0.72,
-    crownRewardMult: 1.0,
     dawnRepairRatio: 0.35,
   },
   hard: {
     id: 'hard',
     name: 'Difícil',
     description:
-      'Oro muy escaso, enemigos temibles y mejoras costosas. Solo para estrategas que dominen ejército, cuevas e islas. +40% Coronas.',
+      'Oro muy escaso, enemigos temibles y mejoras costosas. Solo para estrategas que dominen ejército, cuevas e islas.',
     startingGoldMult: 0.78,
     buildingCostMult: 1.22,
     foundationCost: 16,
@@ -60,7 +59,6 @@ export const DIFFICULTIES: Record<DifficultyId, DifficultyConfig> = {
     enemyDamageMult: 1.5,
     enemySpeedMult: 1.14,
     killGoldMult: 0.55,
-    crownRewardMult: 1.4,
     dawnRepairRatio: 0.2,
   },
 };
@@ -280,7 +278,7 @@ export const FACTIONS: Record<FactionId, FactionConfig> = {
     tagline: 'Hostigadores ágiles, berserkers cazadores, chamanes y fuerza bruta.',
     accentColor: '#fb923c',
     bossName: 'Gorr, el Rey Colmillo',
-    signatureUnits: ['skirmisher', 'berserker', 'shaman', 'orc', 'brute'],
+    signatureUnits: ['skirmisher', 'berserker', 'lancer', 'shaman', 'orc', 'brute'],
   },
   iron_legion: {
     id: 'iron_legion',
@@ -288,7 +286,7 @@ export const FACTIONS: Record<FactionId, FactionConfig> = {
     tagline: 'Escuderos blindados contra flechas, ballesteros de precisión y asedio pesado.',
     accentColor: '#93c5fd',
     bossName: 'El Tribuno de Hierro',
-    signatureUnits: ['shieldbearer', 'crossbowman', 'brute', 'orc', 'shaman'],
+    signatureUnits: ['shieldbearer', 'crossbowman', 'lancer', 'brute', 'orc', 'shaman'],
   },
   ash_cult: {
     id: 'ash_cult',
@@ -296,7 +294,7 @@ export const FACTIONS: Record<FactionId, FactionConfig> = {
     tagline: 'Pirómanos con bombas ígneas, magos oscuros, espectros y chamanes abisales.',
     accentColor: '#f87171',
     bossName: 'La Señora de la Ceniza',
-    signatureUnits: ['pyromancer', 'mage', 'wraith', 'shaman', 'berserker'],
+    signatureUnits: ['pyromancer', 'mage', 'wraith', 'lancer', 'shaman', 'berserker'],
   },
 };
 
@@ -437,7 +435,7 @@ export const CASTLE_LEVELS: [CastleLevelStats, CastleLevelStats, CastleLevelStat
     cost: 0,
     maxHp: 540,
     passiveIncome: 8,
-    supplyProvided: 6,
+    supplyProvided: 4,
     turretDamage: 0,
     turretRange: 0,
     turretFireRate: 0,
@@ -446,7 +444,7 @@ export const CASTLE_LEVELS: [CastleLevelStats, CastleLevelStats, CastleLevelStat
     cost: 75,
     maxHp: 900,
     passiveIncome: 15,
-    supplyProvided: 10,
+    supplyProvided: 6,
     turretDamage: 24,
     turretRange: 20,
     turretFireRate: 1.05,
@@ -455,7 +453,7 @@ export const CASTLE_LEVELS: [CastleLevelStats, CastleLevelStats, CastleLevelStat
     cost: 135,
     maxHp: 1450,
     passiveIncome: 24,
-    supplyProvided: 14,
+    supplyProvided: 8,
     turretDamage: 38,
     turretRange: 24,
     turretFireRate: 1.5,
@@ -607,7 +605,7 @@ export const BUILDINGS: Record<BuildingType, BuildingConfig> = {
     category: 'defense',
     shortRole: 'Ralentiza 45% en área',
     description: 'Lanza cristales gélidos que dañan y frenan un 45% a los enemigos cercanos.',
-    requiresUnlock: 'iceTower',
+    missionReward: true,
     levels: [
       { cost: 46, maxHp: 195, damage: 13, range: 18, fireRate: 0.98, splashRadius: 4.8, slowFactor: 0.55, slowDuration: 2.9 },
       { cost: 74, maxHp: 295, damage: 22, range: 21, fireRate: 1.2, splashRadius: 5.8, slowFactor: 0.55, slowDuration: 3.4 },
@@ -941,9 +939,9 @@ export const WEAPONS: Record<WeaponId, WeaponConfig> = {
 export const WEAPON_ORDER: WeaponId[] = ['sword', 'bow', 'staff'];
 
 // ----------------------------------------------------------------------------
-// 5. PERMANENT ARMORY UPGRADES
+// 5. HERO & TOWER UPGRADES (Smithy, paid with campaign gold)
 // ----------------------------------------------------------------------------
-export const PERMANENT_UPGRADES: Record<UpgradeId, PermanentUpgradeConfig> = {
+export const UPGRADES: Record<UpgradeId, UpgradeConfig> = {
   vitality: {
     id: 'vitality',
     name: 'Vitalidad del Héroe',
@@ -960,14 +958,6 @@ export const PERMANENT_UPGRADES: Record<UpgradeId, PermanentUpgradeConfig> = {
     costs: [28, 55, 88, 128, 175],
     effectLabel: (lv) => `+${lv * 5}% Vel. · -${(lv * 0.18).toFixed(2)}s Dash`,
   },
-  treasury: {
-    id: 'treasury',
-    name: 'Tesoro Real',
-    description: 'Comienza cada partida con una reserva táctica adicional de oro.',
-    maxLevel: 5,
-    costs: [34, 64, 100, 145, 195],
-    effectLabel: (lv) => `+${lv * 6} Oro inicial`,
-  },
   siege: {
     id: 'siege',
     name: 'Ingeniería de Asedio',
@@ -976,22 +966,12 @@ export const PERMANENT_UPGRADES: Record<UpgradeId, PermanentUpgradeConfig> = {
     costs: [42, 74, 115, 165, 220],
     effectLabel: (lv) => `+${lv * 7}% Daño · +${lv * 4}% Alcance`,
   },
-  iceTower: {
-    id: 'iceTower',
-    name: 'Torre de Hielo',
-    description: 'Desbloquea la construcción de la Torre de Hielo en todos los biomas.',
-    maxLevel: 1,
-    costs: [55],
-    effectLabel: (lv) => (lv > 0 ? 'Desbloqueada' : 'Bloqueada'),
-  },
 };
 
 export const UPGRADE_ORDER: UpgradeId[] = [
   'vitality',
   'boots',
-  'treasury',
   'siege',
-  'iceTower',
 ];
 
 // ----------------------------------------------------------------------------
@@ -1116,6 +1096,25 @@ export const ENEMIES: Record<EnemyType, EnemyArchetypeConfig> = {
     secondaryColor: 0x3b1f1c,
     accentColor: 0xf97316,
     scale: 1.02,
+  },
+  lancer: {
+    type: 'lancer',
+    name: 'Lancero de Guerra',
+    role: 'melee',
+    maxHp: 165,
+    speed: 5.6,
+    damage: 26,
+    attackRange: 3.1,
+    attackCooldown: 1.1,
+    goldReward: 5,
+    radius: 0.82,
+    isFlying: false,
+    isBoss: false,
+    targetPriority: 'balanced',
+    primaryColor: 0x7a5a3a,
+    secondaryColor: 0x3f3a36,
+    accentColor: 0xdc4a3d,
+    scale: 1.08,
   },
   shaman: {
     type: 'shaman',
@@ -1284,25 +1283,13 @@ export const ENEMIES: Record<EnemyType, EnemyArchetypeConfig> = {
 // 7. DEFAULT SAVE DATA (Fresh v3 Reset!)
 // ----------------------------------------------------------------------------
 export const DEFAULT_SAVE_DATA: SaveData = {
-  version: 3,
-  crowns: 10,
+  version: 4,
   weaponsUnlocked: {
     sword: true,
     bow: false,
     staff: false,
   },
-  weaponLevels: {
-    sword: 1,
-    bow: 1,
-    staff: 1,
-  },
-  upgrades: {
-    vitality: 0,
-    boots: 0,
-    treasury: 0,
-    siege: 0,
-    iceTower: 0,
-  },
+  buildingsUnlocked: [],
   biomesUnlocked: {
     emerald: true,
     fjord: true,
@@ -1339,7 +1326,6 @@ export const MISSIONS: MissionDefinition[] = [
     targetKind: 'chest',
     targetId: 'chest_0',
     rewardGold: 22,
-    rewardCrowns: 6,
   },
   {
     id: 'm_cave_north',
@@ -1350,7 +1336,6 @@ export const MISSIONS: MissionDefinition[] = [
     targetKind: 'cave_clear',
     targetId: 'cave_north',
     rewardGold: 46,
-    rewardCrowns: 12,
   },
   {
     id: 'm_main_boss_chest',
@@ -1361,7 +1346,6 @@ export const MISSIONS: MissionDefinition[] = [
     targetKind: 'chest',
     targetId: 'chest_5',
     rewardGold: 72,
-    rewardCrowns: 18,
   },
   {
     id: 'm_island_smuggler',
@@ -1372,7 +1356,6 @@ export const MISSIONS: MissionDefinition[] = [
     targetKind: 'island_clear',
     targetId: 'island_smuggler',
     rewardGold: 80,
-    rewardCrowns: 20,
   },
   {
     id: 'm_cave_deep',
@@ -1383,7 +1366,6 @@ export const MISSIONS: MissionDefinition[] = [
     targetKind: 'cave_clear',
     targetId: 'cave_east',
     rewardGold: 90,
-    rewardCrowns: 24,
   },
   {
     id: 'm_dark_citadel',
@@ -1394,7 +1376,6 @@ export const MISSIONS: MissionDefinition[] = [
     targetKind: 'chest',
     targetId: 'chest_6',
     rewardGold: 110,
-    rewardCrowns: 28,
   },
   {
     id: 'm_cave_abyss',
@@ -1405,7 +1386,6 @@ export const MISSIONS: MissionDefinition[] = [
     targetKind: 'cave_clear',
     targetId: 'cave_abyss',
     rewardGold: 125,
-    rewardCrowns: 32,
   },
   {
     id: 'm_island_relic',
@@ -1416,15 +1396,21 @@ export const MISSIONS: MissionDefinition[] = [
     targetKind: 'island_clear',
     targetId: 'island_relic',
     rewardGold: 140,
-    rewardCrowns: 36,
   },
 ];
 
 // Oro que recibe el jugador en Normal por cada 1.000 de vida de los guardianes que protegen un cofre.
 export const GUARDED_CHEST_GOLD_PER_1000_HP = 28;
 export const ISLAND_GUARDIAN_MULT = 1.4;
+// Las minas dan una parte de lo que traen los mapas: la economía sale de granjas, misiones y batallas.
+export const MINERAL_GOLD_MULT = 0.35;
 // La marcha de ataque va al doble de rápido mientras está cerca de la fortaleza (o bajando el volcán).
 export const FAST_MARCH_SPEED_MULT = 2;
+
+// Segundos que tarda el héroe en volver al castillo si cae explorando y si cae en plena batalla.
+export const HERO_RESPAWN = { exploring: 5.5, battle: 12 };
+// Mientras se recupera de un golpe, los demás enemigos le pegan con esta parte de su daño.
+export const HERO_CROWD_DAMAGE = 0.6;
 
 // Anillos de peligro medidos desde el castillo; cada mapa propio trae los suyos.
 export function getDangerRings(biomeId: BiomeId): DangerRingRadii {
@@ -1476,6 +1462,7 @@ const FIORDO_MISSION_CHANGES: Record<string, Partial<MissionDefinition>> = {
     title: 'Incursión a la Cueva del Acantilado',
     description: 'Reúne un pequeño ejército, entra a la cueva marina al este del castillo y vence al Señor de la Marea.',
     locationLabel: 'Cueva · Acantilado del Este',
+    rewardBuilding: 'ice',
   },
   m_main_boss_chest: {
     title: 'Asalto a la Legión del Glaciar',
@@ -1556,12 +1543,20 @@ const CRATER_ISLAND_MISSION: MissionDefinition = {
   targetKind: 'island_clear',
   targetId: 'island_ash',
   rewardGold: 150,
-  rewardCrowns: 40,
 };
 
 // Una misión por día: la primera de la lista es la del Día 1, la segunda la del Día 2...
 export function getMissions(biomeId: BiomeId): MissionDefinition[] {
   return listMissions(biomeId).map((m, i) => ({ ...m, unlockNight: i + 1 }));
+}
+
+// En qué reino y qué día una misión entrega el edificio.
+export function findBuildingReward(type: BuildingType): { biomeId: BiomeId; night: number } | null {
+  for (const biomeId of BIOME_ORDER) {
+    const mission = getMissions(biomeId).find((m) => m.rewardBuilding === type);
+    if (mission) return { biomeId, night: mission.unlockNight };
+  }
+  return null;
 }
 
 function listMissions(biomeId: BiomeId): MissionDefinition[] {
@@ -1599,5 +1594,6 @@ export function getBiomeMapLayout(biomeId: BiomeId): BiomeMapLayout {
     dangerRings: getDangerRings(biomeId),
     baseGoldPerGuardianHp: (GUARDED_CHEST_GOLD_PER_1000_HP / 1000) * (normal.enemyHpMult / normal.killGoldMult),
     islandGuardianMult: ISLAND_GUARDIAN_MULT,
+    mineralGoldMult: MINERAL_GOLD_MULT,
   });
 }

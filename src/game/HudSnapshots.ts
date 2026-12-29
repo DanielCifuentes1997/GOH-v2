@@ -147,6 +147,7 @@ export interface InteractHintContext {
   world: WorldView;
   enemies: EnemiesView;
   buildings: Pick<BuildingSystem, 'foundations' | 'castleLevel' | 'getNearestFoundation' | 'wall'>;
+  smithyPos?: Vec2 | null;
   // Cráter: se planea a las islas y se vuelve por el Portal del Culto.
   glideTravel?: boolean;
   // Día en que se podrá abrir el cofre de una misión futura.
@@ -173,6 +174,7 @@ export function getNearbyInteractHint(ctx: InteractHintContext): string | null {
     world: ctx.world,
     buildings: ctx.buildings,
     foundationRadius: 5.5,
+    smithyPos: ctx.smithyPos,
     wallSegments: ctx.buildings.wall.segments,
   });
   if (!target) return null;
@@ -204,6 +206,8 @@ export function getNearbyInteractHint(ctx: InteractHintContext): string | null {
         : `[${ik}] Subir al Barco (Volver o cambiar isla)`;
     case 'mainDock':
       return ctx.glideTravel ? `[${ik}] Saliente del Planeador — Planear a las islas` : `[${ik}] Puerto del Alba — Zarpar en Barco`;
+    case 'smithy':
+      return `[${ik}] Herrería: mejorar armas y vida`;
     case 'castle':
       return ctx.buildings.castleLevel < 3 ? `[${ik}] Mejorar Castillo` : null;
     case 'foundation':
@@ -251,7 +255,7 @@ export function buildMissionSnapshot(
         chestsTotal: chests.length,
       }),
       rewardGold: m.rewardGold,
-      rewardCrowns: m.rewardCrowns,
+      rewardBuilding: m.rewardBuilding,
     };
   });
 }
