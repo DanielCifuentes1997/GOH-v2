@@ -3240,6 +3240,7 @@ export class GameEngine {
         }
 
         this.buildings.ranksAllowed = this.location.kind !== 'cave';
+        this.buildings.closeViewGap = this.cameraRig.isCloseView() ? Math.max(6, this.cameraRig.closeRange + 3.2) : null;
 
         // Sync Hero War Banner + Phase 4 damage multiplier
         this.hero.damageMultiplier =

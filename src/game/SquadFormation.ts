@@ -59,6 +59,7 @@ export function squadSlots(
   units: Array<{ id: string; unitType: AllyUnitType }>,
   formation: SquadFormation,
   narrow = false,
+  frontGap = FRONT_GAP,
 ): Map<string, FormationSlot> {
   const order = formation === 'wedge' ? WEDGE_ORDER : DEFENSIVE_ORDER;
   const sorted = units
@@ -68,7 +69,7 @@ export function squadSlots(
   let k = 0;
   rowSizes(units.length, formation, narrow).forEach((size, row) => {
     for (let c = 0; c < size; c++) {
-      slots.set(sorted[k++].id, { side: (c - (size - 1) / 2) * SPACING, back: FRONT_GAP + row * SPACING });
+      slots.set(sorted[k++].id, { side: (c - (size - 1) / 2) * SPACING, back: frontGap + row * SPACING });
     }
   });
   return slots;

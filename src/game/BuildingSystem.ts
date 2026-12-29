@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { gapToBox } from './FinalBattle';
 import { pointAlongPath, progressAlongPath, slotPosition } from './ArmyFormation';
+import { allyCover, makeFadeable, type AllyFade } from './AllyFade';
 import { SquadGuide, squadSlots } from './SquadFormation';
 import type { AudioManager } from './AudioManager';
 import type { CombatAndFX } from './CombatAndFX';
@@ -124,6 +125,7 @@ export interface AlliedSoldier {
   onWall: boolean;
   wallPost: WallPost | null;
   wallRally: Vec2 | null;
+  fade: AllyFade;
 }
 
 export interface FoundationSlot {
@@ -227,6 +229,8 @@ export class BuildingSystem {
   public fortressCover: { covered: (e: ActiveEnemy, x: number, z: number) => boolean; breached: () => boolean } | null = null;
   // En las cuevas no caben las filas: ahí siguen alrededor del héroe.
   public ranksAllowed = true;
+  // En la vista cercana la escolta marcha detrás de la cámara, a esta distancia del héroe. Null en la de arriba.
+  public closeViewGap: number | null = null;
   // Un puente cerca: las filas se estrechan para caber.
   public narrowPass: ((p: Vec2) => boolean) | null = null;
   // Posiciones de los portales de la isla principal: indican por dónde vendrá el peligro antes de que aparezca.
@@ -741,6 +745,7 @@ export class BuildingSystem {
         onWall: before?.onWall ?? false,
         wallPost: before?.wallPost ?? null,
         wallRally: before?.wallRally ?? null,
+        fade: makeFadeable(mesh),
       });
     });
 
@@ -756,6 +761,15 @@ export class BuildingSystem {
       }
     }
     return out;
+  }
+
+  // La tropa que se atraviesa frente a la cámara cercana se deshace en puntos.
+  public fadeCoveringTroops(dt: number, camera: THREE.Vector3 | null, hero: THREE.Vector3): void {
+    for (const s of this.getAllAliveSoldiers()) {
+      const goal = camera && s.mesh.visible ? allyCover(camera, hero, s.pos) : 0;
+      const now = THREE.MathUtils.damp(s.fade.uniform.value, goal, 14, dt);
+      s.fade.uniform.value = Math.abs(now - goal) < 0.01 ? goal : now;
+    }
   }
 
   public getExpeditionSoldiers(): AlliedSoldier[] {
@@ -1229,11 +1243,18 @@ export class BuildingSystem {
 
     let globalExpIdx = 0;
     const marchers = this.getExpeditionSoldiers().filter((s) => s.locationKey === currentLocationKey);
-    const inRanks = marchers.length >= 4 && this.ranksAllowed;
     const holding = this.squadOrder === 'hold' && this.holdAnchor !== null && this.holdLocationKey === currentLocationKey;
+    // De cerca también forman las escoltas pequeñas: en círculo alrededor del héroe taparían la vista.
+    const behindCamera = !holding ? this.closeViewGap : null;
+    const inRanks = (marchers.length >= 4 && this.ranksAllowed) || behindCamera !== null;
     const rankGuide = holding && this.holdAnchor ? this.squadGuide.at(this.holdAnchor) : this.squadGuide.follow(heroPos);
     const rankSlots = inRanks
-      ? squadSlots(marchers, this.squadFormation, currentLocationKey === 'main' && Boolean(this.narrowPass?.(heroPos)))
+      ? squadSlots(
+          marchers,
+          this.squadFormation,
+          !this.ranksAllowed || (currentLocationKey === 'main' && Boolean(this.narrowPass?.(heroPos))),
+          behindCamera ?? undefined,
+        )
       : null;
 
     // Update each foundation & built structure
@@ -1494,12 +1515,11 @@ export class BuildingSystem {
             // 1. RETREAT [J]: Disengage immediately, ignore enemies, sprint tightly to Hero!
             if (order === 'retreat') {
               const angle = globalExpIdx * 1.35;
-              const way = this.wallWaypoint(
-                sol.pos,
-                heroPos.x + Math.cos(angle) * 2.5,
-                heroPos.z + Math.sin(angle) * 2.5,
-                currentLocationKey,
-              );
+              const slot = behindCamera !== null ? rankSlots?.get(sol.id) : undefined;
+              const post = slot
+                ? slotPosition(rankGuide, slot)
+                : { x: heroPos.x + Math.cos(angle) * 2.5, z: heroPos.z + Math.sin(angle) * 2.5 };
+              const way = this.wallWaypoint(sol.pos, post.x, post.z, currentLocationKey);
               const dx = way.x - sol.pos.x;
               const dz = way.z - sol.pos.z;
               const dist = Math.hypot(dx, dz);

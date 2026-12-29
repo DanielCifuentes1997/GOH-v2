@@ -55,3 +55,11 @@ test('Las filas van detrás del héroe, giran sin saltos y miran hacia donde se 
   const at = guide.at({ x: 0, z: 0 });
   assert.ok(at.dx > 0.99 && Math.abs(at.dz) < 0.01);
 });
+
+test('en la vista cercana hasta una escolta de dos marcha detrás de la cámara', () => {
+  for (const n of [1, 2, 3, 12]) {
+    const slots = [...squadSlots(squad(n), 'block', false, 7.6).values()];
+    assert.equal(slots.length, n);
+    assert.ok(slots.every((s) => s.back >= 7.6));
+  }
+});
