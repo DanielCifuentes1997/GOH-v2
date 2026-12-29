@@ -978,7 +978,8 @@ export class EnemyManager {
       if (!inActiveLoc) continue;
 
       if (e.rig.hpBarBg.visible) {
-        e.rig.hpBarBg.quaternion.copy(camera.quaternion);
+        // Se descuenta el giro del enemigo para que la barra mire siempre de frente a la cámara.
+        e.rig.hpBarBg.quaternion.copy(e.rig.root.quaternion).invert().multiply(camera.quaternion);
       }
 
       if (e.structure) continue;
