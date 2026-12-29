@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { BuildingSystem } from './BuildingSystem';
+import { aroundCastle, BuildingSystem } from './BuildingSystem';
 import { BUILDINGS } from './config';
 import { armyUpkeepCost, computeSuppliesUsed } from './rules';
 import { fakeAudio as audio, fakeCombat as combat, installCanvasStub } from './testing/browserStubs';
@@ -174,4 +174,26 @@ test('el mantenimiento cobra 2 de oro por cada suministro de más', () => {
   assert.equal(armyUpkeepCost(18, 14), 8);
   assert.equal(armyUpkeepCost(14, 14), 0);
   assert.equal(armyUpkeepCost(10, 14), 0);
+});
+
+test('para llegar al otro lado, las tropas rodean el castillo sin atravesarlo', () => {
+  for (const [from, to] of [
+    [{ x: 16, z: 3 }, { x: -20, z: -9 }],
+    [{ x: -14, z: 0 }, { x: 14, z: 0.5 }],
+    [{ x: 2, z: 13 }, { x: -3, z: -22 }],
+  ]) {
+    const pos = { ...from };
+    let closest = Infinity;
+    let steps = 0;
+    while (Math.hypot(to.x - pos.x, to.z - pos.z) > 1 && steps++ < 400) {
+      const way = aroundCastle(pos, to);
+      const d = Math.hypot(way.x - pos.x, way.z - pos.z) || 1;
+      pos.x += ((way.x - pos.x) / d) * 0.25;
+      pos.z += ((way.z - pos.z) / d) * 0.25;
+      closest = Math.min(closest, Math.hypot(pos.x, pos.z));
+    }
+    assert.ok(steps < 400, 'no llegó');
+    assert.ok(closest > 5.5, `pasó a ${closest.toFixed(1)} m del centro`);
+  }
+  assert.deepEqual(aroundCastle({ x: 16, z: 3 }, { x: 20, z: 15 }), { x: 20, z: 15 });
 });

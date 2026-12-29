@@ -196,6 +196,24 @@ function createEmptySquadMap(): Record<AllyUnitType, number> {
   };
 }
 
+const CASTLE_ALARM_RADIUS = 30;
+const CASTLE_WALK_RADIUS = 8;
+
+// Rodea el castillo cuando la línea recta hasta el enemigo lo atraviesa.
+export function aroundCastle(from: Vec2, to: Vec2): Vec2 {
+  const dx = to.x - from.x;
+  const dz = to.z - from.z;
+  const len = dx * dx + dz * dz;
+  const t = len > 0 ? -(from.x * dx + from.z * dz) / len : 0;
+  if (t <= 0 || t >= 1) return to;
+  const side = from.x * dz - from.z * dx;
+  if (Math.abs(side) / Math.sqrt(len) >= CASTLE_WALK_RADIUS - 0.5) return to;
+  const turn = side >= 0 ? 1 : -1;
+  // Un paso sobre el círculo que rodea el castillo, por el lado más corto.
+  const angle = Math.atan2(from.z, from.x) + turn * 0.7;
+  return { x: Math.cos(angle) * CASTLE_WALK_RADIUS, z: Math.sin(angle) * CASTLE_WALK_RADIUS };
+}
+
 export class BuildingSystem {
   public root = new THREE.Group();
   public soldiersRoot = new THREE.Group();
@@ -1685,17 +1703,20 @@ export class BuildingSystem {
               target = e;
             }
           }
+          target ??= this.castleAttacker(sol, mainEnemies);
 
           if (target) {
-            const dx = target.pos.x - sol.pos.x;
-            const dz = target.pos.z - sol.pos.z;
-            const dist = Math.hypot(dx, dz);
+            const dist = Math.hypot(target.pos.x - sol.pos.x, target.pos.z - sol.pos.z);
+            const way = aroundCastle(sol.pos, target.pos);
+            const dx = way.x - sol.pos.x;
+            const dz = way.z - sol.pos.z;
             sol.mesh.rotation.y = Math.atan2(dx, dz);
             const stopDist = sol.attackRange + target.radius * 0.55;
             if (dist > stopDist) {
               const step = Math.min(dist - stopDist * 0.85, sol.speed * 0.85 * dt);
-              sol.pos.x += (dx / dist) * step;
-              sol.pos.z += (dz / dist) * step;
+              const wd = Math.hypot(dx, dz) || 1;
+              sol.pos.x += (dx / wd) * step;
+              sol.pos.z += (dz / wd) * step;
               sol.pos.y = groundHeightAt(sol.pos.x, sol.pos.z, this.biomeId);
               sol.mesh.position.set(sol.pos.x, sol.pos.y + Math.abs(Math.sin(elapsed * 10)) * 0.12, sol.pos.z);
             } else if (sol.attackCooldown <= 0) {
@@ -1720,6 +1741,23 @@ export class BuildingSystem {
         }
       }
     }
+  }
+
+  // Con ataques desde cualquier lado, quien no tiene enemigos en su puesto acude a los que rodean el castillo.
+  private castleAttacker(sol: AlliedSoldier, enemies: ActiveEnemy[]): ActiveEnemy | null {
+    const walls = this.wall.hasWall() ? this.wall.segments : null;
+    let best: ActiveEnemy | null = null;
+    let bestDist = Infinity;
+    for (const e of enemies) {
+      if (!e.alive || (!sol.isRanged && e.isFlying) || Math.hypot(e.pos.x, e.pos.z) > CASTLE_ALARM_RADIUS) continue;
+      if (walls && !isPointInsideWall(e.pos, walls)) continue;
+      const d = Math.hypot(e.pos.x - sol.pos.x, e.pos.z - sol.pos.z);
+      if (d < bestDist) {
+        bestDist = d;
+        best = e;
+      }
+    }
+    return best;
   }
 
   // Reparte a las tropas de la isla principal: las de distancia a los puestos del adarve y el resto tras la puerta.
