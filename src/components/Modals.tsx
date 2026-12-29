@@ -170,8 +170,8 @@ export function ControlsModal({ controlScheme, onChangeControlScheme, onClose }:
     ['Joystick Izquierdo', 'Mover al héroe (o posicionar cimientos)'],
     ['Botón ATACAR', 'Mantén presionado para atacar o picar vetas de oro'],
     ['Dash / Esp / Cmd', 'Esquivar, Habilidad del Arma y Habilidad del Comandante'],
-    ['2 Dedos (Pellizco)', 'Acercar o alejar la cámara 3D · Arrastrar fondo: rotar'],
-    ['Botón del ojo', 'Pasar a la vista cercana; ahí arrastrar el fondo mueve la mirada'],
+    ['Arrastrar el fondo', 'Girar la cámara, también mientras caminas o atacas'],
+    ['Botón del ojo', 'Cambiar entre la vista de arriba y la cercana'],
     ['Barra Inferior', 'Cambiar armas, colocar cimiento, abrir Ejército o iniciar la Batalla'],
   ];
 

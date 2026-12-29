@@ -240,21 +240,46 @@ test('el cimiento sigue al ratón sobre el mapa, pero no cuando el ratón pasa p
   assert.deepEqual(state.calls, ['preview']);
 });
 
-test('rueda y pellizco ajustan la distancia de la cámara dentro de sus límites', () => {
+test('la rueda ajusta la distancia de la cámara dentro de sus límites', () => {
   handlers().onWheel({ deltaY: 100 });
   assert.equal(rig.distance, 31.5);
   handlers().onWheel({ deltaY: 10000 });
   assert.equal(rig.distance, 64);
+});
 
-  const touches = (d: number) => [
-    { clientX: 0, clientY: 0 },
-    { clientX: d, clientY: 0 },
-  ];
-  handlers().onTouchStart({ touches: touches(200) });
-  handlers().onTouchMove({ touches: touches(400) });
-  assert.equal(rig.distance, 32);
-  handlers().onTouchEnd({ touches: [] });
-  assert.equal(input.pinchStartDist, null);
+const finger = (clientX: number) => ({ clientX, clientY: 300 });
+
+for (const closeView of [true, false]) {
+  test(`táctil, vista ${closeView ? 'cercana' : 'de arriba'}: con un dedo en la palanca, el otro gira la cámara y no hace zoom`, () => {
+    state.closeView = closeView;
+    (rig as unknown as { closeActive: boolean }).closeActive = closeView;
+    const touch = { pointerType: 'touch', pointerId: 9 };
+    const yaw = rig.yaw;
+    const range = rig.closeRange;
+    // La palanca ya estaba apretada: hay dos dedos en la pantalla, pero solo uno sobre el mapa.
+    pointer('onPointerDown', { ...touch, clientX: 600 });
+    handlers().onTouchStart({ touches: [finger(80), finger(600)], targetTouches: [finger(600)] });
+    pointer('onPointerMove', { ...touch, clientX: 500 });
+    handlers().onTouchMove({ touches: [finger(80), finger(500)], targetTouches: [finger(500)] });
+    assert.ok(rig.yaw > yaw + 0.5, 'la cámara no giró');
+    assert.equal(rig.closeRange, range);
+    assert.equal(rig.distance, 30);
+
+    // Tampoco con dos dedos sobre el mapa.
+    handlers().onTouchStart({ targetTouches: [finger(400), finger(500)] });
+    handlers().onTouchMove({ targetTouches: [finger(200), finger(700)] });
+    assert.equal(rig.closeRange, range);
+    assert.equal(rig.distance, 30);
+  });
+}
+
+test('táctil: si el celular le quita el dedo al juego, el siguiente toque vuelve a girar la cámara', () => {
+  pointer('onPointerDown', { pointerType: 'touch', pointerId: 3 });
+  handlers().onPointerCancel({ pointerId: 3 });
+  const yaw = rig.yaw;
+  pointer('onPointerDown', { pointerType: 'touch', pointerId: 4 });
+  pointer('onPointerMove', { pointerType: 'touch', pointerId: 4, clientX: 450 });
+  assert.notEqual(rig.yaw, yaw);
 });
 
 test('táctil: un toque corto sin cimiento debajo limpia la selección; arrastrar gira la cámara', () => {
@@ -276,7 +301,7 @@ test('táctil: un toque corto sin cimiento debajo limpia la selección; arrastra
 test('en modo muralla, el segundo dedo cancela el trazo y acerca la vista sin volver a dibujar', () => {
   state.wallMode = true;
   rig.startOverview({ x: 0, z: 0, radius: 30, pitch: 1, panLimit: 50 });
-  const touches = (gap: number) => ({ touches: [{ clientX: 300, clientY: 300 }, { clientX: 300 + gap, clientY: 300 }] });
+  const touches = (gap: number) => ({ targetTouches: [finger(300), finger(300 + gap)] });
   pointer('onPointerDown', { pointerType: 'touch', pointerId: 7 });
   pointer('onPointerDown', { pointerType: 'touch', pointerId: 8, isPrimary: false });
   handlers().onTouchStart(touches(100));

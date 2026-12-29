@@ -77,7 +77,7 @@ El proyecto separa la lógica de juego de la capa de presentación para facilita
 
 - **Joystick virtual izquierdo:** Movimiento continuo del héroe.
 - **Arco de combate derecho:** Botón de ataque continuo (mantener presionado) y disparo multitáctil simultáneo para **Esp**, **Cmd** y **Dash** sin soltar el joystick.
-- **Cámara táctil:** Arrastrar sobre el mapa para girar la cámara y gesto de pellizco con dos dedos para ajustar el zoom.
+- **Cámara táctil:** Arrastrar sobre el mapa para girar la cámara, también mientras se camina. Dos vistas fijas: de arriba y cercana.
 - **Instalación como app (PWA):** Compatible con instalación en pantalla de inicio y uso offline.
 
 ---

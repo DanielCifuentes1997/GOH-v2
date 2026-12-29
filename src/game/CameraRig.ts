@@ -217,15 +217,13 @@ export class CameraRig {
     return this.closeTarget;
   }
 
+  // Pellizco: solo en la vista general. Al jugar, el celular tiene dos vistas fijas.
   getPinchBase(): number {
-    if (this.closeActive) return Math.max(this.closeTarget, CLOSE_VIEW.minDistance * 0.8);
-    return this.overview ? this.overview.zoom : this.distance;
+    return this.overview?.zoom ?? 1;
   }
 
   pinchZoom(base: number, ratio: number): void {
-    if (this.closeActive) this.setCloseDistance(base * ratio);
-    else if (this.overview) this.setOverviewZoom(base * ratio);
-    else this.distance = THREE.MathUtils.clamp(base * ratio, 18, 52);
+    this.setOverviewZoom(base * ratio);
   }
 
   private setOverviewZoom(zoom: number): void {

@@ -218,11 +218,13 @@ export class InputController {
     this.dom.addEventListener('pointerdown', this.onPointerDown);
     window.addEventListener('pointermove', this.onPointerMove);
     window.addEventListener('pointerup', this.onPointerUp);
+    window.addEventListener('pointercancel', this.onPointerCancel);
     this.dom.addEventListener('contextmenu', this.onContextMenu);
     this.dom.addEventListener('wheel', this.onWheel, { passive: true });
     this.dom.addEventListener('touchstart', this.onTouchStart, { passive: true });
     this.dom.addEventListener('touchmove', this.onTouchMove, { passive: true });
     this.dom.addEventListener('touchend', this.onTouchEnd, { passive: true });
+    this.dom.addEventListener('touchcancel', this.onTouchEnd, { passive: true });
     document.addEventListener('pointerlockchange', this.onLockChange);
     document.addEventListener('pointerlockerror', this.onLockError);
   }
@@ -233,11 +235,13 @@ export class InputController {
     this.dom.removeEventListener('pointerdown', this.onPointerDown);
     window.removeEventListener('pointermove', this.onPointerMove);
     window.removeEventListener('pointerup', this.onPointerUp);
+    window.removeEventListener('pointercancel', this.onPointerCancel);
     this.dom.removeEventListener('contextmenu', this.onContextMenu);
     this.dom.removeEventListener('wheel', this.onWheel);
     this.dom.removeEventListener('touchstart', this.onTouchStart);
     this.dom.removeEventListener('touchmove', this.onTouchMove);
     this.dom.removeEventListener('touchend', this.onTouchEnd);
+    this.dom.removeEventListener('touchcancel', this.onTouchEnd);
     document.removeEventListener('pointerlockchange', this.onLockChange);
     document.removeEventListener('pointerlockerror', this.onLockError);
     this.setMouseLook(false);
@@ -517,7 +521,7 @@ export class InputController {
         this.touchOrbitLastX = e.clientX;
         this.touchOrbitLastY = e.clientY;
         if (this.host.isCloseView()) {
-          if (this.pinchStartDist === null) this.cameraRig.turnClose(dx, dy, 0.006);
+          this.cameraRig.turnClose(dx, dy, 0.006);
         } else this.cameraRig.yaw -= dx * 0.008;
       }
       return;
@@ -537,6 +541,15 @@ export class InputController {
       this.lastPointerY = e.clientY;
       if (this.host.isCloseView()) this.cameraRig.turnClose(dx, dy, 0.005);
       else this.cameraRig.yaw -= dx * 0.0075;
+    }
+  };
+
+  // El celular puede quitarle el dedo al juego (una notificación, un gesto del sistema): se suelta sin tocar nada.
+  private onPointerCancel = (e: PointerEvent): void => {
+    if (this.touchOrbitPointerId === e.pointerId) this.touchOrbitPointerId = null;
+    if (this.wallDrawPointerId === e.pointerId) {
+      this.wallDrawPointerId = null;
+      this.host.wallPointer('cancel', this.aimWorldPos.x, this.aimWorldPos.z);
     }
   };
 
@@ -586,11 +599,13 @@ export class InputController {
     this.cameraRig.wheelZoom(e.deltaY);
   };
 
+  // Los dedos solo hacen zoom al trazar la muralla. Cuentan los que tocan el mapa, no el de la palanca ni el de un botón.
   private onTouchStart = (e: TouchEvent): void => {
-    if (this.host.getScreen() !== 'playing') return;
-    if (e.touches.length === 2) {
-      const dx = e.touches[0].clientX - e.touches[1].clientX;
-      const dy = e.touches[0].clientY - e.touches[1].clientY;
+    if (this.host.getScreen() !== 'playing' || !this.cameraRig.isOverview()) return;
+    const fingers = e.targetTouches;
+    if (fingers.length === 2) {
+      const dx = fingers[0].clientX - fingers[1].clientX;
+      const dy = fingers[0].clientY - fingers[1].clientY;
       this.pinchStartDist = Math.hypot(dx, dy);
       this.pinchStartZoom = this.cameraRig.getPinchBase();
       // Dos dedos en modo muralla son para acercar: se deshace lo que alcanzó a dibujar el primero.
@@ -602,9 +617,10 @@ export class InputController {
   };
 
   private onTouchMove = (e: TouchEvent): void => {
-    if (this.host.getScreen() !== 'playing' || e.touches.length !== 2 || this.pinchStartDist === null) return;
-    const dx = e.touches[0].clientX - e.touches[1].clientX;
-    const dy = e.touches[0].clientY - e.touches[1].clientY;
+    const fingers = e.targetTouches;
+    if (this.host.getScreen() !== 'playing' || fingers.length !== 2 || this.pinchStartDist === null) return;
+    const dx = fingers[0].clientX - fingers[1].clientX;
+    const dy = fingers[0].clientY - fingers[1].clientY;
     const currentDist = Math.hypot(dx, dy);
     if (currentDist > 10 && this.pinchStartDist > 10) {
       this.cameraRig.pinchZoom(this.pinchStartZoom, this.pinchStartDist / currentDist);
@@ -612,7 +628,7 @@ export class InputController {
   };
 
   private onTouchEnd = (e: TouchEvent): void => {
-    if (e.touches.length < 2) {
+    if (e.targetTouches.length < 2) {
       this.pinchStartDist = null;
     }
   };
