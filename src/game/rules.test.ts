@@ -344,10 +344,12 @@ test('Phase 2: faction waves are biome-distinct and adapt (~30%) to repetitive p
   assert.equal(antiWall?.id, 'anti_wall');
   assert.ok(antiWall?.bonusUnits.includes('pyromancer'));
 
-  // Melee army spam -> anti_army adaptation spawns Skirmishers/Crossbowmen/Shamans!
-  const antiArmy = computeFactionAdaptation('emerald', { barracks: 2, stables: 1 }, 3);
+  // Un ejército de pura caballería trae lanceros; uno variado no le da a la facción por dónde atacar.
+  const antiArmy = computeFactionAdaptation('emerald', { stables: 2 }, 3, { scout_rider: 6, heavy_knight: 2 });
   assert.equal(antiArmy?.id, 'anti_army');
-  assert.ok(antiArmy?.bonusUnits.includes('shaman'));
+  assert.deepEqual(antiArmy?.bonusUnits, ['lancer']);
+  assert.match(antiArmy!.counterLabel, /Jinete Explorador.*Lanceros/);
+  assert.equal(computeFactionAdaptation('emerald', { stables: 1, barracks: 1 }, 3, { scout_rider: 3, pikeman: 3, shock_swordsman: 3, archer: 3 }), null);
 });
 
 test('HUD Bugfix: wild guardian boss HP bar hides once hero leaves proximity range', () => {

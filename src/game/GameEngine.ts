@@ -863,6 +863,7 @@ export class GameEngine {
       this.isInfinite,
       this.difficulty,
       buildingCounts,
+      this.buildings.countArmy(),
     );
 
     // Every 3 Days (Day 4, 7, 10, 13...) refill all chests & respawn tougher guardians!
@@ -1583,7 +1584,7 @@ export class GameEngine {
     const gates = fortressGates(this.world.layout);
     const hp = (kind: StructureKind) => structureMaxHp(kind, this.biomeId, this.difficulty);
     const groundAt = (x: number, z: number) => groundHeightAt(x, z, this.biomeId);
-    const wave = generateFinalWave(this.biomeId, this.night, this.difficulty, this.getMainBuildingCounts());
+    const wave = generateFinalWave(this.biomeId, this.night, this.difficulty, this.getMainBuildingCounts(), this.buildings.countArmy());
     this.currentWave = wave;
     this.enemies.startWave(wave, false, true);
     this.enemies.setupFortress(
@@ -1778,7 +1779,7 @@ export class GameEngine {
       fortressName: f.name,
       lordName: getEnemyLord(this.biomeId).name,
       enemies: this.assaultMenuOpen
-        ? summarizeWave(generateFinalWave(this.biomeId, this.night, this.difficulty, this.getMainBuildingCounts()))
+        ? summarizeWave(generateFinalWave(this.biomeId, this.night, this.difficulty, this.getMainBuildingCounts(), this.buildings.countArmy()))
         : [],
       hasWall: this.buildings.wall.hasWall(),
     };

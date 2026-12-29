@@ -3,6 +3,7 @@ import {
   X,
 } from 'lucide-react';
 import { BIOMES, BUILDINGS, BUILD_MENU_ORDER, CASTLE_LEVELS, findBuildingReward } from '../../game/config';
+import { buildingMatchup } from '../../game/Matchups';
 import { getBuildingActionCost, getCastleUpgradeCost, isBuildingUnlocked } from '../../game/rules';
 import type { BuildingCategory, BuildingType } from '../../game/types';
 import type { GameHUDProps } from './hudProps';
@@ -16,6 +17,26 @@ const BUILDING_GROUPS: Array<{ key: BuildingCategory; label: string; colorClass:
 function lockedText(type: BuildingType): string {
   const reward = findBuildingReward(type);
   return reward ? `Premio: ${BIOMES[reward.biomeId].name}, día ${reward.night}` : 'Aún no se puede construir';
+}
+
+// Contra quién sirve y contra quién no un edificio de ejército; las torres y la economía no lo muestran.
+function MatchupLines({ type, level }: { type: BuildingType; level: number }) {
+  const matchup = buildingMatchup(type, level);
+  if (!matchup) return null;
+  return (
+    <div data-testid="building-matchup" className="mt-1 text-[11px] leading-snug">
+      {matchup.strong.length > 0 && (
+        <div className="text-[#d6cbb8]">
+          <span className="font-bold text-[#86efac]">Fuerte contra:</span> {matchup.strong.join(', ')}
+        </div>
+      )}
+      {matchup.weak.length > 0 && (
+        <div className="text-[#d6cbb8]">
+          <span className="font-bold text-[#fca5a5]">Débil contra:</span> {matchup.weak.join(', ')}
+        </div>
+      )}
+    </div>
+  );
 }
 
 type BuildPanelProps = Pick<
@@ -163,6 +184,7 @@ export function BuildPanel({
                           <div className="text-[11px] text-[#b8ae9c] mt-0.5 truncate">
                             {unlocked ? cfg.shortRole : lockedText(bType)}
                           </div>
+                          {unlocked && <MatchupLines type={bType} level={1} />}
                           <div className="mt-1.5 flex items-center justify-between text-[11px]">
                             <span className={grp.colorClass}>
                               {bType === 'farm'
@@ -203,6 +225,8 @@ export function BuildPanel({
               ))}
           </div>
         )}
+
+        {selected.buildingType && <MatchupLines type={selected.buildingType} level={selected.level} />}
 
         {/* Case C: Existing Building -> Upgrade to Level 2 or 3 */}
         {!selected.isCastle && selected.buildingType && (

@@ -42,6 +42,7 @@ import type {
   DayNightPhase,
   DifficultyId,
   EnemyDamageSource,
+  EnemyType,
   ForgeState,
   Phase4RuntimeModifiers,
   SquadFormation,
@@ -751,6 +752,13 @@ export class BuildingSystem {
 
     this.syncExpeditionFlags();
     return supplyCapped;
+  }
+
+  // Tropas vivas por tipo: lo que la facción enemiga ve al preparar su ejército.
+  public countArmy(): Partial<Record<AllyUnitType, number>> {
+    const army: Partial<Record<AllyUnitType, number>> = {};
+    for (const s of this.getAllAliveSoldiers()) army[s.unitType] = (army[s.unitType] ?? 0) + 1;
+    return army;
   }
 
   public getAllAliveSoldiers(): AlliedSoldier[] {
@@ -1966,9 +1974,9 @@ export class BuildingSystem {
     this.wallPlanKey = '';
   }
 
-  public damageSoldier(sol: AlliedSoldier, amount: number, combat: CombatAndFX, fromRanged = false): void {
+  public damageSoldier(sol: AlliedSoldier, amount: number, combat: CombatAndFX, fromRanged = false, attacker?: EnemyType): void {
     if (!sol.alive) return;
-    let { amount: finalDmg, blocked } = computeAllyIncomingDamage(amount, sol.unitType, fromRanged);
+    let { amount: finalDmg, blocked } = computeAllyIncomingDamage(amount, sol.unitType, fromRanged, attacker);
     if (fromRanged && this.phase4Mods.allyRangedBlockBonus > 0) {
       finalDmg = Math.max(1, Math.round(finalDmg * (1 - this.phase4Mods.allyRangedBlockBonus)));
       blocked = true;

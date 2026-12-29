@@ -18,6 +18,7 @@ import {
   type NightArmy,
 } from './ArmyFormation';
 import type { AudioManager } from './AudioManager';
+import { hunterMultiplier } from './Matchups';
 import type { AlliedSoldier, BuildingSystem, FoundationSlot } from './BuildingSystem';
 import type { CombatAndFX } from './CombatAndFX';
 import { BUILDINGS, DIFFICULTIES, ENEMIES } from './config';
@@ -1660,7 +1661,7 @@ export class EnemyManager {
               if (hero.isAlive() && Math.hypot(hero.pos.x - pos.x, hero.pos.z - pos.z) <= splash) {
                 hero.takeDamage(volleyDmg);
               }
-              for (const sol of troopsInBlast(soldiers, pos, splash)) buildings.damageSoldier(sol, volleyDmg, combat, true);
+              for (const sol of troopsInBlast(soldiers, pos, splash)) buildings.damageSoldier(sol, volleyDmg, combat, true, e.type);
               if (!e.isWildGuardian && projKind === 'fireBomb') {
                 for (const f of buildings.foundations) {
                   if (f.buildingType && Math.hypot(f.pos.x - pos.x, f.pos.z - pos.z) <= splash + 1.4) {
@@ -1710,7 +1711,7 @@ export class EnemyManager {
         }
         for (const sol of soldiers) {
           if (sol.alive && Math.hypot(sol.pos.x - sx, sol.pos.z - sz) <= stompRadius) {
-            buildings.damageSoldier(sol, Math.round(e.damage * 1.2), combat);
+            buildings.damageSoldier(sol, Math.round(e.damage * 1.2), combat, false, e.type);
           }
         }
 
@@ -1731,7 +1732,7 @@ export class EnemyManager {
               }
               for (const sol of soldiers) {
                 if (sol.alive && Math.hypot(sol.pos.x - rx, sol.pos.z - rz) <= 4.4) {
-                  buildings.damageSoldier(sol, ringDmg, combat);
+                  buildings.damageSoldier(sol, ringDmg, combat, false, e.type);
                 }
               }
               if (!e.isWildGuardian) {
@@ -1830,7 +1831,7 @@ export class EnemyManager {
     }
     for (const sol of soldiers) {
       if (sol.alive && Math.hypot(sol.pos.x - e.pos.x, sol.pos.z - e.pos.z) <= BOSS_LEAP.radius) {
-        buildings.damageSoldier(sol, Math.round(dmg * 0.85), combat);
+        buildings.damageSoldier(sol, Math.round(dmg * 0.85), combat, false, e.type);
       }
     }
   }
@@ -1918,7 +1919,7 @@ export class EnemyManager {
           } else if (targetKind === 'hero') {
             hero.takeDamage(e.damage);
           } else if (targetSoldier) {
-            buildings.damageSoldier(targetSoldier, e.damage, combat);
+            buildings.damageSoldier(targetSoldier, e.damage, combat, false, e.type);
           }
         }
         // Skirmisher / ranged guardian kites sideways inside its leash
@@ -2108,6 +2109,21 @@ export class EnemyManager {
       }
     }
 
+    // El lancero busca primero a la caballería y a las bestias.
+    if (e.type === 'lancer') {
+      let prey: AlliedSoldier | null = null;
+      let preyD = 16;
+      for (const s of soldiers) {
+        if (!s.alive || hunterMultiplier('lancer', s.unitType) === 1 || !canEnemyReach(s.onWall, false, false)) continue;
+        const ds = Math.hypot(s.pos.x - e.pos.x, s.pos.z - e.pos.z);
+        if (ds < preyD) {
+          preyD = ds;
+          prey = s;
+        }
+      }
+      if (prey) return { kind: 'soldier', pos: prey.pos, extraRadius: 0.7, soldier: prey };
+    }
+
     if (!e.isFlying && priority !== 'economy' && priority !== 'walls') {
       if (hero.isAlive()) {
         const dh = Math.hypot(hero.pos.x - e.pos.x, hero.pos.z - e.pos.z);
@@ -2235,7 +2251,7 @@ export class EnemyManager {
           if (hero.isAlive() && Math.hypot(hero.pos.x - pos.x, hero.pos.z - pos.z) <= splash) {
             hero.takeDamage(e.damage);
           }
-          for (const sol of troopsInBlast(soldiers, pos, splash)) buildings.damageSoldier(sol, e.damage, combat, true);
+          for (const sol of troopsInBlast(soldiers, pos, splash)) buildings.damageSoldier(sol, e.damage, combat, true, e.type);
           if (!e.isWildGuardian && onBuildingPermanentLoss) {
             for (const f of buildings.foundations) {
               if (f.buildingType && Math.hypot(f.pos.x - pos.x, f.pos.z - pos.z) <= splash + 1.5) {
@@ -2257,7 +2273,7 @@ export class EnemyManager {
         } else if (target.kind === 'building' && target.building && onBuildingPermanentLoss) {
           buildings.damageFoundation(target.building, e.damage, combat, onBuildingPermanentLoss);
         } else if (target.kind === 'soldier' && target.soldier && target.soldier.alive) {
-          buildings.damageSoldier(target.soldier, e.damage, combat, true);
+          buildings.damageSoldier(target.soldier, e.damage, combat, true, e.type);
         } else if (target.kind === 'castle') {
           buildings.damageCastle(e.damage, combat);
         } else if (target.kind === 'wall' && target.wallSegment) {
@@ -2306,7 +2322,7 @@ export class EnemyManager {
     if (target.kind === 'hero') {
       hero.takeDamage(dmg);
     } else if (target.kind === 'soldier' && target.soldier) {
-      buildings.damageSoldier(target.soldier, dmg, combat);
+      buildings.damageSoldier(target.soldier, dmg, combat, false, e.type);
     } else if (target.kind === 'building' && target.building) {
       buildings.damageFoundation(target.building, dmg, combat, onBuildingPermanentLoss);
       combat.spawnBurst(target.pos.clone().add(new THREE.Vector3(0, 1.3, 0)), 0xd6d3d1, 5, 4, 0.6, 0.28);

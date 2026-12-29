@@ -86,6 +86,7 @@ export type EnemyType =
   | 'crossbowman'
   | 'shieldbearer'
   | 'berserker'
+  | 'lancer'
   | 'shaman'
   | 'pyromancer'
   | 'brute'

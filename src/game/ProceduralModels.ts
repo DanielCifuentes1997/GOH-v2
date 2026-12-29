@@ -1775,6 +1775,44 @@ export function createEnemyModel(type: EnemyType): EnemyModelRig {
       blade.position.set(side * 0.68, 1.16, 0.88);
       visualGroup.add(blade);
     }
+  } else if (type === 'lancer') {
+    // Lanza larga al frente, escudo redondo y casco con penacho
+    const legs = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.44), secondaryMat);
+    legs.position.y = 0.34;
+    visualGroup.add(legs);
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.46, 0.9, 7), primaryMat);
+    torso.position.y = 1.02;
+    visualGroup.add(torso);
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.14, 7), secondaryMat);
+    belt.position.y = 0.68;
+    visualGroup.add(belt);
+    const head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.29, 0), primaryMat);
+    head.position.set(0, 1.66, 0.04);
+    visualGroup.add(head);
+    const helm = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.42, 7), secondaryMat);
+    helm.position.set(0, 1.88, 0.02);
+    visualGroup.add(helm);
+    const plume = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.3, 0.44), accentMat);
+    plume.position.set(0, 2.12, -0.08);
+    visualGroup.add(plume);
+    const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.1, 9), secondaryMat);
+    shield.rotation.x = Math.PI / 2;
+    shield.position.set(-0.42, 1.06, 0.4);
+    visualGroup.add(shield);
+    const boss = new THREE.Mesh(new THREE.OctahedronGeometry(0.15, 0), accentMat);
+    boss.position.set(-0.42, 1.06, 0.48);
+    visualGroup.add(boss);
+    const spear = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 3.3, 6), secondaryMat);
+    spear.rotation.x = Math.PI / 2 - 0.12;
+    spear.position.set(0.46, 1.22, 0.85);
+    visualGroup.add(spear);
+    const spearTip = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.46, 4), accentMat);
+    spearTip.rotation.x = Math.PI / 2 - 0.12;
+    spearTip.position.set(0.46, 1.44, 2.68);
+    visualGroup.add(spearTip);
+    const pennant = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.26, 0.5), accentMat);
+    pennant.position.set(0.46, 1.22, 2.1);
+    visualGroup.add(pennant);
   } else if (type === 'shaman') {
     // Support healer with horned ritual mask, emerald halo & glowing totem staff
     const robe = new THREE.Mesh(new THREE.ConeGeometry(0.56, 1.55, 6), primaryMat);

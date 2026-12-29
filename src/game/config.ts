@@ -278,7 +278,7 @@ export const FACTIONS: Record<FactionId, FactionConfig> = {
     tagline: 'Hostigadores ágiles, berserkers cazadores, chamanes y fuerza bruta.',
     accentColor: '#fb923c',
     bossName: 'Gorr, el Rey Colmillo',
-    signatureUnits: ['skirmisher', 'berserker', 'shaman', 'orc', 'brute'],
+    signatureUnits: ['skirmisher', 'berserker', 'lancer', 'shaman', 'orc', 'brute'],
   },
   iron_legion: {
     id: 'iron_legion',
@@ -286,7 +286,7 @@ export const FACTIONS: Record<FactionId, FactionConfig> = {
     tagline: 'Escuderos blindados contra flechas, ballesteros de precisión y asedio pesado.',
     accentColor: '#93c5fd',
     bossName: 'El Tribuno de Hierro',
-    signatureUnits: ['shieldbearer', 'crossbowman', 'brute', 'orc', 'shaman'],
+    signatureUnits: ['shieldbearer', 'crossbowman', 'lancer', 'brute', 'orc', 'shaman'],
   },
   ash_cult: {
     id: 'ash_cult',
@@ -294,7 +294,7 @@ export const FACTIONS: Record<FactionId, FactionConfig> = {
     tagline: 'Pirómanos con bombas ígneas, magos oscuros, espectros y chamanes abisales.',
     accentColor: '#f87171',
     bossName: 'La Señora de la Ceniza',
-    signatureUnits: ['pyromancer', 'mage', 'wraith', 'shaman', 'berserker'],
+    signatureUnits: ['pyromancer', 'mage', 'wraith', 'lancer', 'shaman', 'berserker'],
   },
 };
 
@@ -1096,6 +1096,25 @@ export const ENEMIES: Record<EnemyType, EnemyArchetypeConfig> = {
     secondaryColor: 0x3b1f1c,
     accentColor: 0xf97316,
     scale: 1.02,
+  },
+  lancer: {
+    type: 'lancer',
+    name: 'Lancero de Guerra',
+    role: 'melee',
+    maxHp: 165,
+    speed: 5.6,
+    damage: 26,
+    attackRange: 3.1,
+    attackCooldown: 1.1,
+    goldReward: 5,
+    radius: 0.82,
+    isFlying: false,
+    isBoss: false,
+    targetPriority: 'balanced',
+    primaryColor: 0x7a5a3a,
+    secondaryColor: 0x3f3a36,
+    accentColor: 0xdc4a3d,
+    scale: 1.08,
   },
   shaman: {
     type: 'shaman',
