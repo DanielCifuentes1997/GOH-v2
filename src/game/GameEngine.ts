@@ -3086,7 +3086,8 @@ export class GameEngine {
     const close = !this.saveManager.getData().settings.closeView;
     this.saveManager.setCloseView(close);
     this.callbacks.onSaveChange({ ...this.saveManager.getData() });
-    if (close && this.screen === 'playing') this.showBanner('Acerca la cámara (rueda o dos dedos) para ver por los ojos del héroe', 3);
+    if (close && this.screen === 'playing' && window.matchMedia('(pointer: fine)').matches)
+      this.showBanner('Acerca la cámara con la rueda para ver por los ojos del héroe', 3);
     this.emitHud();
   }
 
