@@ -140,6 +140,7 @@ test('si destruyen la granja, las tropas sanas no desaparecen al amanecer', () =
 });
 
 test('tras perder la granja, las caídas solo se reponen hasta llenar la capacidad; con otra granja vuelven todas', () => {
+  system.phase4Mods.extraSupplies = 6;
   system.upgradeCastle(99999, 'normal', combat, audio);
   system.upgradeCastle(99999, 'normal', combat, audio);
   const farm = buildLevels(system, 'farm', -15, 0, 3);

@@ -369,7 +369,7 @@
         "cost": 0,
         "maxHp": 540,
         "passiveIncome": 8,
-        "supplyProvided": 6,
+        "supplyProvided": 4,
         "turretDamage": 0,
         "turretRange": 0,
         "turretFireRate": 0
@@ -378,7 +378,7 @@
         "cost": 75,
         "maxHp": 900,
         "passiveIncome": 15,
-        "supplyProvided": 10,
+        "supplyProvided": 6,
         "turretDamage": 24,
         "turretRange": 20,
         "turretFireRate": 1.05
@@ -387,7 +387,7 @@
         "cost": 135,
         "maxHp": 1450,
         "passiveIncome": 24,
-        "supplyProvided": 14,
+        "supplyProvided": 8,
         "turretDamage": 38,
         "turretRange": 24,
         "turretFireRate": 1.5
@@ -2064,7 +2064,7 @@
               },
               "kind": "gold",
               "hits": 3,
-              "goldPerHit": 3
+              "goldPerHit": 1
             },
             {
               "pos": {
@@ -2073,7 +2073,7 @@
               },
               "kind": "gold",
               "hits": 3,
-              "goldPerHit": 3
+              "goldPerHit": 1
             }
           ],
           "guardians": [
@@ -2125,7 +2125,7 @@
               },
               "kind": "crystal",
               "hits": 3,
-              "goldPerHit": 4
+              "goldPerHit": 1
             },
             {
               "pos": {
@@ -2134,7 +2134,7 @@
               },
               "kind": "gold",
               "hits": 3,
-              "goldPerHit": 4
+              "goldPerHit": 1
             }
           ],
           "guardians": [
@@ -2194,7 +2194,7 @@
               },
               "kind": "gold",
               "hits": 4,
-              "goldPerHit": 5
+              "goldPerHit": 2
             },
             {
               "pos": {
@@ -2203,7 +2203,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 5
+              "goldPerHit": 2
             }
           ],
           "guardians": [
@@ -2263,7 +2263,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 5
+              "goldPerHit": 2
             },
             {
               "pos": {
@@ -2272,7 +2272,7 @@
               },
               "kind": "gold",
               "hits": 4,
-              "goldPerHit": 5
+              "goldPerHit": 2
             }
           ],
           "guardians": [
@@ -2340,7 +2340,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 6
+              "goldPerHit": 2
             },
             {
               "pos": {
@@ -2349,7 +2349,7 @@
               },
               "kind": "gold",
               "hits": 4,
-              "goldPerHit": 6
+              "goldPerHit": 2
             }
           ],
           "guardians": [
@@ -2409,7 +2409,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 7
+              "goldPerHit": 2
             },
             {
               "pos": {
@@ -2418,7 +2418,7 @@
               },
               "kind": "gold",
               "hits": 4,
-              "goldPerHit": 7
+              "goldPerHit": 2
             }
           ],
           "guardians": [
@@ -2479,7 +2479,7 @@
               },
               "kind": "crystal",
               "hits": 5,
-              "goldPerHit": 8
+              "goldPerHit": 3
             },
             {
               "pos": {
@@ -2488,7 +2488,7 @@
               },
               "kind": "crystal",
               "hits": 5,
-              "goldPerHit": 8
+              "goldPerHit": 3
             }
           ],
           "guardians": [
@@ -2557,7 +2557,7 @@
               },
               "kind": "crystal",
               "hits": 3,
-              "goldPerHit": 4
+              "goldPerHit": 1
             },
             {
               "pos": {
@@ -2566,7 +2566,7 @@
               },
               "kind": "gold",
               "hits": 3,
-              "goldPerHit": 4
+              "goldPerHit": 1
             }
           ],
           "guardians": [
@@ -2626,7 +2626,7 @@
               },
               "kind": "crystal",
               "hits": 3,
-              "goldPerHit": 4
+              "goldPerHit": 1
             },
             {
               "pos": {
@@ -2635,7 +2635,7 @@
               },
               "kind": "gold",
               "hits": 3,
-              "goldPerHit": 4
+              "goldPerHit": 1
             }
           ],
           "guardians": [
@@ -2695,7 +2695,7 @@
               },
               "kind": "gold",
               "hits": 4,
-              "goldPerHit": 5
+              "goldPerHit": 2
             },
             {
               "pos": {
@@ -2704,7 +2704,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 5
+              "goldPerHit": 2
             }
           ],
           "guardians": [
@@ -2795,7 +2795,7 @@
               },
               "kind": "crystal",
               "hits": 5,
-              "goldPerHit": 8
+              "goldPerHit": 3
             },
             {
               "localPos": {
@@ -2804,7 +2804,7 @@
               },
               "kind": "gold",
               "hits": 5,
-              "goldPerHit": 8
+              "goldPerHit": 3
             },
             {
               "localPos": {
@@ -2813,7 +2813,7 @@
               },
               "kind": "crystal",
               "hits": 5,
-              "goldPerHit": 8
+              "goldPerHit": 3
             },
             {
               "localPos": {
@@ -2822,7 +2822,7 @@
               },
               "kind": "crystal",
               "hits": 5,
-              "goldPerHit": 8
+              "goldPerHit": 3
             }
           ],
           "monsters": [
@@ -3200,7 +3200,7 @@
               },
               "kind": "crystal",
               "hits": 3,
-              "goldPerHit": 5
+              "goldPerHit": 2
             },
             {
               "localPos": {
@@ -3209,7 +3209,7 @@
               },
               "kind": "gold",
               "hits": 3,
-              "goldPerHit": 5
+              "goldPerHit": 2
             },
             {
               "localPos": {
@@ -3218,7 +3218,7 @@
               },
               "kind": "crystal",
               "hits": 3,
-              "goldPerHit": 6
+              "goldPerHit": 2
             }
           ],
           "monsters": [
@@ -3510,7 +3510,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 6
+              "goldPerHit": 2
             },
             {
               "localPos": {
@@ -3519,7 +3519,7 @@
               },
               "kind": "gold",
               "hits": 4,
-              "goldPerHit": 6
+              "goldPerHit": 2
             },
             {
               "localPos": {
@@ -3528,7 +3528,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 7
+              "goldPerHit": 2
             }
           ],
           "monsters": [
@@ -3870,7 +3870,7 @@
               },
               "kind": "gold",
               "hits": 4,
-              "goldPerHit": 6
+              "goldPerHit": 2
             },
             {
               "localPos": {
@@ -3879,7 +3879,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 6
+              "goldPerHit": 2
             },
             {
               "localPos": {
@@ -3888,7 +3888,7 @@
               },
               "kind": "gold",
               "hits": 4,
-              "goldPerHit": 7
+              "goldPerHit": 2
             },
             {
               "localPos": {
@@ -3897,7 +3897,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 7
+              "goldPerHit": 2
             },
             {
               "localPos": {
@@ -3906,7 +3906,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 7
+              "goldPerHit": 2
             }
           ],
           "guardians": [
@@ -4089,7 +4089,7 @@
                   },
                   "kind": "gold",
                   "hits": 4,
-                  "goldPerHit": 6
+                  "goldPerHit": 2
                 },
                 {
                   "localPos": {
@@ -4098,7 +4098,7 @@
                   },
                   "kind": "crystal",
                   "hits": 4,
-                  "goldPerHit": 6
+                  "goldPerHit": 2
                 }
               ],
               "monsters": [
@@ -4191,7 +4191,7 @@
                   },
                   "kind": "crystal",
                   "hits": 4,
-                  "goldPerHit": 7
+                  "goldPerHit": 2
                 },
                 {
                   "localPos": {
@@ -4200,7 +4200,7 @@
                   },
                   "kind": "crystal",
                   "hits": 4,
-                  "goldPerHit": 7
+                  "goldPerHit": 2
                 }
               ],
               "monsters": [
@@ -4339,7 +4339,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 7
+              "goldPerHit": 2
             },
             {
               "localPos": {
@@ -4348,7 +4348,7 @@
               },
               "kind": "gold",
               "hits": 4,
-              "goldPerHit": 7
+              "goldPerHit": 2
             },
             {
               "localPos": {
@@ -4357,7 +4357,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 8
+              "goldPerHit": 3
             },
             {
               "localPos": {
@@ -4366,7 +4366,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 8
+              "goldPerHit": 3
             },
             {
               "localPos": {
@@ -4375,7 +4375,7 @@
               },
               "kind": "crystal",
               "hits": 5,
-              "goldPerHit": 8
+              "goldPerHit": 3
             }
           ],
           "guardians": [
@@ -4567,7 +4567,7 @@
                   },
                   "kind": "crystal",
                   "hits": 4,
-                  "goldPerHit": 8
+                  "goldPerHit": 3
                 },
                 {
                   "localPos": {
@@ -4576,7 +4576,7 @@
                   },
                   "kind": "crystal",
                   "hits": 4,
-                  "goldPerHit": 8
+                  "goldPerHit": 3
                 }
               ],
               "monsters": [
@@ -4679,7 +4679,7 @@
                   },
                   "kind": "crystal",
                   "hits": 5,
-                  "goldPerHit": 8
+                  "goldPerHit": 3
                 },
                 {
                   "localPos": {
@@ -4688,7 +4688,7 @@
                   },
                   "kind": "crystal",
                   "hits": 5,
-                  "goldPerHit": 8
+                  "goldPerHit": 3
                 }
               ],
               "monsters": [
@@ -4929,7 +4929,7 @@
               },
               "kind": "gold",
               "hits": 3,
-              "goldPerHit": 3
+              "goldPerHit": 1
             },
             {
               "pos": {
@@ -4938,7 +4938,7 @@
               },
               "kind": "gold",
               "hits": 3,
-              "goldPerHit": 3
+              "goldPerHit": 1
             }
           ],
           "guardians": [
@@ -4990,7 +4990,7 @@
               },
               "kind": "crystal",
               "hits": 3,
-              "goldPerHit": 4
+              "goldPerHit": 1
             },
             {
               "pos": {
@@ -4999,7 +4999,7 @@
               },
               "kind": "gold",
               "hits": 3,
-              "goldPerHit": 4
+              "goldPerHit": 1
             }
           ],
           "guardians": [
@@ -5059,7 +5059,7 @@
               },
               "kind": "gold",
               "hits": 4,
-              "goldPerHit": 5
+              "goldPerHit": 2
             },
             {
               "pos": {
@@ -5068,7 +5068,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 5
+              "goldPerHit": 2
             }
           ],
           "guardians": [
@@ -5128,7 +5128,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 5
+              "goldPerHit": 2
             },
             {
               "pos": {
@@ -5137,7 +5137,7 @@
               },
               "kind": "gold",
               "hits": 4,
-              "goldPerHit": 5
+              "goldPerHit": 2
             }
           ],
           "guardians": [
@@ -5205,7 +5205,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 6
+              "goldPerHit": 2
             },
             {
               "pos": {
@@ -5214,7 +5214,7 @@
               },
               "kind": "gold",
               "hits": 4,
-              "goldPerHit": 6
+              "goldPerHit": 2
             }
           ],
           "guardians": [
@@ -5274,7 +5274,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 7
+              "goldPerHit": 2
             },
             {
               "pos": {
@@ -5283,7 +5283,7 @@
               },
               "kind": "gold",
               "hits": 4,
-              "goldPerHit": 7
+              "goldPerHit": 2
             }
           ],
           "guardians": [
@@ -5344,7 +5344,7 @@
               },
               "kind": "crystal",
               "hits": 5,
-              "goldPerHit": 8
+              "goldPerHit": 3
             },
             {
               "pos": {
@@ -5353,7 +5353,7 @@
               },
               "kind": "crystal",
               "hits": 5,
-              "goldPerHit": 8
+              "goldPerHit": 3
             }
           ],
           "guardians": [
@@ -5422,7 +5422,7 @@
               },
               "kind": "crystal",
               "hits": 3,
-              "goldPerHit": 4
+              "goldPerHit": 1
             },
             {
               "pos": {
@@ -5431,7 +5431,7 @@
               },
               "kind": "gold",
               "hits": 3,
-              "goldPerHit": 4
+              "goldPerHit": 1
             }
           ],
           "guardians": [
@@ -5491,7 +5491,7 @@
               },
               "kind": "gold",
               "hits": 4,
-              "goldPerHit": 5
+              "goldPerHit": 2
             },
             {
               "pos": {
@@ -5500,7 +5500,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 5
+              "goldPerHit": 2
             }
           ],
           "guardians": [
@@ -5560,7 +5560,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 6
+              "goldPerHit": 2
             },
             {
               "pos": {
@@ -5569,7 +5569,7 @@
               },
               "kind": "gold",
               "hits": 4,
-              "goldPerHit": 6
+              "goldPerHit": 2
             }
           ],
           "guardians": [
@@ -5629,7 +5629,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 6
+              "goldPerHit": 2
             },
             {
               "pos": {
@@ -5638,7 +5638,7 @@
               },
               "kind": "gold",
               "hits": 4,
-              "goldPerHit": 6
+              "goldPerHit": 2
             }
           ],
           "guardians": [
@@ -5729,7 +5729,7 @@
               },
               "kind": "crystal",
               "hits": 3,
-              "goldPerHit": 5
+              "goldPerHit": 2
             },
             {
               "localPos": {
@@ -5738,7 +5738,7 @@
               },
               "kind": "gold",
               "hits": 3,
-              "goldPerHit": 5
+              "goldPerHit": 2
             },
             {
               "localPos": {
@@ -5747,7 +5747,7 @@
               },
               "kind": "crystal",
               "hits": 3,
-              "goldPerHit": 6
+              "goldPerHit": 2
             }
           ],
           "monsters": [
@@ -6013,7 +6013,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 6
+              "goldPerHit": 2
             },
             {
               "localPos": {
@@ -6022,7 +6022,7 @@
               },
               "kind": "gold",
               "hits": 4,
-              "goldPerHit": 6
+              "goldPerHit": 2
             },
             {
               "localPos": {
@@ -6031,7 +6031,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 7
+              "goldPerHit": 2
             }
           ],
           "monsters": [
@@ -6330,7 +6330,7 @@
               },
               "kind": "crystal",
               "hits": 5,
-              "goldPerHit": 8
+              "goldPerHit": 3
             },
             {
               "localPos": {
@@ -6339,7 +6339,7 @@
               },
               "kind": "gold",
               "hits": 5,
-              "goldPerHit": 8
+              "goldPerHit": 3
             },
             {
               "localPos": {
@@ -6348,7 +6348,7 @@
               },
               "kind": "crystal",
               "hits": 5,
-              "goldPerHit": 8
+              "goldPerHit": 3
             },
             {
               "localPos": {
@@ -6357,7 +6357,7 @@
               },
               "kind": "crystal",
               "hits": 5,
-              "goldPerHit": 8
+              "goldPerHit": 3
             }
           ],
           "monsters": [
@@ -6661,7 +6661,7 @@
               },
               "kind": "crystal",
               "hits": 5,
-              "goldPerHit": 8
+              "goldPerHit": 3
             },
             {
               "localPos": {
@@ -6670,7 +6670,7 @@
               },
               "kind": "gold",
               "hits": 5,
-              "goldPerHit": 8
+              "goldPerHit": 3
             },
             {
               "localPos": {
@@ -6679,7 +6679,7 @@
               },
               "kind": "crystal",
               "hits": 5,
-              "goldPerHit": 8
+              "goldPerHit": 3
             },
             {
               "localPos": {
@@ -6688,7 +6688,7 @@
               },
               "kind": "crystal",
               "hits": 5,
-              "goldPerHit": 8
+              "goldPerHit": 3
             }
           ],
           "monsters": [
@@ -7045,7 +7045,7 @@
               },
               "kind": "gold",
               "hits": 4,
-              "goldPerHit": 6
+              "goldPerHit": 2
             },
             {
               "localPos": {
@@ -7054,7 +7054,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 6
+              "goldPerHit": 2
             },
             {
               "localPos": {
@@ -7063,7 +7063,7 @@
               },
               "kind": "gold",
               "hits": 4,
-              "goldPerHit": 7
+              "goldPerHit": 2
             },
             {
               "localPos": {
@@ -7072,7 +7072,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 7
+              "goldPerHit": 2
             },
             {
               "localPos": {
@@ -7081,7 +7081,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 7
+              "goldPerHit": 2
             }
           ],
           "guardians": [
@@ -7264,7 +7264,7 @@
                   },
                   "kind": "gold",
                   "hits": 4,
-                  "goldPerHit": 6
+                  "goldPerHit": 2
                 },
                 {
                   "localPos": {
@@ -7273,7 +7273,7 @@
                   },
                   "kind": "crystal",
                   "hits": 4,
-                  "goldPerHit": 6
+                  "goldPerHit": 2
                 }
               ],
               "monsters": [
@@ -7366,7 +7366,7 @@
                   },
                   "kind": "crystal",
                   "hits": 4,
-                  "goldPerHit": 7
+                  "goldPerHit": 2
                 },
                 {
                   "localPos": {
@@ -7375,7 +7375,7 @@
                   },
                   "kind": "crystal",
                   "hits": 4,
-                  "goldPerHit": 7
+                  "goldPerHit": 2
                 }
               ],
               "monsters": [
@@ -7518,7 +7518,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 7
+              "goldPerHit": 2
             },
             {
               "localPos": {
@@ -7527,7 +7527,7 @@
               },
               "kind": "gold",
               "hits": 4,
-              "goldPerHit": 7
+              "goldPerHit": 2
             },
             {
               "localPos": {
@@ -7536,7 +7536,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 8
+              "goldPerHit": 3
             },
             {
               "localPos": {
@@ -7545,7 +7545,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 8
+              "goldPerHit": 3
             },
             {
               "localPos": {
@@ -7554,7 +7554,7 @@
               },
               "kind": "crystal",
               "hits": 5,
-              "goldPerHit": 8
+              "goldPerHit": 3
             }
           ],
           "guardians": [
@@ -7746,7 +7746,7 @@
                   },
                   "kind": "crystal",
                   "hits": 4,
-                  "goldPerHit": 8
+                  "goldPerHit": 3
                 },
                 {
                   "localPos": {
@@ -7755,7 +7755,7 @@
                   },
                   "kind": "crystal",
                   "hits": 4,
-                  "goldPerHit": 8
+                  "goldPerHit": 3
                 }
               ],
               "monsters": [
@@ -7858,7 +7858,7 @@
                   },
                   "kind": "crystal",
                   "hits": 5,
-                  "goldPerHit": 8
+                  "goldPerHit": 3
                 },
                 {
                   "localPos": {
@@ -7867,7 +7867,7 @@
                   },
                   "kind": "crystal",
                   "hits": 5,
-                  "goldPerHit": 8
+                  "goldPerHit": 3
                 }
               ],
               "monsters": [
@@ -8132,7 +8132,7 @@
               },
               "kind": "gold",
               "hits": 3,
-              "goldPerHit": 3
+              "goldPerHit": 1
             },
             {
               "pos": {
@@ -8141,7 +8141,7 @@
               },
               "kind": "gold",
               "hits": 3,
-              "goldPerHit": 3
+              "goldPerHit": 1
             }
           ],
           "guardians": [
@@ -8193,7 +8193,7 @@
               },
               "kind": "crystal",
               "hits": 3,
-              "goldPerHit": 4
+              "goldPerHit": 1
             },
             {
               "pos": {
@@ -8202,7 +8202,7 @@
               },
               "kind": "gold",
               "hits": 3,
-              "goldPerHit": 4
+              "goldPerHit": 1
             }
           ],
           "guardians": [
@@ -8262,7 +8262,7 @@
               },
               "kind": "gold",
               "hits": 4,
-              "goldPerHit": 5
+              "goldPerHit": 2
             },
             {
               "pos": {
@@ -8271,7 +8271,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 5
+              "goldPerHit": 2
             }
           ],
           "guardians": [
@@ -8331,7 +8331,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 5
+              "goldPerHit": 2
             },
             {
               "pos": {
@@ -8340,7 +8340,7 @@
               },
               "kind": "gold",
               "hits": 4,
-              "goldPerHit": 5
+              "goldPerHit": 2
             }
           ],
           "guardians": [
@@ -8408,7 +8408,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 6
+              "goldPerHit": 2
             },
             {
               "pos": {
@@ -8417,7 +8417,7 @@
               },
               "kind": "gold",
               "hits": 4,
-              "goldPerHit": 6
+              "goldPerHit": 2
             }
           ],
           "guardians": [
@@ -8477,7 +8477,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 7
+              "goldPerHit": 2
             },
             {
               "pos": {
@@ -8486,7 +8486,7 @@
               },
               "kind": "gold",
               "hits": 4,
-              "goldPerHit": 7
+              "goldPerHit": 2
             }
           ],
           "guardians": [
@@ -8547,7 +8547,7 @@
               },
               "kind": "crystal",
               "hits": 5,
-              "goldPerHit": 8
+              "goldPerHit": 3
             },
             {
               "pos": {
@@ -8556,7 +8556,7 @@
               },
               "kind": "crystal",
               "hits": 5,
-              "goldPerHit": 8
+              "goldPerHit": 3
             }
           ],
           "guardians": [
@@ -8625,7 +8625,7 @@
               },
               "kind": "crystal",
               "hits": 3,
-              "goldPerHit": 4
+              "goldPerHit": 1
             },
             {
               "pos": {
@@ -8634,7 +8634,7 @@
               },
               "kind": "gold",
               "hits": 3,
-              "goldPerHit": 4
+              "goldPerHit": 1
             }
           ],
           "guardians": [
@@ -8694,7 +8694,7 @@
               },
               "kind": "gold",
               "hits": 4,
-              "goldPerHit": 5
+              "goldPerHit": 2
             },
             {
               "pos": {
@@ -8703,7 +8703,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 5
+              "goldPerHit": 2
             }
           ],
           "guardians": [
@@ -8763,7 +8763,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 6
+              "goldPerHit": 2
             },
             {
               "pos": {
@@ -8772,7 +8772,7 @@
               },
               "kind": "gold",
               "hits": 4,
-              "goldPerHit": 6
+              "goldPerHit": 2
             }
           ],
           "guardians": [
@@ -8832,7 +8832,7 @@
               },
               "kind": "gold",
               "hits": 4,
-              "goldPerHit": 5
+              "goldPerHit": 2
             },
             {
               "pos": {
@@ -8841,7 +8841,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 5
+              "goldPerHit": 2
             }
           ],
           "guardians": [
@@ -8901,7 +8901,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 5
+              "goldPerHit": 2
             },
             {
               "pos": {
@@ -8910,7 +8910,7 @@
               },
               "kind": "gold",
               "hits": 4,
-              "goldPerHit": 5
+              "goldPerHit": 2
             }
           ],
           "guardians": [
@@ -8978,7 +8978,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 6
+              "goldPerHit": 2
             },
             {
               "pos": {
@@ -8987,7 +8987,7 @@
               },
               "kind": "gold",
               "hits": 4,
-              "goldPerHit": 6
+              "goldPerHit": 2
             }
           ],
           "guardians": [
@@ -9078,7 +9078,7 @@
               },
               "kind": "crystal",
               "hits": 3,
-              "goldPerHit": 5
+              "goldPerHit": 2
             },
             {
               "localPos": {
@@ -9087,7 +9087,7 @@
               },
               "kind": "gold",
               "hits": 3,
-              "goldPerHit": 5
+              "goldPerHit": 2
             },
             {
               "localPos": {
@@ -9096,7 +9096,7 @@
               },
               "kind": "crystal",
               "hits": 3,
-              "goldPerHit": 6
+              "goldPerHit": 2
             }
           ],
           "monsters": [
@@ -9362,7 +9362,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 6
+              "goldPerHit": 2
             },
             {
               "localPos": {
@@ -9371,7 +9371,7 @@
               },
               "kind": "gold",
               "hits": 4,
-              "goldPerHit": 6
+              "goldPerHit": 2
             },
             {
               "localPos": {
@@ -9380,7 +9380,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 7
+              "goldPerHit": 2
             }
           ],
           "monsters": [
@@ -9679,7 +9679,7 @@
               },
               "kind": "crystal",
               "hits": 5,
-              "goldPerHit": 8
+              "goldPerHit": 3
             },
             {
               "localPos": {
@@ -9688,7 +9688,7 @@
               },
               "kind": "gold",
               "hits": 5,
-              "goldPerHit": 8
+              "goldPerHit": 3
             },
             {
               "localPos": {
@@ -9697,7 +9697,7 @@
               },
               "kind": "crystal",
               "hits": 5,
-              "goldPerHit": 8
+              "goldPerHit": 3
             },
             {
               "localPos": {
@@ -9706,7 +9706,7 @@
               },
               "kind": "crystal",
               "hits": 5,
-              "goldPerHit": 8
+              "goldPerHit": 3
             }
           ],
           "monsters": [
@@ -10031,7 +10031,7 @@
               },
               "kind": "crystal",
               "hits": 5,
-              "goldPerHit": 8
+              "goldPerHit": 3
             },
             {
               "localPos": {
@@ -10040,7 +10040,7 @@
               },
               "kind": "gold",
               "hits": 5,
-              "goldPerHit": 8
+              "goldPerHit": 3
             },
             {
               "localPos": {
@@ -10049,7 +10049,7 @@
               },
               "kind": "crystal",
               "hits": 5,
-              "goldPerHit": 8
+              "goldPerHit": 3
             },
             {
               "localPos": {
@@ -10058,7 +10058,7 @@
               },
               "kind": "crystal",
               "hits": 5,
-              "goldPerHit": 8
+              "goldPerHit": 3
             }
           ],
           "monsters": [
@@ -10437,7 +10437,7 @@
               },
               "kind": "gold",
               "hits": 4,
-              "goldPerHit": 6
+              "goldPerHit": 2
             },
             {
               "localPos": {
@@ -10446,7 +10446,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 6
+              "goldPerHit": 2
             },
             {
               "localPos": {
@@ -10455,7 +10455,7 @@
               },
               "kind": "gold",
               "hits": 4,
-              "goldPerHit": 7
+              "goldPerHit": 2
             },
             {
               "localPos": {
@@ -10464,7 +10464,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 7
+              "goldPerHit": 2
             },
             {
               "localPos": {
@@ -10473,7 +10473,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 7
+              "goldPerHit": 2
             }
           ],
           "guardians": [
@@ -10656,7 +10656,7 @@
                   },
                   "kind": "gold",
                   "hits": 4,
-                  "goldPerHit": 6
+                  "goldPerHit": 2
                 },
                 {
                   "localPos": {
@@ -10665,7 +10665,7 @@
                   },
                   "kind": "crystal",
                   "hits": 4,
-                  "goldPerHit": 6
+                  "goldPerHit": 2
                 }
               ],
               "monsters": [
@@ -10758,7 +10758,7 @@
                   },
                   "kind": "crystal",
                   "hits": 4,
-                  "goldPerHit": 7
+                  "goldPerHit": 2
                 },
                 {
                   "localPos": {
@@ -10767,7 +10767,7 @@
                   },
                   "kind": "crystal",
                   "hits": 4,
-                  "goldPerHit": 7
+                  "goldPerHit": 2
                 }
               ],
               "monsters": [
@@ -10896,7 +10896,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 7
+              "goldPerHit": 2
             },
             {
               "localPos": {
@@ -10905,7 +10905,7 @@
               },
               "kind": "gold",
               "hits": 4,
-              "goldPerHit": 7
+              "goldPerHit": 2
             },
             {
               "localPos": {
@@ -10914,7 +10914,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 8
+              "goldPerHit": 3
             },
             {
               "localPos": {
@@ -10923,7 +10923,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 8
+              "goldPerHit": 3
             },
             {
               "localPos": {
@@ -10932,7 +10932,7 @@
               },
               "kind": "crystal",
               "hits": 5,
-              "goldPerHit": 8
+              "goldPerHit": 3
             }
           ],
           "guardians": [
@@ -11124,7 +11124,7 @@
                   },
                   "kind": "crystal",
                   "hits": 4,
-                  "goldPerHit": 8
+                  "goldPerHit": 3
                 },
                 {
                   "localPos": {
@@ -11133,7 +11133,7 @@
                   },
                   "kind": "crystal",
                   "hits": 4,
-                  "goldPerHit": 8
+                  "goldPerHit": 3
                 }
               ],
               "monsters": [
@@ -11236,7 +11236,7 @@
                   },
                   "kind": "crystal",
                   "hits": 5,
-                  "goldPerHit": 8
+                  "goldPerHit": 3
                 },
                 {
                   "localPos": {
@@ -11245,7 +11245,7 @@
                   },
                   "kind": "crystal",
                   "hits": 5,
-                  "goldPerHit": 8
+                  "goldPerHit": 3
                 }
               ],
               "monsters": [
@@ -11392,7 +11392,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 7
+              "goldPerHit": 2
             },
             {
               "localPos": {
@@ -11401,7 +11401,7 @@
               },
               "kind": "gold",
               "hits": 4,
-              "goldPerHit": 7
+              "goldPerHit": 2
             },
             {
               "localPos": {
@@ -11410,7 +11410,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 8
+              "goldPerHit": 3
             },
             {
               "localPos": {
@@ -11419,7 +11419,7 @@
               },
               "kind": "crystal",
               "hits": 4,
-              "goldPerHit": 8
+              "goldPerHit": 3
             },
             {
               "localPos": {
@@ -11428,7 +11428,7 @@
               },
               "kind": "crystal",
               "hits": 5,
-              "goldPerHit": 8
+              "goldPerHit": 3
             }
           ],
           "guardians": [
@@ -11620,7 +11620,7 @@
                   },
                   "kind": "crystal",
                   "hits": 4,
-                  "goldPerHit": 8
+                  "goldPerHit": 3
                 },
                 {
                   "localPos": {
@@ -11629,7 +11629,7 @@
                   },
                   "kind": "crystal",
                   "hits": 4,
-                  "goldPerHit": 8
+                  "goldPerHit": 3
                 }
               ],
               "monsters": [
@@ -11732,7 +11732,7 @@
                   },
                   "kind": "crystal",
                   "hits": 5,
-                  "goldPerHit": 8
+                  "goldPerHit": 3
                 },
                 {
                   "localPos": {
@@ -11741,7 +11741,7 @@
                   },
                   "kind": "crystal",
                   "hits": 5,
-                  "goldPerHit": 8
+                  "goldPerHit": 3
                 }
               ],
               "monsters": [

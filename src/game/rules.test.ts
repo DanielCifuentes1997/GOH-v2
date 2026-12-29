@@ -382,17 +382,17 @@ test('Phase 3: all 12 iconic Casa Vaelor troops and all 18 buildings are configu
 });
 
 test('Phase 3: Supplies capacity, 1★–3★ troop scaling, and Infirmary dawn repair bonus', () => {
-  assert.equal(computeSuppliesCapacity(1, []), 6);
+  assert.equal(computeSuppliesCapacity(1, []), 4);
   assert.equal(
     computeSuppliesCapacity(1, [{ buildingType: 'farm', level: 1 }]),
-    10,
+    8,
   );
   assert.equal(
     computeSuppliesCapacity(2, [
       { buildingType: 'farm', level: 3 },
       { buildingType: 'farm', level: 1, destroyed: true },
     ]),
-    20,
+    16,
   );
   assert.equal(
     computeSuppliesUsed([

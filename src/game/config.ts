@@ -435,7 +435,7 @@ export const CASTLE_LEVELS: [CastleLevelStats, CastleLevelStats, CastleLevelStat
     cost: 0,
     maxHp: 540,
     passiveIncome: 8,
-    supplyProvided: 6,
+    supplyProvided: 4,
     turretDamage: 0,
     turretRange: 0,
     turretFireRate: 0,
@@ -444,7 +444,7 @@ export const CASTLE_LEVELS: [CastleLevelStats, CastleLevelStats, CastleLevelStat
     cost: 75,
     maxHp: 900,
     passiveIncome: 15,
-    supplyProvided: 10,
+    supplyProvided: 6,
     turretDamage: 24,
     turretRange: 20,
     turretFireRate: 1.05,
@@ -453,7 +453,7 @@ export const CASTLE_LEVELS: [CastleLevelStats, CastleLevelStats, CastleLevelStat
     cost: 135,
     maxHp: 1450,
     passiveIncome: 24,
-    supplyProvided: 14,
+    supplyProvided: 8,
     turretDamage: 38,
     turretRange: 24,
     turretFireRate: 1.5,
@@ -1383,6 +1383,8 @@ export const MISSIONS: MissionDefinition[] = [
 // Oro que recibe el jugador en Normal por cada 1.000 de vida de los guardianes que protegen un cofre.
 export const GUARDED_CHEST_GOLD_PER_1000_HP = 28;
 export const ISLAND_GUARDIAN_MULT = 1.4;
+// Las minas dan una parte de lo que traen los mapas: la economía sale de granjas, misiones y batallas.
+export const MINERAL_GOLD_MULT = 0.35;
 // La marcha de ataque va al doble de rápido mientras está cerca de la fortaleza (o bajando el volcán).
 export const FAST_MARCH_SPEED_MULT = 2;
 
@@ -1568,5 +1570,6 @@ export function getBiomeMapLayout(biomeId: BiomeId): BiomeMapLayout {
     dangerRings: getDangerRings(biomeId),
     baseGoldPerGuardianHp: (GUARDED_CHEST_GOLD_PER_1000_HP / 1000) * (normal.enemyHpMult / normal.killGoldMult),
     islandGuardianMult: ISLAND_GUARDIAN_MULT,
+    mineralGoldMult: MINERAL_GOLD_MULT,
   });
 }
