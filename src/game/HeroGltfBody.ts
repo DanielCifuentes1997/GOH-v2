@@ -188,6 +188,47 @@ function renamed(clip: THREE.AnimationClip, suffix: string): THREE.AnimationClip
   return clip;
 }
 
+// No pinta nada, pero la malla que lo usa sigue dando sombra.
+const unseen = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+const ARM_BONES = /(ForeArm|Hand\w*)$/;
+const armIndexes = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+
+// Copia de la malla con solo los triángulos de antebrazos y manos; comparte vértices y huesos con el cuerpo.
+export function armsOnly(mesh: THREE.SkinnedMesh, model: THREE.Object3D): THREE.SkinnedMesh {
+  let geo = armIndexes.get(mesh.geometry);
+  if (!geo) {
+    geo = new THREE.BufferGeometry();
+    for (const [name, attr] of Object.entries(mesh.geometry.attributes)) geo.setAttribute(name, attr);
+    const isArm = mesh.skeleton.bones.map((b) => ARM_BONES.test(b.name));
+    const { skinIndex, skinWeight, position } = mesh.geometry.attributes;
+    const weight = (v: number) => {
+      let w = 0;
+      for (let k = 0; k < 4; k++) if (isArm[skinIndex.getComponent(v, k)]) w += skinWeight.getComponent(v, k);
+      return w;
+    };
+    const index = mesh.geometry.index;
+    const count = index ? index.count : position.count;
+    const keep: number[] = [];
+    for (let i = 0; i < count; i += 3) {
+      const tri = [0, 1, 2].map((k) => (index ? index.getX(i + k) : i + k));
+      if (tri.every((v) => weight(v) > 0.45)) keep.push(...tri);
+    }
+    geo.setIndex(keep);
+    armIndexes.set(mesh.geometry, geo);
+  }
+  const arms = new THREE.SkinnedMesh(geo, mesh.material);
+  arms.name = 'brazos';
+  arms.frustumCulled = false;
+  arms.receiveShadow = true;
+  arms.visible = false;
+  (mesh.parent ?? model).add(arms);
+  arms.position.copy(mesh.position);
+  arms.quaternion.copy(mesh.quaternion);
+  arms.scale.copy(mesh.scale);
+  arms.bind(mesh.skeleton, mesh.bindMatrix);
+  return arms;
+}
+
 interface Shot {
   // Cuerpo entero: quieto usa las tres piezas del mismo golpe; corriendo solo el torso.
   upper: THREE.AnimationAction;
@@ -219,6 +260,10 @@ export class HeroAnimatedBody {
   private sinceAttack = 99;
   private gear: HeroGear | null = null;
   private cape: HeroCape | null = null;
+  private neckBone: THREE.Object3D | undefined;
+  private bodyMeshes: THREE.SkinnedMesh[] = [];
+  private arms: THREE.SkinnedMesh[] = [];
+  private firstPerson = false;
 
   constructor(asset: GltfHeroAsset, proceduralWeapons?: Partial<Record<WeaponId, THREE.Group>>) {
     this.model = SkeletonUtils.clone(asset.scene);
@@ -234,6 +279,10 @@ export class HeroAnimatedBody {
     });
 
     const hips = findBone(this.model, 'Hips');
+    this.neckBone = findBone(this.model, 'Neck');
+    this.model.traverse((o) => {
+      if ((o as THREE.SkinnedMesh).isSkinnedMesh) this.bodyMeshes.push(o as THREE.SkinnedMesh);
+    });
     this.mixer = new THREE.AnimationMixer(this.model);
     this.buildActions(asset.clips, hips?.position.clone() ?? new THREE.Vector3(), hips?.quaternion.clone() ?? new THREE.Quaternion());
     this.mixer.addEventListener('finished', (ev) => {
@@ -311,6 +360,29 @@ export class HeroAnimatedBody {
     this.weapon = weapon;
     if (this.oneShot !== 'hit') this.oneShot = null;
     this.refresh(0.2);
+  }
+
+  // Primera persona: se ven solo los brazos y las armas; el cuerpo entero sigue ahí para dar sombra.
+  public setFirstPerson(on: boolean): void {
+    if (this.firstPerson === on) return;
+    this.firstPerson = on;
+    if (on && this.arms.length === 0) this.arms = this.bodyMeshes.map((m) => armsOnly(m, this.model));
+    for (const a of this.arms) a.visible = on;
+    for (const m of this.bodyMeshes) {
+      const own = m.userData.ownMaterial as THREE.Material | undefined;
+      if (on) {
+        m.userData.ownMaterial = m.material;
+        m.material = unseen;
+      } else if (own) m.material = own;
+    }
+    this.refresh(0.2);
+  }
+
+  // Base del cuello en el espacio del modelo ya colocado: es lo que se ancla a los ojos.
+  public neckIn(space: THREE.Object3D, out: THREE.Vector3): THREE.Vector3 | null {
+    if (!this.neckBone) return null;
+    this.neckBone.updateWorldMatrix(true, false);
+    return space.worldToLocal(this.neckBone.getWorldPosition(out));
   }
 
   public setMoving(moving: boolean): void {
@@ -393,7 +465,7 @@ export class HeroAnimatedBody {
   private baseRole(): HeroAnimRole {
     if (this.moving && this.lower.has('run')) return 'run';
     const stance: HeroAnimRole = this.weapon === 'sword' ? 'guard' : `${this.weapon}_idle`;
-    const alert = this.weapon !== 'sword' || this.guardTimer > 0;
+    const alert = this.weapon !== 'sword' || this.guardTimer > 0 || this.firstPerson;
     return alert && this.lower.has(stance) ? stance : 'idle';
   }
 
