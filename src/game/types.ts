@@ -771,6 +771,18 @@ export interface SavedRunSummary {
   pendingCrowns: number;
 }
 
+export type SaveSlotId = 1 | 2 | 3;
+
+export interface SaveSlotInfo {
+  slot: SaveSlotId;
+  active: boolean;
+  empty: boolean;
+  run: SavedRunSummary | null;
+  savedAt: number | null;
+  kingdoms: number;
+  crowns: number;
+}
+
 export interface SelectedFoundationInfo {
   id: string;
   isCastle: boolean;
@@ -917,6 +929,7 @@ export interface HudSnapshot {
   crowns: number;
   pendingCrowns: number;
   savedRunSummary: SavedRunSummary | null;
+  saveFailed: boolean;
   foundationCost: number;
   placingFoundation: boolean;
   placementValid: boolean;

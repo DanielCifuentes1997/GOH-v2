@@ -101,6 +101,8 @@ import type {
   RunStats,
   SaveData,
   SavedActiveRun,
+  SaveSlotId,
+  SaveSlotInfo,
   SelectedFoundationInfo,
   AssaultInfo,
   FinalBattleInfo,
@@ -1230,6 +1232,41 @@ export class GameEngine {
     this.callbacks.onSaveChange({ ...fresh });
     this.showBanner('Estadísticas y progreso reiniciados desde cero', 3.0);
     this.emitHud();
+  }
+
+  public getSaveSlots(): SaveSlotInfo[] {
+    return this.saveManager.listSlots();
+  }
+
+  public useSaveSlot(slot: SaveSlotId): void {
+    if (this.screen !== 'title') return;
+    this.saveManager.useSlot(slot);
+    this.applySaveToTitle();
+  }
+
+  public deleteSaveSlot(slot: SaveSlotId): void {
+    if (this.screen !== 'title') return;
+    this.saveManager.deleteSlot(slot);
+    this.applySaveToTitle();
+  }
+
+  public exportSave(slot = this.saveManager.getSlot()): { name: string; text: string } {
+    return this.saveManager.exportSlot(slot);
+  }
+
+  public importSave(slot: SaveSlotId, text: string): string | null {
+    if (this.screen !== 'title') return 'Vuelve al menú principal para cargar una partida.';
+    const error = this.saveManager.importSlot(slot, text);
+    if (!error) this.applySaveToTitle();
+    return error;
+  }
+
+  // El título muestra el comandante, la dificultad y el sonido del espacio elegido.
+  private applySaveToTitle(): void {
+    const save = this.saveManager.getData();
+    this.difficulty = save.settings.difficulty;
+    if (this.audio.isMuted() !== save.settings.muted) this.audio.setMuted(save.settings.muted);
+    this.setCommander(save.settings.commanderId);
   }
 
   public returnToTitle(): void {
@@ -3472,7 +3509,9 @@ export class GameEngine {
       gold: Math.round(this.gold),
       crowns: save.crowns,
       pendingCrowns: this.pendingCrowns,
-      savedRunSummary: summarizeSavedActiveRun(this.saveManager.loadActiveRun()),
+      // Solo el título la muestra; leer el guardado en cada actualización de la partida sería un desperdicio.
+      savedRunSummary: this.screen === 'title' ? summarizeSavedActiveRun(this.saveManager.loadActiveRun()) : null,
+      saveFailed: this.saveManager.hasFailed(),
       enemiesRemaining: this.phase === 'night' ? this.enemies.getRemainingNightEnemies() : 0,
       incomingSummary: this.currentWave ? summarizeWave(this.currentWave) : [],
       battleAtNight: this.battleAtNight,

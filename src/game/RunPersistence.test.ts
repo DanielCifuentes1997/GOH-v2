@@ -141,3 +141,12 @@ test('al reintentar o continuar, la batalla sigue siendo de día o de noche como
   assert.equal(readRunProgress(dayCheckpoint({ battleAtNight: false }), 'aldric').battleAtNight, false);
   assert.equal(readRunProgress(dayCheckpoint({ battleAtNight: true }), 'aldric').battleAtNight, true);
 });
+
+test('Restaurar el castillo conserva la vida extra del comandante y las reliquias', () => {
+  const castle = new BuildingSystem('emerald');
+  const base = castle.castleMaxHp;
+  castle.phase4Mods.castleHpBonus = 150;
+  castle.restoreFromCheckpoint(1, base + 150, [], castle.squadDesiredByType, combat, audio);
+  assert.equal(castle.castleMaxHp, base + 150);
+  assert.equal(castle.castleHp, base + 150);
+});

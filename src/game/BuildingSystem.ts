@@ -925,7 +925,7 @@ export class BuildingSystem {
 
     // 2. Rebuild Castle at exact saved level & HP
     this.castleLevel = Math.max(1, Math.min(3, castleLevel));
-    this.castleMaxHp = CASTLE_LEVELS[this.castleLevel - 1].maxHp;
+    this.castleMaxHp = CASTLE_LEVELS[this.castleLevel - 1].maxHp + this.phase4Mods.castleHpBonus;
     this.castleHp = Math.max(1, Math.min(this.castleMaxHp, castleHp));
     this.root.remove(this.castleModel);
     this.castleModel = createCastleModel(this.castleLevel, this.torches);
