@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { assetUrl } from './assetUrl';
 import { closeLook } from './closeLook';
 
 export type TreeSpecies = 'oak' | 'pine';
@@ -17,7 +18,7 @@ export interface TreeSpot {
 
 type Rand = () => number;
 
-const TEXTURE_BASE = '/models/arboles/';
+const TEXTURE_BASE = assetUrl('models/arboles/');
 // Más cerca de esto se usa la copa detallada.
 const DETAIL_DISTANCE = 72;
 const REFRESH_SECONDS = 0.12;

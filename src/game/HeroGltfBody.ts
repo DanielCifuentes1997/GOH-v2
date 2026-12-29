@@ -1,16 +1,17 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { assetUrl } from './assetUrl';
 import { HeroCape } from './HeroCape';
 import { HeroGear, weaponMeshesOf, type HeroWeaponMeshes } from './HeroGear';
 import type { CommanderId, WeaponId } from './types';
 
 // Comandantes que ya tienen modelo 3D propio; los demás siguen con el modelo procedural.
 export const HERO_MODEL_URLS: Partial<Record<CommanderId, string>> = {
-  aldric: '/models/aldric.glb',
-  torvald: '/models/torvald.glb',
+  aldric: assetUrl('models/aldric.glb'),
+  torvald: assetUrl('models/torvald.glb'),
 };
-const HERO_WEAPONS_URL = '/models/armas.glb';
+const HERO_WEAPONS_URL = assetUrl('models/armas.glb');
 
 // Misma altura que tenía el héroe procedural (2,27 con la cresta del casco).
 export const HERO_MODEL_HEIGHT = 2.25;
