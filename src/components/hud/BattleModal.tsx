@@ -55,6 +55,8 @@ export function BattleModal({ hud, onStartNight, onCloseBattleMenu }: BattleModa
             </ul>
           </section>
 
+          <p className="text-xs text-[#d6cbb8]">Nadie sabe por dónde atacarán: pueden venir juntos o repartidos.</p>
+
           {hud.adaptationNotice && (
             <p data-testid="adaptation-notice" className="text-xs leading-relaxed text-[#fde68a]">
               {hud.adaptationNotice} (cerca del 30 % de su ejército).

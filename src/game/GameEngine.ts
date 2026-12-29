@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { applyAtmosphere } from './Atmosphere';
+import { rollAttackPlan, spreadWave, type AttackPlan } from './AttackPlan';
 import { AudioManager } from './AudioManager';
 import { BuildingSystem } from './BuildingSystem';
 import { CameraRig, getResponsiveFov, type ViewArea } from './CameraRig';
@@ -320,6 +321,7 @@ export class GameEngine {
   private nextWaveHpReduction = 0;
   private phase4Mods!: Phase4RuntimeModifiers;
 
+  private attackPlan: AttackPlan | null = null;
   private cameraRig: CameraRig;
   private input: InputController;
 
@@ -1461,7 +1463,9 @@ export class GameEngine {
     }
 
     this.enterBattlePhase();
-    this.enemies.startWave(this.currentWave, this.isInfinite);
+    // El rumbo se sortea al empezar: nada lo anuncia y repetir el día no lo revela.
+    this.attackPlan = rollAttackPlan(this.world.portals.length, this.night, this.attackPlan);
+    this.enemies.startWave({ ...this.currentWave, groups: spreadWave(this.currentWave.groups, this.attackPlan) }, this.isInfinite);
     this.audio.playNightBell();
     this.showBanner(
       this.currentWave.isBossNight

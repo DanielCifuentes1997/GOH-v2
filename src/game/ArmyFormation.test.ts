@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
 import { ARMY, buildFormation, pointAlongPath, progressAlongPath, slotPosition } from './ArmyFormation';
+import { spreadWave, type AttackPlan } from './AttackPlan';
 import { BuildingSystem } from './BuildingSystem';
 import { BIOMES, ENEMIES, getBiomeMapLayout } from './config';
 import { EnemyManager } from './EnemyManager';
@@ -64,7 +65,7 @@ test('Punto de reunión: fuera de la marcha rápida, en tierra firme y lejos de 
 });
 
 // Noche completa sin héroe ni defensas: se sigue a cada ejército desde la puerta hasta el castillo.
-function simulateNight(biome: BiomeId, night: number, options: { hurtAt?: number; limit?: number } = {}) {
+function simulateNight(biome: BiomeId, night: number, options: { hurtAt?: number; limit?: number; plan?: AttackPlan } = {}) {
   const layout = getBiomeMapLayout(biome);
   const f = layout.fortress!;
   const shape = getWorldShape(biome)!;
@@ -75,7 +76,8 @@ function simulateNight(biome: BiomeId, night: number, options: { hurtAt?: number
   }) as unknown as WorldPortal[];
   const enemies = new EnemyManager(biome, portals, 'normal');
   const buildings = new BuildingSystem(biome);
-  enemies.startWave(generateWaveDefinition(biome, night, false), false);
+  const wave = generateWaveDefinition(biome, night, false);
+  enemies.startWave(options.plan ? { ...wave, groups: spreadWave(wave.groups, options.plan) } : wave, false);
   const total = enemies.getRemainingNightEnemies();
   const advances: number[] = [];
   let now = 0;
@@ -139,6 +141,27 @@ for (const biome of BIOMES_TO_TEST) {
       if (process.env.MEDIR) console.log(biome, night, text);
       assert.equal(times.length, 3, text);
       assert.ok(Math.max(...times) - Math.min(...times) < 5, text);
+    });
+  }
+}
+
+// Todo por un solo lado, o repartido solo por los flancos.
+const ONE_SIDED: AttackPlan[] = [
+  [{ route: 1, share: 1 }],
+  [{ route: 2, share: 1 }],
+  [{ route: 2, share: 0.6 }, { route: 1, share: 0.4 }],
+];
+for (const biome of BIOMES_TO_TEST) {
+  for (const plan of ONE_SIDED) {
+    const routes = plan.map((p) => p.route);
+    test(`${BIOMES[biome].name}: el ataque del día 6 por ${routes.join(' y ')} llega completo y solo por ahí`, () => {
+      const r = simulateNight(biome, 6, { limit: 330, plan });
+      assert.equal(r.arrivals.size, r.total, `llegaron ${r.arrivals.size} de ${r.total}`);
+      assert.deepEqual([...r.fronts.keys()].sort(), [...routes].sort());
+      const times = [...r.fronts.values()];
+      if (process.env.MEDIR) console.log(biome, routes, times.map((t) => t.toFixed(1)), 'último', Math.max(...r.arrivals.values()).toFixed(1));
+      assert.ok(Math.max(...times) - Math.min(...times) < 5);
+      assert.ok(r.minLava > 0, 'un enemigo pisa la lava');
     });
   }
 }
