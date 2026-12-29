@@ -118,6 +118,11 @@ export default function App() {
 
     const engine = new GameEngine(mount, {
       onHudUpdate: (snapshot) => setHud(snapshot),
+      onOpenSmithy: () => {
+        setPanel(null);
+        setShowCodex(false);
+        setShowSmithy(true);
+      },
       onMinimapUpdate: (mapSnap) => setMinimap(mapSnap),
       onFloatingNumber: pushFloatingNumber,
       onSaveChange: (newSave) => setSave(newSave),

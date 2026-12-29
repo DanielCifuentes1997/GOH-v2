@@ -9,6 +9,7 @@ import {
   resolveObstacleCollisions,
 } from './rules';
 import { clampToCaveSystem } from './maps/caveSystem';
+import { SMITHY_INTERACT_RADIUS } from './Smithy';
 import type { BiomeId, Vec2, WorldZoneLocation } from './types';
 import { distancePointToSegment, type WallSegmentGeometry } from './WallPlan';
 import type { WorldCave, WorldChest, WorldGenerator } from './WorldGenerator';
@@ -94,6 +95,7 @@ export type InteractTarget =
   | { kind: 'caveEntrance'; cave: WorldCave }
   | { kind: 'islandDock' }
   | { kind: 'mainDock' }
+  | { kind: 'smithy' }
   | { kind: 'castle' }
   | { kind: 'foundation'; slot: FoundationSlot }
   | { kind: 'wall' };
@@ -104,13 +106,14 @@ export interface InteractSearch {
   world: Pick<WorldGenerator, 'chests' | 'caves' | 'mainDockPos' | 'getCaveById' | 'getBoatIslandById'>;
   buildings: Pick<BuildingSystem, 'getNearestFoundation'>;
   foundationRadius: number;
+  smithyPos?: Vec2 | null;
   wallSegments?: Array<WallSegmentGeometry & { hp: number }>;
 }
 
 // Distancia a la que el héroe puede abrir el menú de la muralla.
 const WALL_INTERACT_RADIUS = 3.2;
 
-// Lo que hay al alcance del héroe, en orden de prioridad: cofre, salida o entrada de cueva, muelle y
+// Lo que hay al alcance del héroe, en orden de prioridad: cofre, salida o entrada de cueva, muelle, herrería y
 // por último el castillo o un cimiento. Dentro de una cueva o en una isla remota solo se buscan sus objetos.
 export function findInteractTarget(search: InteractSearch): InteractTarget | null {
   const { heroPos, location, world } = search;
@@ -139,6 +142,8 @@ export function findInteractTarget(search: InteractSearch): InteractTarget | nul
   }
 
   if (near(world.mainDockPos, 7.0)) return { kind: 'mainDock' };
+
+  if (search.smithyPos && near(search.smithyPos, SMITHY_INTERACT_RADIUS)) return { kind: 'smithy' };
 
   const foundation = search.buildings.getNearestFoundation(heroPos, search.foundationRadius);
   if (foundation === 'castle') return { kind: 'castle' };

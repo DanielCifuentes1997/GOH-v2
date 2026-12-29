@@ -121,6 +121,7 @@ import type {
   WorldZoneLocation,
 } from './types';
 import { buyUpgrade, buyWeapon, createForge, type ForgePurchase } from './Forge';
+import { animateSmithy, chooseSmithySpot, createSmithyModel, SMITHY_RADIUS, type SmithyModel } from './Smithy';
 import { WeatherFX } from './WeatherFX';
 import { TOWER_WEAPONS, isTowerWeapon } from './towers';
 import { getCaveExitSpawn, getGlideDuration, getGlidePose, getSailingPoseOnPath, getVoyageDuration, planVoyage } from './Voyage';
@@ -170,6 +171,7 @@ export interface EngineCallbacks {
   onMinimapUpdate: (minimap: MinimapSnapshot) => void;
   onFloatingNumber: (item: FloatingNumberItem) => void;
   onSaveChange: (save: SaveData) => void;
+  onOpenSmithy: () => void;
 }
 
 interface SailingState {
@@ -286,6 +288,7 @@ export class GameEngine {
   private lakeAmbushActive = false;
   private modalPaused = false;
 
+  private smithy: { pos: Vec2; model: SmithyModel; obstacles: Array<{ x: number; z: number; radius: number }> } | null = null;
   private forge: ForgeState = createForge(this.saveManager.getData().weaponsUnlocked);
 
   // Run Statistics
@@ -555,6 +558,8 @@ export class GameEngine {
 
     this.world = new WorldGenerator(biomeId);
     this.scene.add(this.world.root);
+    this.smithy = null;
+    this.placeSmithy([]);
     if (this.grass) {
       this.scene.remove(this.grass.mesh);
       this.grass.dispose();
@@ -657,6 +662,33 @@ export class GameEngine {
 
     this.cameraRig.look.copy(this.hero.pos);
     this.applyAtmosphere(this.nightBlend);
+  }
+
+  // Pone la herrería en el primer lugar libre del patio; al cargar una partida se evitan sus edificios.
+  private placeSmithy(foundations: Vec2[]): void {
+    const solids = (this.world.solidObstaclesByLocation.main ??= []);
+    const old = this.smithy;
+    if (old) {
+      this.world.obstacles = this.world.obstacles.filter((o) => !old.obstacles.includes(o));
+      const i = solids.indexOf(old.obstacles[1]);
+      if (i >= 0) solids.splice(i, 1);
+    }
+    const pos = chooseSmithySpot(this.biomeId, foundations, this.world.obstacles);
+    const model = old?.model ?? createSmithyModel();
+    model.group.position.set(pos.x, groundHeightAt(pos.x, pos.z, this.biomeId), pos.z);
+    model.group.rotation.y = Math.atan2(pos.x, pos.z);
+    this.world.surfaceGroup.add(model.group);
+    const site = { ...pos, radius: SMITHY_RADIUS, kind: 'rock' as const };
+    const solid = { ...pos, radius: SMITHY_RADIUS };
+    this.world.obstacles.push(site);
+    solids.push(solid);
+    this.smithy = { pos, model, obstacles: [site, solid] };
+  }
+
+  private openSmithy(): void {
+    if (this.screen !== 'playing') return;
+    this.selectedFoundationId = null;
+    this.callbacks.onOpenSmithy();
   }
 
   private buildCurrentActiveRunSnapshot(): SavedActiveRun {
@@ -770,6 +802,7 @@ export class GameEngine {
       saved.squadOrder ?? 'follow',
     );
     this.buildings.wall.restore(saved.wall);
+    this.placeSmithy(saved.foundations);
     this.activeDawnEvent = DAWN_EVENTS.find((e) => e.id === saved.pendingDawnEventId) ?? null;
     this.seenDawnEventIds = [...(saved.seenDawnEventIds ?? [])];
     this.applyRunProgress(saved);
@@ -2687,6 +2720,7 @@ export class GameEngine {
       world: this.world,
       buildings: this.buildings,
       foundationRadius: 5.8,
+      smithyPos: this.smithy?.pos,
       wallSegments: this.buildings.wall.segments,
     });
     const locKey = this.getCurrentLocationKey();
@@ -2720,7 +2754,9 @@ export class GameEngine {
       return;
     }
 
-    if (target?.kind === 'wall') {
+    if (target?.kind === 'smithy') {
+      this.openSmithy();
+    } else if (target?.kind === 'wall') {
       this.toggleWallMenu();
     } else if (target?.kind === 'castle') {
       this.selectedFoundationId = this.selectedFoundationId === 'castle' ? null : 'castle';
@@ -2807,6 +2843,7 @@ export class GameEngine {
       world: this.world,
       enemies: this.enemies,
       buildings: this.buildings,
+      smithyPos: this.smithy?.pos,
       glideTravel: !!this.world.layout.glide,
       chestSealedUntil: (id) => sealedChestDay(this.campaignDay(), id),
     });
@@ -3177,6 +3214,7 @@ export class GameEngine {
     this.lastTime = now;
     const realDt = Math.min(Math.max(rawDt, 0.001), 0.05);
     this.elapsed += realDt;
+    if (this.smithy) animateSmithy(this.smithy.model, this.elapsed, this.nightBlend);
 
     this.syncMouseLook();
 
@@ -3755,7 +3793,11 @@ export class GameEngine {
       isSailing: () => this.sailing !== null,
       isCloseView: () => this.cameraRig.isCloseView(),
       getLocationKind: () => this.location.kind,
-      getClickProxies: () => [...this.buildings.clickProxies, ...this.buildings.wall.clickTargets()],
+      getClickProxies: () => [
+        ...this.buildings.clickProxies,
+        ...this.buildings.wall.clickTargets(),
+        ...(this.smithy ? [this.smithy.model.clickProxy] : []),
+      ],
       unlockAudio: () => this.audio.unlock(),
       startFromTitle: () => {
         if (!this.continueSavedRun()) this.startGame(this.biomeId, false);
@@ -3769,7 +3811,10 @@ export class GameEngine {
         this.tryCommitFoundationPlacement();
       },
       cancelPlacement: () => this.cancelPlacement(),
-      toggleFoundationSelection: (fid) => this.selectFoundation(this.selectedFoundationId === fid ? null : fid),
+      toggleFoundationSelection: (fid) => {
+        if (fid === 'smithy') this.openSmithy();
+        else this.selectFoundation(this.selectedFoundationId === fid ? null : fid);
+      },
       wallClicked: (object, instanceId) => this.handleWallClick(object, instanceId),
       clearSelection: () => {
         if (this.selectedFoundationId) this.selectFoundation(null);
