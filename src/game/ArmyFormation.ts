@@ -16,6 +16,8 @@ export const ARMY = {
   catchUpMult: 1.35,
   // Más lejos que esto de su puesto, alcanza al grupo por la ruta y ya no lo esperan.
   rejoinDistance: 14,
+  // Tope de prisa de las rutas largas mientras bajan a su punto de reunión.
+  maxHurry: 1.8,
 };
 
 // Lugar en la formación: metros a la derecha y hacia atrás del guía.
@@ -120,10 +122,34 @@ export interface NightArmy {
   state: 'gather' | 'march' | 'broken';
   // Paso común: el promedio de los suyos, para que nadie llegue antes.
   pace: number;
+  // Multiplica el paso solo hasta el punto de reunión.
+  hurry: number;
   progress: number;
   waiting: number;
   formedCount: number;
+  // Ya formado; sale cuando `departIn` llega a cero.
+  ready: boolean;
+  departIn: number | null;
   slots: Map<number, FormationSlot>;
+}
+
+// Segundos que tarda desde el punto de reunión hasta romper filas.
+export function marchSeconds(army: Pick<NightArmy, 'path' | 'pace'>): number {
+  return Math.max(0, pathLength(army.path) - ARMY.breakDistance) / Math.max(0.1, army.pace);
+}
+
+// Las rutas largas aprietan el paso antes de formarse, para que la más corta no espere tanto.
+export function hurryFactors(armies: Array<Pick<NightArmy, 'waypoints' | 'pace'>>): number[] {
+  const times = armies.map((a) => pathLength(a.waypoints) / Math.max(0.1, a.pace));
+  const shortest = Math.min(...times);
+  return times.map((t) => Math.min(ARMY.maxHurry, t / Math.max(0.1, shortest)));
+}
+
+// Espera de cada ejército para que todos lleguen a la vez: el de la ruta más larga sale primero.
+export function departureDelays(armies: Array<Pick<NightArmy, 'path' | 'pace'>>): number[] {
+  const times = armies.map(marchSeconds);
+  const longest = Math.max(0, ...times);
+  return times.map((t) => longest - t);
 }
 
 export function createArmy(
@@ -139,9 +165,12 @@ export function createArmy(
     path: waypoints.slice(musterIndex),
     state: 'gather',
     pace: pace * speedMult,
+    hurry: 1,
     progress: 0,
     waiting: 0,
     formedCount: 0,
+    ready: false,
+    departIn: null,
     slots: buildFormation(units),
   };
 }

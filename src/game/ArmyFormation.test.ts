@@ -85,6 +85,8 @@ function simulateNight(biome: BiomeId, night: number, options: { hurtAt?: number
   const groundY = (x: number, z: number) => groundHeightAt(x, z, biome);
   const clamp = (x: number, z: number, pad: number) => clampToPlayableIsland(x, z, biome, Math.abs(pad));
   const arrivals = new Map<number, number>();
+  // Segundo en que asoma el primero de cada frente a 60 m del castillo.
+  const fronts = new Map<number, number>();
   const spreads: number[] = [];
   let hurt = false;
   let minLava = Infinity;
@@ -93,6 +95,8 @@ function simulateNight(biome: BiomeId, night: number, options: { hurtAt?: number
     enemies.update(dt, now, true, 'main', camera, buildings, hero, combat, audio, groundY, clamp, () => {});
     for (const e of enemies.enemies) {
       if (!arrivals.has(e.id) && Math.hypot(e.pos.x, e.pos.z) < 40) arrivals.set(e.id, now);
+      const front = portals.findIndex((p) => p.waypoints === e.waypoints);
+      if (front >= 0 && !fronts.has(front) && Math.hypot(e.pos.x, e.pos.z) < 60) fronts.set(front, now);
       if (!bridgeAt(shape, e.pos.x, e.pos.z, 1)) minLava = Math.min(minLava, lavaDistance(shape, e.pos.x, e.pos.z));
     }
     if (options.hurtAt !== undefined && !hurt) {
@@ -113,7 +117,7 @@ function simulateNight(biome: BiomeId, night: number, options: { hurtAt?: number
       }
     }
   }
-  return { total, arrivals, advances, spreads, minLava, duration: now, enemies };
+  return { total, arrivals, fronts, advances, spreads, minLava, duration: now, enemies };
 }
 
 for (const biome of BIOMES_TO_TEST) {
@@ -125,6 +129,26 @@ for (const biome of BIOMES_TO_TEST) {
     assert.ok(r.minLava > 0, 'un enemigo pisa la lava');
   });
 }
+
+for (const biome of BIOMES_TO_TEST) {
+  for (const night of [3, 8]) {
+    test(`${BIOMES[biome].name}: el día ${night} los tres frentes llegan a la vez`, () => {
+      const r = simulateNight(biome, night, { limit: 330 });
+      const times = [...r.fronts.values()];
+      const text = [...r.fronts].map(([i, t]) => `frente ${i}: ${t.toFixed(1)} s`).join(', ');
+      if (process.env.MEDIR) console.log(biome, night, text);
+      assert.equal(times.length, 3, text);
+      assert.ok(Math.max(...times) - Math.min(...times) < 5, text);
+    });
+  }
+}
+
+test('Si atacan a un frente, los demás dejan de esperar y también salen', () => {
+  const calm = simulateNight('emerald', 8);
+  const hurt = simulateNight('emerald', 8, { hurtAt: 0 });
+  assert.equal(hurt.advances.length, 3);
+  assert.ok(Math.max(...hurt.advances) < Math.max(...calm.advances), `${hurt.advances} contra ${calm.advances}`);
+});
 
 test('Si atacan al ejército mientras se forma, sale de una vez', () => {
   const calm = simulateNight('crater', 1);

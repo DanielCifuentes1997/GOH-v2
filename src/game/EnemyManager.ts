@@ -9,6 +9,8 @@ import {
   ARMY,
   buildFormation,
   createArmy,
+  departureDelays,
+  hurryFactors,
   pathLength,
   pointAlongPath,
   progressAlongPath,
@@ -178,6 +180,9 @@ export class EnemyManager {
   private spawnQueue: PendingSpawn[] = [];
   private waveElapsed = 0;
   private armies = new Map<number, NightArmy>();
+  // Los frentes se esperan para llegar juntos, salvo que el jugador ataque a uno.
+  private frontsAlerted = false;
+  private finalBattle = false;
   // Aviso cuando un ejército termina de formarse y empieza a avanzar.
   public onArmyAdvance: (() => void) | null = null;
   // Fortaleza durante la batalla final: puertas (locales) y cuáles ya cayeron.
@@ -384,6 +389,8 @@ export class EnemyManager {
   public startWave(wave: WaveDefinition, isInfinite: boolean, finalBattle = false): void {
     this.spawnQueue = [];
     this.waveElapsed = 0;
+    this.frontsAlerted = false;
+    this.finalBattle = finalBattle;
     this.waveScale = isInfinite ? getInfiniteEnemyScale(wave.night, true) : getCampaignEnemyScale(this.biomeId, wave.night);
 
     let groupOffset = 0.6;
@@ -432,6 +439,8 @@ export class EnemyManager {
       if (portal.musterIndex === undefined || units.length === 0) return;
       this.armies.set(index, createArmy(portal.waypoints, portal.musterIndex, units, DIFFICULTIES[this.difficulty].enemySpeedMult));
     });
+    const fronts = [...this.armies.values()].filter((a) => this.waitsForOthers(a));
+    hurryFactors(fronts).forEach((h, i) => (fronts[i].hurry = h));
   }
 
   // Todavía falta gente por salir de la fortaleza, o vuelve corriendo a ella.
@@ -816,7 +825,10 @@ export class EnemyManager {
     enemy.flashTimer = 0.09;
     enemy.timeSinceDamaged = 0;
     // Si le pegan a uno mientras se forman, el ejército sale de una vez.
-    if (enemy.army?.state === 'gather' && enemy.waypointIndex >= enemy.army.musterIndex) this.advanceArmy(enemy.army);
+    if (enemy.army?.state === 'gather' && enemy.waypointIndex >= enemy.army.musterIndex) {
+      if (this.waitsForOthers(enemy.army)) this.frontsAlerted = true;
+      this.advanceArmy(enemy.army);
+    }
 
     // Provoke damaged wild guardian AND alert nearby packmates so ranged sniping wakes the camp
     if (enemy.isWildGuardian && enemy.hp > 0) {
@@ -1353,6 +1365,30 @@ export class EnemyManager {
     this.onArmyAdvance?.();
   }
 
+  // En la batalla final el grueso del centro va por su cuenta: lo espera el jugador en el campo.
+  private waitsForOthers(army: NightArmy): boolean {
+    return !(this.finalBattle && this.armies.get(0) === army);
+  }
+
+  // Con todos los frentes formados, reparte las salidas; si uno ya fue atacado, nadie espera más.
+  private scheduleFronts(dt: number): void {
+    const fronts = [...this.armies.values()].filter((a) => a.state === 'gather' && this.waitsForOthers(a));
+    const ready = fronts.filter((a) => a.ready);
+    if (this.frontsAlerted) {
+      ready.forEach((a) => this.advanceArmy(a));
+      return;
+    }
+    if (ready.length === fronts.length && ready.some((a) => a.departIn === null)) {
+      const delays = departureDelays(ready);
+      ready.forEach((a, i) => (a.departIn = delays[i]));
+    }
+    for (const army of ready) {
+      if (army.departIn === null) continue;
+      army.departIn -= dt;
+      if (army.departIn <= 0) this.advanceArmy(army);
+    }
+  }
+
   private updateArmies(dt: number): void {
     for (const [index, army] of this.armies) {
       const members = this.enemies.filter((e) => e.alive && e.army === army);
@@ -1365,7 +1401,8 @@ export class EnemyManager {
         const formed = members.filter((e) => e.formed).length;
         army.waiting = formed > army.formedCount || formed === 0 ? 0 : army.waiting + dt;
         army.formedCount = formed;
-        if (!leaving && (formed === members.length || army.waiting > ARMY.gatherPatience)) this.advanceArmy(army);
+        if (!leaving && (formed === members.length || army.waiting > ARMY.gatherPatience)) army.ready = true;
+        if (army.ready && !this.waitsForOthers(army)) this.advanceArmy(army);
         continue;
       }
       // El guía avanza al paso común y espera cuando el grupo se queda atrás.
@@ -1390,6 +1427,7 @@ export class EnemyManager {
         this.armies.delete(index);
       }
     }
+    this.scheduleFronts(dt);
   }
 
   // A dónde camina un soldado del ejército: por su carril hasta el punto de reunión, luego a su puesto en la fila.
@@ -1407,7 +1445,7 @@ export class EnemyManager {
       const x = to.x - (dz / len) * lane;
       const z = to.z + (dx / len) * lane;
       if (Math.hypot(x - e.pos.x, z - e.pos.z) < 3.4) e.waypointIndex++;
-      return { x, z, yaw: Math.atan2(dx, dz), speed: army.pace };
+      return { x, z, yaw: Math.atan2(dx, dz), speed: army.pace * army.hurry };
     }
 
     const slot = army.slots.get(e.armyKey) ?? { side: 0, back: 0 };
