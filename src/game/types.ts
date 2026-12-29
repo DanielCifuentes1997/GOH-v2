@@ -478,6 +478,7 @@ export interface ControlKeyLabels {
   foundation: string;
   confirmFoundation: string;
   army: string;
+  missions: string;
   armory: string;
   codex: string;
   night: string;
@@ -660,17 +661,12 @@ export interface MissionProgressItem {
   rewardGold: number;
   rewardCrowns: number;
   completed: boolean;
-  claimed: boolean;
-  progressText: string;
+  steps: MissionStep[];
 }
 
-// Misión obligatoria del día; mientras no se cumpla, no se puede iniciar la batalla.
-export interface MissionOfDayInfo {
-  id: string;
-  title: string;
-  locationLabel: string;
-  progressText: string;
-  completed: boolean;
+export interface MissionStep {
+  text: string;
+  done: boolean;
 }
 
 export interface ArmySquadSummary {
@@ -954,7 +950,9 @@ export interface HudSnapshot {
   soloDangerWarning: boolean;
   missions: MissionProgressItem[];
   // null en modo infinito y desde que se abre la fortaleza.
-  missionOfDay: MissionOfDayInfo | null;
+  // Misión obligatoria del día; mientras no se cumpla, no se puede iniciar la batalla.
+  missionOfDay: MissionProgressItem | null;
+  battleMenuOpen: boolean;
   canRepeatDay: boolean;
   enemiesRemaining: number;
   incomingSummary: IncomingWaveSummaryItem[];

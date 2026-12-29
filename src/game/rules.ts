@@ -2054,6 +2054,7 @@ export function getControlKeyLabels(scheme: ControlScheme): ControlKeyLabels {
       foundation: 'Q',
       confirmFoundation: 'W',
       army: 'Z',
+      missions: 'O',
       armory: 'T',
       codex: 'G',
       night: 'K',
@@ -2067,7 +2068,7 @@ export function getControlKeyLabels(scheme: ControlScheme): ControlKeyLabels {
         wall: 'U',
       },
       summaryLine:
-        'Flechas Mover · A Atacar · S/Esp Especial · D Dash · F Comandante · E/X/H/J Escolta · U Muralla · Q/W Cimientos · C Interactuar · Z Ejército · G Guía · K Batalla',
+        'Flechas Mover · A Atacar · S/Esp Especial · D Dash · F Comandante · E/X/H/J Escolta · U Muralla · Q/W Cimientos · C Interactuar · Z Ejército · O Misiones · G Guía · K Batalla',
     };
   }
 
@@ -2084,6 +2085,7 @@ export function getControlKeyLabels(scheme: ControlScheme): ControlKeyLabels {
     foundation: 'B',
     confirmFoundation: 'E/Clic',
     army: 'Tab',
+    missions: 'O',
     armory: 'T',
     codex: 'G',
     night: 'N',
@@ -2097,7 +2099,7 @@ export function getControlKeyLabels(scheme: ControlScheme): ControlKeyLabels {
       wall: 'U',
     },
     summaryLine:
-      'WASD Mover · Clic/J Atacar · Esp Dash · Q Especial · R Comandante · E Interactuar · B Cimiento · Z/X/C/V Escolta · U Muralla · Tab Ejército · G Guía · N Batalla',
+      'WASD Mover · Clic/J Atacar · Esp Dash · Q Especial · R Comandante · E Interactuar · B Cimiento · Z/X/C/V Escolta · U Muralla · Tab Ejército · O Misiones · G Guía · N Batalla',
   };
 }
 

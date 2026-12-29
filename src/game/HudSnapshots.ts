@@ -5,6 +5,7 @@ import { getWorldShape } from './maps';
 import { chamberOutline } from './maps/caveSystem';
 import { coastOutline } from './maps/worldShape';
 import { FORTRESS_ARCHERS } from './FortressArchers';
+import { missionSteps } from './Campaign';
 import type { EnemyManager } from './EnemyManager';
 import { countRemainingChestGuardians, getControlKeyLabels, getFoundationCost } from './rules';
 import type {
@@ -219,26 +220,20 @@ export function buildMissionSnapshot(
   biomeId: BiomeId,
   completedMissionIds: ReadonlySet<string>,
   night: number,
+  reached: ReadonlySet<string>,
+  glide: boolean,
   world: Pick<WorldView, 'chests'>,
-  enemies: Pick<EnemiesView, 'getLivingCountInLocation'>,
+  enemies: Pick<EnemiesView, 'getLivingCountInLocation' | 'enemies'>,
 ): MissionProgressItem[] {
   return getMissions(biomeId).map((m) => {
     const completed = completedMissionIds.has(m.id);
-    const unlocked = night >= m.unlockNight;
-
-    let progressText = '';
-    if (completed) {
-      progressText = 'Completada y recompensada';
-    } else if (!unlocked) {
-      progressText = `Se desbloquea el Día ${m.unlockNight}`;
-    } else if (m.targetKind === 'chest' || m.targetKind === 'camp_clear') {
-      progressText = 'Pendiente: Abre el cofre custodiado';
-    } else {
-      const chests = world.chests.filter((c) => c.locationKey === m.targetId);
-      const opened = chests.filter((c) => c.opened).length;
-      const enemiesLeft = enemies.getLivingCountInLocation(m.targetId);
-      progressText = `Cofres ${opened}/${chests.length} · Guardianes restantes: ${enemiesLeft}`;
-    }
+    const single = m.targetKind === 'chest' || m.targetKind === 'camp_clear';
+    const chests = world.chests.filter((c) => (single ? c.id === m.targetId : c.locationKey === m.targetId));
+    const guardiansLeft = !single
+      ? enemies.getLivingCountInLocation(m.targetId)
+      : chests[0]
+        ? countRemainingChestGuardians(chests[0].pos, chests[0].tier, chests[0].locationKey, enemies.enemies)
+        : 0;
 
     return {
       id: m.id,
@@ -246,10 +241,15 @@ export function buildMissionSnapshot(
       description: m.description,
       locationLabel: m.locationLabel,
       unlockNight: m.unlockNight,
-      unlocked,
+      unlocked: night >= m.unlockNight,
       completed,
-      claimed: completed,
-      progressText,
+      steps: missionSteps(m, glide, {
+        completed,
+        reached: reached.has(m.id),
+        guardiansLeft,
+        chestsOpened: chests.filter((c) => c.opened).length,
+        chestsTotal: chests.length,
+      }),
       rewardGold: m.rewardGold,
       rewardCrowns: m.rewardCrowns,
     };

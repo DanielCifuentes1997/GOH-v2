@@ -120,18 +120,18 @@ test('el barco ofrece volver al castillo y las islas se desbloquean por noche co
 });
 
 test('las misiones muestran bloqueo por noche, completadas y progreso pendiente', () => {
-  const enemies = { getLivingCountInLocation: () => 0 };
+  const enemies = { getLivingCountInLocation: () => 0, enemies: [] };
   const first = MISSIONS[0];
   const locked = MISSIONS.find((m) => m.unlockNight > 1)!;
 
-  const snapshot = buildMissionSnapshot('fjord', new Set([first.id]), 1, fakeWorld(), enemies);
+  const snapshot = buildMissionSnapshot('fjord', new Set([first.id]), 1, new Set(), false, fakeWorld(), enemies);
 
   const done = snapshot.find((m) => m.id === first.id)!;
   assert.equal(done.completed, true);
-  assert.equal(done.progressText, 'Completada y recompensada');
+  assert.ok(done.steps.every((s) => s.done));
   const pending = snapshot.find((m) => m.id === locked.id)!;
   assert.equal(pending.unlocked, false);
-  assert.equal(pending.progressText, `Se desbloquea el Día ${locked.unlockNight}`);
+  assert.equal(pending.steps[0].done, false);
   assert.equal(snapshot.length, MISSIONS.length);
 });
 

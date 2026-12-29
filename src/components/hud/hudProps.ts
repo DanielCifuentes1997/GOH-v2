@@ -6,9 +6,12 @@ export interface GameHUDProps {
   save: SaveData;
   minimap: MinimapSnapshot | null;
   floatingNumbers: FloatingNumberItem[];
-  missionsOpen: boolean;
+  armyOpen: boolean;
   touchMode?: boolean;
-  onToggleMissions: () => void;
+  onToggleArmy: () => void;
+  missionsOpen: boolean;
+  onOpenMissions: () => void;
+  onCloseMissions: () => void;
   onOpenArmory: () => void;
   onSetUnitSquadCount: (unitType: AllyUnitType, count: number) => void;
   onSetAllSquad: (all: boolean) => void;
@@ -32,6 +35,8 @@ export interface GameHUDProps {
   onSailTo: (destId: 'main' | string) => void;
   onCloseBoatMenu: () => void;
   onStartNight: () => void;
+  onOpenBattleMenu: () => void;
+  onCloseBattleMenu: () => void;
   onOpenAssaultMenu: () => void;
   onCloseAssaultMenu: () => void;
   onStartAssault: () => void;
@@ -44,10 +49,7 @@ export interface GameHUDProps {
   onConfirmPlacement: () => void;
   onOpenLordLevelUp: () => void;
   onToggleSpeed: () => void;
-  onToggleAutoAttack: () => void;
   onTogglePause: () => void;
-  onToggleMute: () => void;
-  onToggleMusic: () => void;
   onOpenCodex: () => void;
   onBuildOnFoundation: (type: BuildingType) => void;
   onUpgradeFoundation: () => void;

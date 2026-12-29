@@ -46,9 +46,13 @@ async function run(page: Page): Promise<void> {
 
   step = 'colocar cimiento';
   const buildMenu = page.getByTestId('build-menu-panel');
+  const chooseBuild = async (option: string) => {
+    await page.getByTestId('build-btn').click();
+    await page.getByTestId(option).click();
+  };
   for (let attempt = 0; attempt < 6 && !(await buildMenu.isVisible()); attempt++) {
     if (!(await page.getByTestId('desktop-confirm-placement-btn').isVisible())) {
-      await page.getByTestId('place-foundation-btn').click();
+      await chooseBuild('place-foundation-btn');
     }
     await page.getByTestId('desktop-confirm-placement-btn').click();
     await page.waitForTimeout(800);
@@ -91,7 +95,7 @@ async function run(page: Page): Promise<void> {
   log('cimiento cancelado con clic derecho y con Escape, rueda y clic de ataque');
 
   step = 'modo muralla';
-  await page.getByTestId('wall-mode-btn').click();
+  await chooseBuild('wall-mode-btn');
   await page.getByTestId('wall-panel').waitFor({ timeout: 5_000 });
   await page.mouse.click(cx + 160, cy);
   await page.mouse.down();
@@ -126,10 +130,22 @@ async function run(page: Page): Promise<void> {
   await page.getByTestId('pause-modal').waitFor({ state: 'hidden', timeout: 5_000 });
   log('pausa y reanudar');
 
+  step = 'ventana de misiones';
+  await page.keyboard.press('KeyO');
+  await page.getByTestId('missions-modal').waitFor({ timeout: 5_000 });
+  await page.keyboard.press('Escape');
+  await page.getByTestId('missions-modal').waitFor({ state: 'hidden', timeout: 5_000 });
+  log('misiones: abiertas con O y cerradas con Escape');
+
   step = 'batalla bloqueada por la misión del día';
-  await page.getByTestId('start-night-btn').click();
+  await page.keyboard.press('KeyN');
   await page.getByText(/Primero cumple la misión de hoy/).first().waitFor({ timeout: 5_000 });
   await page.locator('[data-testid="mission-of-day"][data-completed="false"]').waitFor({ timeout: 5_000 });
+  if (await page.getByTestId('battle-confirm-btn').isEnabled()) throw new Error('se puede empezar la batalla sin la misión');
+  await page.keyboard.press('KeyN');
+  await page.keyboard.press('Escape');
+  await page.getByTestId('battle-modal').waitFor({ state: 'hidden', timeout: 5_000 });
+  await page.getByTestId('day-label').getByText(/Día 1/).waitFor({ timeout: 5_000 });
   log('la batalla no empieza sin cumplir la misión');
 
   step = 'repetir el día';
@@ -161,7 +177,8 @@ async function run(page: Page): Promise<void> {
 
   step = 'empezar la batalla';
   await page.getByTestId('start-night-btn').click();
-  await page.getByText(/BATALLA 1/).first().waitFor({ timeout: 15_000 });
+  await page.getByTestId('battle-confirm-btn').click();
+  await page.getByTestId('day-label').getByText(/Batalla 1/).waitFor({ timeout: 15_000 });
   await page.keyboard.press('KeyR');
   await page.keyboard.down('KeyJ');
   await page.waitForTimeout(8000);

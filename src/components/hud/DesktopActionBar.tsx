@@ -1,18 +1,14 @@
 import {
+  Anvil,
   Bell,
   BrickWall,
-  Castle,
   Check,
-  Crown,
   Flag,
   Footprints,
-  Hammer,
   Hand,
   Home,
   Lock,
   RotateCcw,
-  ScrollText,
-  Shield,
   Sparkles,
   Sword,
   Swords,
@@ -25,6 +21,7 @@ import {
 import { WEAPONS, WEAPON_ORDER } from '../../game/config';
 import { getControlKeyLabels } from '../../game/rules';
 import type { WeaponId } from '../../game/types';
+import { BuildButton } from './BuildButton';
 import { SQUAD_ORDER_OPTIONS } from './hudConstants';
 import type { GameHUDProps } from './hudProps';
 
@@ -32,14 +29,14 @@ type DesktopActionBarProps = Pick<
   GameHUDProps,
   | 'hud'
   | 'save'
-  | 'missionsOpen'
-  | 'onToggleMissions'
+  | 'armyOpen'
+  | 'onToggleArmy'
   | 'onOpenArmory'
   | 'onSetAllSquad'
   | 'onSetSquadOrder'
   | 'onTogglePlacementMode'
   | 'onWallButton'
-  | 'onStartNight'
+  | 'onOpenBattleMenu'
   | 'onOpenAssaultMenu'
   | 'onSelectWeapon'
   | 'onAttack'
@@ -50,18 +47,18 @@ type DesktopActionBarProps = Pick<
   | 'onConfirmPlacement'
 >;
 
-// Barra de acciones de escritorio: colocar o interactuar, órdenes, armas, combate, cimiento y noche.
+// Barra de acciones de escritorio: colocar o interactuar, órdenes, armas, combate, construir y batalla.
 export function DesktopActionBar({
   hud,
   save,
-  missionsOpen,
-  onToggleMissions,
+  armyOpen,
+  onToggleArmy,
   onOpenArmory,
   onSetAllSquad,
   onSetSquadOrder,
   onTogglePlacementMode,
   onWallButton,
-  onStartNight,
+  onOpenBattleMenu,
   onOpenAssaultMenu,
   onSelectWeapon,
   onAttack,
@@ -74,7 +71,6 @@ export function DesktopActionBar({
   const kl = getControlKeyLabels(hud.controlScheme);
   const missionPending = !!hud.missionOfDay && !hud.missionOfDay.completed;
   const activeWeaponCfg = WEAPONS[hud.equippedWeapon];
-  const completedMissionsCount = hud.missions.filter((m) => m.completed).length;
   const weaponIcon = (id: WeaponId) => {
     if (id === 'sword') return <Sword className="w-4 h-4" aria-hidden="true" />;
     if (id === 'bow') return <Target className="w-4 h-4" aria-hidden="true" />;
@@ -84,7 +80,7 @@ export function DesktopActionBar({
   return (
     <div className="fixed bottom-4 inset-x-0 mx-auto w-max flex flex-col items-center gap-2 max-w-[98vw]">
       {/* Contextual 1-Click Placement Confirm/Cancel OR 1-Click Interact Button */}
-      {!hud.selectedFoundation && !hud.boatMenuOpen && !missionsOpen && hud.placingFoundation && (
+      {!hud.selectedFoundation && !hud.boatMenuOpen && !armyOpen && hud.placingFoundation && (
         <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2">
           <button
             type="button"
@@ -127,7 +123,7 @@ export function DesktopActionBar({
         hud.nearbyInteractHint &&
         !hud.selectedFoundation &&
         !hud.boatMenuOpen &&
-        !missionsOpen &&
+        !armyOpen &&
         (hud.nearbyInteractHint.startsWith('🔒') || hud.nearbyInteractHint.includes('Se desbloquea') ? (
           <div
             data-testid="interact-hint"
@@ -156,7 +152,7 @@ export function DesktopActionBar({
         hud.squadCount === 0 &&
         !hud.selectedFoundation &&
         !hud.boatMenuOpen &&
-        !missionsOpen && (
+        !armyOpen && (
           <div className="goh-panel-soft pointer-events-auto rounded-lg px-2 py-1 flex items-center gap-1.5">
             <button
               type="button"
@@ -177,7 +173,7 @@ export function DesktopActionBar({
               tabIndex={-1}
               onClick={(e) => {
                 e.currentTarget.blur();
-                onToggleMissions();
+                onToggleArmy();
               }}
               className="rounded-md bg-[#141a24] hover:bg-[#1f2837] border border-white/12 px-2.5 py-1 text-[11px] font-semibold text-[#cbd5e1] cursor-pointer whitespace-nowrap"
             >
@@ -190,7 +186,7 @@ export function DesktopActionBar({
       {(hud.squadCount > 0 || (hud.wall.exists && hud.totalSoldiersAvailable > 0)) &&
         !hud.selectedFoundation &&
         !hud.boatMenuOpen &&
-        !missionsOpen && (
+        !armyOpen && (
         <div
           data-testid="squad-orders-bar"
           className="goh-panel-soft pointer-events-auto rounded-lg px-2 py-1 flex items-center gap-1"
@@ -265,6 +261,7 @@ export function DesktopActionBar({
                   onSelectWeapon(wId);
                 }}
                 aria-label={`${cfg.name} (Tecla ${cfg.keyHint})`}
+                title={unlocked ? cfg.name : `${cfg.name}: cómpralo en la Armería`}
                 className={`relative rounded-lg px-2 py-2 flex items-center gap-1 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   active
                     ? 'bg-[#c88d2c] text-[#161108] font-bold'
@@ -357,85 +354,36 @@ export function DesktopActionBar({
           </button>
         </div>
 
-        {/* Place Foundation, Missions/Army, Armory */}
         <div className="goh-panel-soft rounded-xl p-1 flex items-center gap-1">
-          {hud.phase === 'day' && hud.locationKind === 'main' && (
-            <button
-              type="button"
-              tabIndex={-1}
-              data-testid="place-foundation-btn"
-              onClick={(e) => {
-                e.currentTarget.blur();
-                onTogglePlacementMode();
-              }}
-              aria-label={`Activar o cancelar colocación de cimiento por ${hud.foundationCost} oro (Tecla ${kl.foundation})`}
-              className={`rounded-lg px-2.5 py-2 text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap border ${
-                hud.placingFoundation
-                  ? 'bg-[#065f46] text-[#d1fae5] border-[#34d399]'
-                  : 'bg-[#1a212b] hover:bg-[#242e3d] text-[#f3e6cc] border-[#d6b370]/30'
-              }`}
-            >
-              <Hammer className="w-3.5 h-3.5 text-[#f0c76e]" aria-hidden="true" />
-              <span>{hud.placingFoundation ? `[${kl.foundation}] Cancelar` : `[${kl.foundation}] Cimiento`}</span>
-              <span className="font-mono-num text-[#fde047] font-bold">{hud.foundationCost}g</span>
-            </button>
-          )}
-
-          {hud.phase === 'day' && hud.locationKind === 'main' && (
-            <button
-              type="button"
-              tabIndex={-1}
-              data-testid="wall-mode-btn"
-              onClick={(e) => {
-                e.currentTarget.blur();
-                onWallButton();
-              }}
-              aria-label={hud.wall.exists ? 'Abrir el menú de la muralla' : 'Construir la muralla'}
-              className={`rounded-lg px-2.5 py-2 text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap border ${
-                hud.wallDraft || hud.wall.menuOpen
-                  ? 'bg-[#065f46] text-[#d1fae5] border-[#34d399]'
-                  : 'bg-[#1a212b] hover:bg-[#242e3d] text-[#f3e6cc] border-[#d6b370]/30'
-              }`}
-            >
-              <Castle className="w-3.5 h-3.5 text-[#f0c76e]" aria-hidden="true" />
-              <span>{hud.wallDraft ? 'Cancelar muralla' : 'Muralla'}</span>
-              {!hud.wallDraft && hud.wall.repairCost > 0 && <span className="text-[#fbbf24] font-bold">(dañada)</span>}
-            </button>
-          )}
+          <BuildButton hud={hud} onTogglePlacementMode={onTogglePlacementMode} onWallButton={onWallButton} />
 
           <button
             type="button"
             tabIndex={-1}
-            data-testid="missions-btn"
+            data-testid="army-btn"
             onClick={(e) => {
               e.currentTarget.blur();
-              onToggleMissions();
+              onToggleArmy();
             }}
-            aria-label={`Abrir Misiones y Ejército (Tecla ${kl.army})`}
-            className={`rounded-lg px-2.5 py-2 text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap border ${
-              missionsOpen
-                ? 'bg-[#2a3750] text-white border-[#60a5fa]'
-                : 'bg-[#1a212b] hover:bg-[#242e3d] text-[#e2d8c5] border-white/15'
-            }`}
+            title="Escuadrón, comandante, reliquias y estado del reino"
+            className="rounded-lg px-2.5 py-2 text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap border bg-[#1a212b] hover:bg-[#242e3d] text-[#e2d8c5] border-white/15"
           >
-            <ScrollText className="w-3.5 h-3.5 text-[#93c5fd]" aria-hidden="true" />
+            <Users className="w-3.5 h-3.5 text-[#93c5fd]" aria-hidden="true" />
             <span>[{kl.army}] Ejército</span>
-            <span className="font-mono-num text-[#86efac]">
-              {completedMissionsCount}/{hud.missions.length}
-            </span>
           </button>
 
           <button
             type="button"
             tabIndex={-1}
+            data-testid="hud-armory-btn"
             onClick={(e) => {
               e.currentTarget.blur();
               onOpenArmory();
             }}
-            aria-label={`Abrir Armería y Mejoras (Tecla ${kl.armory})`}
+            title="Comprar y mejorar armas, vida y botas"
             className="rounded-lg bg-[#241e14] hover:bg-[#342a1b] text-[#fde68a] border border-[#d6b370]/35 px-2.5 py-2 text-xs font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap"
           >
-            <Crown className="w-3.5 h-3.5 text-[#f5c84c]" aria-hidden="true" />
+            <Anvil className="w-3.5 h-3.5 text-[#f5c84c]" aria-hidden="true" />
             <span>[{kl.armory}] Armería</span>
           </button>
         </div>
@@ -456,7 +404,6 @@ export function DesktopActionBar({
           </button>
         )}
 
-        {/* Start Night Bell Button */}
         {hud.phase === 'day' && (
           <button
             type="button"
@@ -464,29 +411,18 @@ export function DesktopActionBar({
             data-testid="start-night-btn"
             onClick={(e) => {
               e.currentTarget.blur();
-              onStartNight();
+              onOpenBattleMenu();
             }}
-            className={`rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-display font-bold tracking-wide flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-              hud.locationKind === 'main' && !missionPending
-                ? 'goh-btn-primary'
-                : 'goh-btn-secondary opacity-70'
+            className={`rounded-xl px-3.5 py-2.5 text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+              hud.locationKind === 'main' && !missionPending ? 'goh-btn-primary' : 'goh-btn-secondary text-[#b8ae9c]'
             }`}
-            title={missionPending ? 'Primero cumple la misión de hoy' : undefined}
+            title="Ver quiénes atacan y empezar la batalla"
           >
-            {missionPending ? (
-              <Lock className="w-4 h-4" aria-hidden="true" />
-            ) : (
-              <Bell className="w-4 h-4" aria-hidden="true" />
-            )}
-            <span>Batalla [{kl.night}]</span>
+            {missionPending ? <Lock className="w-4 h-4" aria-hidden="true" /> : <Bell className="w-4 h-4" aria-hidden="true" />}
+            <span>
+              [{kl.night}] Batalla{missionPending ? ': falta la misión' : ''}
+            </span>
           </button>
-        )}
-
-        {hud.phase === 'night' && (
-          <div className="goh-panel-soft rounded-xl px-3.5 py-2 text-xs font-semibold text-[#fca5a5] flex items-center gap-1.5 whitespace-nowrap">
-            <Shield className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{hud.finalBattle ? 'Batalla final' : 'Defendiendo Bastión'}</span>
-          </div>
         )}
       </div>
     </div>

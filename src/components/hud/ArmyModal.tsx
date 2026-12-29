@@ -1,36 +1,34 @@
 import {
-  CheckCircle2,
-  Flame,
-  Lock,
   Sparkles,
   Users,
   X,
 } from 'lucide-react';
+import { DIFFICULTIES } from '../../game/config';
 import { COMMANDERS, LORD_UPGRADES, MAX_RELIC_SLOTS, RELICS, WEATHERS } from '../../game/phase4Data';
 import { getControlKeyLabels } from '../../game/rules';
 import { SQUAD_ORDER_OPTIONS } from './hudConstants';
 import type { GameHUDProps } from './hudProps';
 import { FormationPicker, SquadPicker } from './SquadPicker';
 
-type ArmyMissionsModalProps = Pick<
+type ArmyModalProps = Pick<
   GameHUDProps,
   | 'hud'
-  | 'onToggleMissions'
+  | 'onToggleArmy'
   | 'onSetUnitSquadCount'
   | 'onSetAllSquad'
   | 'onSetSquadOrder'
   | 'onSetSquadFormation'
 >;
 
-// Ventana de ejército y misiones: comandante, reliquias, escuadrón de expedición, órdenes y misiones.
-export function ArmyMissionsModal({
+// Ventana de ejército: lugar, comandante, reliquias, escuadrón de expedición y órdenes.
+export function ArmyModal({
   hud,
-  onToggleMissions,
+  onToggleArmy,
   onSetUnitSquadCount,
   onSetAllSquad,
   onSetSquadOrder,
   onSetSquadFormation,
-}: ArmyMissionsModalProps) {
+}: ArmyModalProps) {
   const kl = getControlKeyLabels(hud.controlScheme);
   const activeCommander = COMMANDERS[hud.commanderId] ?? COMMANDERS.aldric;
   const activeWeather = WEATHERS[hud.weatherId] ?? WEATHERS.clear;
@@ -41,22 +39,22 @@ export function ArmyMissionsModal({
       className="fixed inset-0 z-40 pointer-events-auto flex items-center justify-center bg-black/74 p-2 sm:p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Misiones y Ejército"
+      aria-label="Ejército"
     >
       <div className="goh-panel w-full max-w-2xl max-h-[92dvh] flex flex-col overflow-hidden rounded-xl text-[#f4eee1]">
         <div className="shrink-0 flex items-center justify-between gap-2 px-4 py-2.5 sm:px-5 sm:py-3.5 border-b border-[#d6b370]/25 bg-[#121720]">
           <div className="min-w-0">
             <h2 className="font-display text-base sm:text-xl font-bold text-[#fbf5e8] truncate">
-              Misiones y Ejército [{kl.army}]
+              Ejército [{kl.army}]
             </h2>
-            <p className="text-[11px] text-[#b8ae9c] truncate">
-              Cofres rellenan en <span className="text-[#fde047] font-bold">{hud.chestRespawnInDays} día(s)</span>.
+            <p data-testid="place-info" className="text-[11px] text-[#b8ae9c] truncate" title={hud.terrainRegion.description}>
+              {hud.locationLabel} · {hud.dangerZone.name} · {hud.terrainRegion.name}
             </p>
           </div>
           <button
             type="button"
-            onClick={onToggleMissions}
-            aria-label="Cerrar misiones"
+            onClick={onToggleArmy}
+            aria-label="Cerrar ejército"
             className="goh-btn-secondary h-8 w-8 rounded-lg flex items-center justify-center cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
@@ -83,6 +81,14 @@ export function ArmyMissionsModal({
                   {hud.weatherName}
                 </span>{' '}
                 ({hud.weatherSummary})
+              </div>
+              <div className="text-[11px] text-[#cbd5e1]" title={hud.factionTagline}>
+                Enemigo:{' '}
+                <span style={{ color: hud.factionAccent }} className="font-semibold">
+                  {hud.factionName}
+                </span>{' '}
+                · Dificultad {DIFFICULTIES[hud.difficulty].name}
+                {hud.warBannerBuffPct > 0 && ` · Estandarte de guerra: +${hud.warBannerBuffPct} % de daño`}
               </div>
             </div>
             <span className="font-mono-num text-[11px] font-bold px-2 py-0.5 rounded bg-[#0e1019] border border-[#c084fc]/35 text-[#e9d5ff]">
@@ -206,66 +212,12 @@ export function ArmyMissionsModal({
                         : 'bg-[#0e131c] border-white/15 text-[#cbd5e1] hover:bg-[#1a2232]'
                     }`}
                   >
-                    [{opt.keyHint}] {opt.label}
+                    [{kl.orders[opt.id]}] {opt.label}
                   </button>
                 );
               })}
             </div>
           </div>
-        </div>
-
-        {/* Progressive Missions List */}
-        <div className="mt-4 space-y-2.5">
-          {hud.missionOfDay && (
-            <p className="text-xs text-[#cbbfa8]">
-              Cada día trae una misión. La batalla empieza cuando la cumplas. Si algo sale mal, puedes repetir el día desde
-              la pausa.
-            </p>
-          )}
-          {hud.missions.map((m) => (
-            <div
-              key={m.id}
-              className={`rounded-lg border p-3.5 ${
-                m.completed
-                  ? 'bg-[#112018] border-[#4ade80]/35'
-                  : m.id === hud.missionOfDay?.id
-                    ? 'bg-[#221a0c] border-[#facc15]/70'
-                    : m.unlocked
-                    ? 'bg-[#12161d] border-[#d6b370]/28'
-                    : 'bg-[#0f1319] border-white/10 opacity-65'
-              }`}
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    {m.completed ? (
-                      <CheckCircle2 className="w-4 h-4 text-[#4ade80] shrink-0" aria-hidden="true" />
-                    ) : !m.unlocked ? (
-                      <Lock className="w-3.5 h-3.5 text-[#94a3b8] shrink-0" aria-hidden="true" />
-                    ) : (
-                      <Flame className="w-4 h-4 text-[#f59e0b] shrink-0" aria-hidden="true" />
-                    )}
-                    <h3 className="text-sm font-bold text-[#fbf5e8]">{m.title}</h3>
-                    {!hud.isInfinite && (
-                      <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-[#2c2413] text-[#fde68a]">
-                        {m.id === hud.missionOfDay?.id ? 'Hoy' : `Día ${m.unlockNight}`}
-                      </span>
-                    )}
-                    <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-[#1d2430] text-[#f0c76e]">
-                      {m.locationLabel}
-                    </span>
-                  </div>
-                  <p className="text-xs text-[#b8ae9c] mt-1">{m.description}</p>
-                  <div className="text-[11px] font-semibold text-[#93c5fd] mt-1.5">{m.progressText}</div>
-                </div>
-
-                <div className="text-right shrink-0 space-y-1">
-                  <div className="font-mono-num text-xs font-bold text-[#fde047]">+{m.rewardGold} Oro</div>
-                  <div className="font-mono-num text-xs font-bold text-[#f59e0b]">+{m.rewardCrowns} Coronas</div>
-                </div>
-              </div>
-            </div>
-          ))}
         </div>
         </div>
       </div>

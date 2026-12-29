@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  buildMissionOfDayInfo,
   canCompleteMission,
   canRepeatDay,
+  isAtMission,
   missionOfDay,
+  missionSteps,
   missionPoint,
   pendingMission,
   sealedChestDay,
@@ -61,9 +62,43 @@ test('La batalla espera a la misión del día; en infinito y con la fortaleza ab
   assert.equal(canCompleteMission(day('emerald', 1), second), false, 'la misión de mañana no se cumple hoy');
   assert.equal(canCompleteMission(day('emerald', 1, [], true), second), true);
   assert.equal(canCompleteMission(day('emerald', 3, [second.id]), second), false, 'no se cobra dos veces');
+});
 
-  assert.equal(buildMissionOfDayInfo(day('emerald', 1), 'falta')?.completed, false);
-  assert.equal(buildMissionOfDayInfo(day('emerald', 1, [first.id]), 'falta')?.completed, true);
+test('Los pasos de la misión se marcan al llegar, vencer a los guardianes y abrir los cofres', () => {
+  const fresh = { completed: false, reached: false, guardiansLeft: 3, chestsOpened: 0, chestsTotal: 1 };
+  const [camp] = getMissions('emerald');
+  const done = (m: typeof camp, p: Partial<typeof fresh>, glide = false) =>
+    missionSteps(m, glide, { ...fresh, ...p }).map((s) => s.done);
+  assert.deepEqual(done(camp, {}), [false, false, false]);
+  assert.deepEqual(done(camp, { reached: true }), [true, false, false]);
+  assert.deepEqual(done(camp, { reached: true, guardiansLeft: 0 }), [true, true, false]);
+  // Una misión cumplida no vuelve a mostrar pasos pendientes aunque los guardianes reaparezcan.
+  assert.deepEqual(done(camp, { completed: true }), [true, true, true]);
+  assert.equal(missionSteps(camp, false, fresh)[1].text, 'Vence a los guardianes (quedan 3)');
+
+  const island = getMissions('crater').find((m) => m.targetKind === 'island_clear')!;
+  assert.match(missionSteps(island, true, fresh)[0].text, /^Planea hacia la Isla/);
+  assert.match(missionSteps(island, false, fresh)[0].text, /^Zarpa hacia la Isla/);
+  assert.equal(missionSteps(island, true, { ...fresh, chestsTotal: 5, chestsOpened: 2 })[2].text, 'Abre los cofres (2 de 5)');
+  // Sin cofres cargados todavía no se da por abierto nada.
+  assert.equal(missionSteps(island, true, { ...fresh, chestsTotal: 0 })[2].done, false);
+});
+
+test('El primer paso reconoce el lugar de cada misión', () => {
+  for (const b of BIOMES_TO_TEST) {
+    const chests = getBiomeMapLayout(b).outerZones.map((z, i) => ({ id: `chest_${i}`, pos: z.chestPos }));
+    for (const m of getMissions(b)) {
+      assert.equal(isAtMission(m, { kind: 'main' }, { x: 0, z: 8 }, chests), false, `${b} ${m.id}: cumplido junto al castillo`);
+      if (m.targetKind === 'chest') {
+        assert.ok(isAtMission(m, { kind: 'main' }, chests.find((c) => c.id === m.targetId)!.pos, chests));
+      } else {
+        const at = (id: string) =>
+          m.targetKind === 'cave_clear' ? { kind: 'cave' as const, caveId: id } : { kind: 'island' as const, islandId: id };
+        assert.equal(isAtMission(m, at(m.targetId), { x: 0, z: 0 }, chests), true);
+        assert.equal(isAtMission(m, at('otra'), { x: 0, z: 0 }, chests), false);
+      }
+    }
+  }
 });
 
 test('El cofre de una misión futura está sellado hasta su día; los demás no', () => {

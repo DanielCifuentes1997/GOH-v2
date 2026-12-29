@@ -1,5 +1,5 @@
 import { getMissions } from './config';
-import type { BiomeId, DayNightPhase, MissionDefinition, MissionOfDayInfo, Vec2 } from './types';
+import type { BiomeId, DayNightPhase, MissionDefinition, MissionStep, Vec2, WorldZoneLocation } from './types';
 
 // Campaña por días: cada día trae una misión y la batalla no empieza hasta cumplirla. El modo infinito no la usa.
 export interface CampaignDay {
@@ -46,16 +46,48 @@ export function missionPoint(mission: MissionDefinition, places: MissionPlaces):
   return at ? { x: at.x, z: at.z } : null;
 }
 
-export function buildMissionOfDayInfo(day: CampaignDay, progressText: string): MissionOfDayInfo | null {
-  const mission = missionOfDay(day);
-  if (!mission) return null;
-  return {
-    id: mission.id,
-    title: mission.title,
-    locationLabel: mission.locationLabel,
-    progressText,
-    completed: day.completed.has(mission.id),
-  };
+// Distancia al cofre desde la que se da por cumplido el paso de llegar al lugar.
+export const MISSION_REACH = 32;
+
+export function isAtMission(
+  mission: MissionDefinition,
+  location: WorldZoneLocation,
+  hero: Vec2,
+  chests: MissionPlaces['chests'],
+): boolean {
+  if (location.kind === 'cave') return location.caveId === mission.targetId;
+  if (location.kind === 'island') return location.islandId === mission.targetId;
+  const chest = chests.find((c) => c.id === mission.targetId);
+  return !!chest && Math.hypot(hero.x - chest.pos.x, hero.z - chest.pos.z) <= MISSION_REACH;
+}
+
+export interface MissionProgress {
+  completed: boolean;
+  reached: boolean;
+  guardiansLeft: number;
+  chestsOpened: number;
+  chestsTotal: number;
+}
+
+// Pasos que ve el jugador: llegar, vencer a los guardianes y abrir lo que protegen.
+export function missionSteps(mission: MissionDefinition, glide: boolean, p: MissionProgress): MissionStep[] {
+  const place = mission.locationLabel.split(' · ').pop();
+  const arrive =
+    mission.targetKind === 'island_clear'
+      ? `${glide ? 'Planea' : 'Zarpa'} hacia la ${place}`
+      : mission.targetKind === 'cave_clear'
+        ? `Entra a la cueva (${place})`
+        : `Ve a ${mission.locationLabel}`;
+  const opened = p.completed || (p.chestsTotal > 0 && p.chestsOpened >= p.chestsTotal);
+  const beaten = p.completed || p.guardiansLeft === 0;
+  return [
+    { text: arrive, done: p.completed || p.reached },
+    { text: beaten ? 'Vence a los guardianes' : `Vence a los guardianes (quedan ${p.guardiansLeft})`, done: beaten },
+    {
+      text: p.chestsTotal > 1 ? `Abre los cofres (${p.completed ? p.chestsTotal : p.chestsOpened} de ${p.chestsTotal})` : 'Abre el cofre',
+      done: opened,
+    },
+  ];
 }
 
 // Al amanecer las coronas ya se cobraron y con el castillo enemigo caído ya se ganó: ahí no se repite.

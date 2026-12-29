@@ -1,22 +1,22 @@
 import { type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, useRef, useState } from 'react';
 import {
+  Anvil,
   Bell,
-  Castle,
   Check,
-  Hammer,
   Hand,
   Lock,
-  ScrollText,
   Sparkles,
   Sword,
   Swords,
   Target,
+  Users,
   Wind,
   X,
   Zap,
 } from 'lucide-react';
 import { WEAPONS, WEAPON_ORDER } from '../game/config';
 import { computeJoystickVector } from '../game/rules';
+import { BuildButton } from './hud/BuildButton';
 import type { HudSnapshot, SaveData, WeaponId } from '../game/types';
 
 interface TouchControlsProps {
@@ -32,8 +32,9 @@ interface TouchControlsProps {
   onTogglePlacementMode: () => void;
   onWallButton: () => void;
   onSelectWeapon: (id: WeaponId) => void;
-  onToggleMissions: () => void;
-  onStartNight: () => void;
+  onToggleArmy: () => void;
+  onOpenArmory: () => void;
+  onOpenBattleMenu: () => void;
   onOpenAssaultMenu: () => void;
 }
 
@@ -52,8 +53,9 @@ export function TouchControls({
   onTogglePlacementMode,
   onWallButton,
   onSelectWeapon,
-  onToggleMissions,
-  onStartNight,
+  onToggleArmy,
+  onOpenArmory,
+  onOpenBattleMenu,
   onOpenAssaultMenu,
 }: TouchControlsProps) {
   const padRef = useRef<HTMLDivElement | null>(null);
@@ -209,54 +211,33 @@ export function TouchControls({
           })}
         </div>
 
-        {hud.phase === 'day' && hud.locationKind === 'main' && (
-          <button
-            type="button"
-            onClick={onTogglePlacementMode}
-            aria-label="Colocar cimiento"
-            className={`h-9 rounded-lg px-2.5 text-[11px] font-bold flex items-center gap-1 border ${
-              hud.placingFoundation
-                ? 'bg-[#065f46] text-[#d1fae5] border-[#34d399]'
-                : 'bg-[#151c26]/92 text-[#fde68a] border-[#d6b370]/35'
-            }`}
-          >
-            <Hammer className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{hud.foundationCost}g</span>
-          </button>
-        )}
-
-        {hud.phase === 'day' && hud.locationKind === 'main' && (
-          <button
-            type="button"
-            data-testid="touch-wall-mode-btn"
-            onClick={onWallButton}
-            aria-label={hud.wall.exists ? 'Abrir el menú de la muralla' : 'Construir la muralla'}
-            className={`h-9 rounded-lg px-2.5 text-[11px] font-bold flex items-center gap-1 border ${
-              hud.wallDraft || hud.wall.menuOpen
-                ? 'bg-[#065f46] text-[#d1fae5] border-[#34d399]'
-                : 'bg-[#151c26]/92 text-[#fde68a] border-[#d6b370]/35'
-            }`}
-          >
-            <Castle className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Muralla</span>
-          </button>
-        )}
+        <BuildButton hud={hud} touchMode onTogglePlacementMode={onTogglePlacementMode} onWallButton={onWallButton} />
 
         <button
           type="button"
-          onClick={onToggleMissions}
-          aria-label="Abrir Ejército y Misiones"
+          onClick={onToggleArmy}
+          aria-label="Abrir Ejército"
           className="h-9 rounded-lg bg-[#151c26]/92 border border-white/15 px-2.5 text-[11px] font-bold text-[#93c5fd] flex items-center gap-1"
         >
-          <ScrollText className="w-3.5 h-3.5" aria-hidden="true" />
+          <Users className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Ejército</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenArmory}
+          aria-label="Abrir Armería"
+          className="h-9 rounded-lg bg-[#151c26]/92 border border-[#d6b370]/35 px-2.5 text-[11px] font-bold text-[#fde68a] flex items-center gap-1"
+        >
+          <Anvil className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Armería</span>
         </button>
 
         {hud.phase === 'day' && hud.locationKind === 'main' && (
           <button
             type="button"
-            onClick={onStartNight}
-            aria-label={missionPending ? 'Batalla: primero cumple la misión de hoy' : 'Iniciar la Batalla'}
+            onClick={onOpenBattleMenu}
+            aria-label={missionPending ? 'Batalla: falta la misión de hoy' : 'Preparar la batalla'}
             className={`h-9 rounded-lg px-2.5 text-[11px] font-extrabold flex items-center gap-1 ${
               missionPending ? 'goh-btn-secondary opacity-70' : 'goh-btn-primary'
             }`}

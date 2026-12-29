@@ -14,6 +14,7 @@ import { LandscapeHintBanner, OfflineIndicator } from './components/MobileStatus
 import { CommanderModal, DawnEventModal, LordLevelUpModal } from './components/Phase4Modals';
 import { TitleScreen } from './components/TitleScreen';
 import { TouchControls } from './components/TouchControls';
+import { downloadSave } from './components/downloadSave';
 import { DEFAULT_SAVE_DATA } from './game/config';
 import type { ViewArea } from './game/CameraRig';
 import { GameEngine } from './game/GameEngine';
@@ -51,7 +52,7 @@ export default function App() {
   const [showLordLevelUp, setShowLordLevelUp] = useState(false);
   const [showControls, setShowControls] = useState(false);
   const [showCodex, setShowCodex] = useState(false);
-  const [missionsOpen, setMissionsOpen] = useState(false);
+  const [panel, setPanel] = useState<'army' | 'missions' | null>(null);
   const [showIntro, setShowIntro] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     const params = new URLSearchParams(window.location.search);
@@ -140,7 +141,7 @@ export default function App() {
 
   const openMap = useCallback(() => {
     const snapshot = engineRef.current?.openFullMap() ?? null;
-    if (snapshot) setMissionsOpen(false);
+    if (snapshot) setPanel(null);
     setFullMap(snapshot);
   }, []);
 
@@ -155,13 +156,23 @@ export default function App() {
   // Pause simulation while any modal or Dawn Event is open mid-run
   const hasDawnEvent = Boolean(hud?.activeDawnEvent);
   const assaultMenuOpen = Boolean(hud?.assault?.menuOpen);
+  const battleMenuOpen = Boolean(hud?.battleMenuOpen);
   useEffect(() => {
     engineRef.current?.setModalPaused(
-      showArmory || missionsOpen || showControls || showCodex || showCommanders || showLordLevelUp || hasDawnEvent || assaultMenuOpen || fullMap !== null,
+      showArmory ||
+        panel !== null ||
+        showControls ||
+        showCodex ||
+        showCommanders ||
+        showLordLevelUp ||
+        hasDawnEvent ||
+        assaultMenuOpen ||
+        battleMenuOpen ||
+        fullMap !== null,
     );
-  }, [showArmory, missionsOpen, showControls, showCodex, showCommanders, showLordLevelUp, hasDawnEvent, assaultMenuOpen, fullMap]);
+  }, [showArmory, panel, showControls, showCodex, showCommanders, showLordLevelUp, hasDawnEvent, assaultMenuOpen, battleMenuOpen, fullMap]);
 
-  // Tab (WASD) or KeyZ (Classic) toggles Missions & Army; KeyG toggles Quick Guide Codex; KeyT toggles Armory; KeyL opens Lord Level-Up; Escape closes overlays
+  // Tab o Z: ejército; O: misiones; G: guía; T: armería; L: mejora del Señor; Escape cierra lo abierto.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat) return;
@@ -176,11 +187,20 @@ export default function App() {
         return;
       }
       const scheme = save.settings.controlScheme ?? 'wasd';
+      // Con la ventana de batalla abierta, la misma tecla de batalla o Enter la empiezan.
+      if (battleMenuOpen) {
+        if (e.code === 'Escape') engineRef.current?.setBattleMenuOpen(false);
+        else if (e.code === (scheme === 'wasd' ? 'KeyN' : 'KeyK') || e.code === 'Enter') {
+          e.preventDefault();
+          engineRef.current?.triggerStartNight();
+        }
+        return;
+      }
       const isArmyToggle = scheme === 'wasd' ? e.code === 'Tab' : e.code === 'KeyZ';
       if (e.code === 'KeyG' && !hasDawnEvent && (hud?.screen === 'playing' || hud?.screen === 'paused' || hud?.screen === 'title' || !hud)) {
         e.preventDefault();
         engineRef.current?.selectFoundation(null);
-        setMissionsOpen(false);
+        setPanel(null);
         setShowArmory(false);
         setShowControls(false);
         setShowLordLevelUp(false);
@@ -189,7 +209,12 @@ export default function App() {
         e.preventDefault();
         engineRef.current?.selectFoundation(null);
         setShowLordLevelUp(false);
-        setMissionsOpen((prev) => !prev);
+        setPanel((prev) => (prev === 'army' ? null : 'army'));
+      } else if (e.code === 'KeyO' && hud?.screen === 'playing' && !showArmory && !showControls && !showCodex && !hasDawnEvent) {
+        e.preventDefault();
+        engineRef.current?.selectFoundation(null);
+        setShowLordLevelUp(false);
+        setPanel((prev) => (prev === 'missions' ? null : 'missions'));
       } else if (
         e.code === 'KeyL' &&
         hud?.screen === 'playing' &&
@@ -198,7 +223,7 @@ export default function App() {
       ) {
         e.preventDefault();
         engineRef.current?.selectFoundation(null);
-        setMissionsOpen(false);
+        setPanel(null);
         setShowArmory(false);
         setShowControls(false);
         setShowCodex(false);
@@ -210,7 +235,7 @@ export default function App() {
       ) {
         e.preventDefault();
         engineRef.current?.selectFoundation(null);
-        setMissionsOpen(false);
+        setPanel(null);
         setShowControls(false);
         setShowCodex(false);
         setShowLordLevelUp(false);
@@ -222,14 +247,24 @@ export default function App() {
         else if (showLordLevelUp) setShowLordLevelUp(false);
         else if (showCommanders) setShowCommanders(false);
         else if (showArmory) setShowArmory(false);
-        else if (missionsOpen) setMissionsOpen(false);
+        else if (panel) setPanel(null);
         else if (showBiomes) setShowBiomes(false);
         else if (hud?.boatMenuOpen) engineRef.current?.closeBoatMenu();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [hud, save.settings.controlScheme, missionsOpen, showArmory, showControls, showCodex, showBiomes, showCommanders, showLordLevelUp, hasDawnEvent, showIntro, dismissIntro, assaultMenuOpen, fullMap, closeMap]);
+  }, [hud, save.settings.controlScheme, panel, showArmory, showControls, showCodex, showBiomes, showCommanders, showLordLevelUp, hasDawnEvent, showIntro, dismissIntro, assaultMenuOpen, battleMenuOpen, fullMap, closeMap]);
+
+  const handleContinue = () => {
+    setShowBiomes(false);
+    setShowCommanders(false);
+    setShowArmory(false);
+    setShowControls(false);
+    setShowCodex(false);
+    setPanel(null);
+    engineRef.current?.continueSavedRun();
+  };
 
   const handleStartBiome = (biomeId: BiomeId, isInfinite: boolean) => {
     setShowBiomes(false);
@@ -238,7 +273,7 @@ export default function App() {
     setShowArmory(false);
     setShowControls(false);
     setShowCodex(false);
-    setMissionsOpen(false);
+    setPanel(null);
     engineRef.current?.startGame(biomeId, isInfinite);
   };
 
@@ -286,15 +321,7 @@ export default function App() {
           savedRunSummary={hud?.savedRunSummary ?? null}
           muted={hud?.muted ?? save.settings.muted}
           musicMuted={hud?.musicMuted ?? false}
-          onContinueRun={() => {
-            setShowBiomes(false);
-            setShowCommanders(false);
-            setShowArmory(false);
-            setShowControls(false);
-            setShowCodex(false);
-            setMissionsOpen(false);
-            engineRef.current?.continueSavedRun();
-          }}
+          onContinueRun={handleContinue}
           onQuickPlay={() => handleStartBiome('emerald', false)}
           onOpenCommanders={() => setShowCommanders(true)}
           onOpenBiomes={() => setShowBiomes(true)}
@@ -316,15 +343,23 @@ export default function App() {
           save={save}
           minimap={minimap}
           floatingNumbers={floatingNumbers}
-          missionsOpen={missionsOpen}
+          armyOpen={panel === 'army'}
           touchMode={touchMode}
-          onToggleMissions={() => {
+          missionsOpen={panel === 'missions'}
+          onOpenMissions={() => {
+            engineRef.current?.selectFoundation(null);
             setShowArmory(false);
             setShowCodex(false);
-            setMissionsOpen((p) => !p);
+            setPanel('missions');
+          }}
+          onCloseMissions={() => setPanel(null)}
+          onToggleArmy={() => {
+            setShowArmory(false);
+            setShowCodex(false);
+            setPanel((prev) => (prev === 'army' ? null : 'army'));
           }}
           onOpenArmory={() => {
-            setMissionsOpen(false);
+            setPanel(null);
             setShowCodex(false);
             setShowArmory(true);
           }}
@@ -352,8 +387,10 @@ export default function App() {
           onSailTo={(destId) => engineRef.current?.sailToDestination(destId)}
           onCloseBoatMenu={() => engineRef.current?.closeBoatMenu()}
           onStartNight={() => engineRef.current?.triggerStartNight()}
+          onOpenBattleMenu={() => engineRef.current?.setBattleMenuOpen(true)}
+          onCloseBattleMenu={() => engineRef.current?.setBattleMenuOpen(false)}
           onOpenAssaultMenu={() => {
-            setMissionsOpen(false);
+            setPanel(null);
             engineRef.current?.setAssaultMenuOpen(true);
           }}
           onCloseAssaultMenu={() => engineRef.current?.setAssaultMenuOpen(false)}
@@ -367,19 +404,16 @@ export default function App() {
           onConfirmPlacement={() => engineRef.current?.confirmPlacementFromHud()}
           onOpenLordLevelUp={() => {
             engineRef.current?.selectFoundation(null);
-            setMissionsOpen(false);
+            setPanel(null);
             setShowArmory(false);
             setShowCodex(false);
             setShowLordLevelUp(true);
           }}
           onToggleSpeed={() => engineRef.current?.toggleSpeed()}
-          onToggleAutoAttack={() => engineRef.current?.toggleAutoAttack()}
           onTogglePause={() => engineRef.current?.togglePause()}
-          onToggleMute={() => engineRef.current?.toggleMute()}
-          onToggleMusic={() => engineRef.current?.toggleMusic()}
           onOpenCodex={() => {
             engineRef.current?.selectFoundation(null);
-            setMissionsOpen(false);
+            setPanel(null);
             setShowArmory(false);
             setShowCodex(true);
           }}
@@ -404,7 +438,8 @@ export default function App() {
         !hud.boatMenuOpen &&
         !hud.assault?.menuOpen &&
         !hud.selectedFoundation &&
-        !missionsOpen &&
+        !panel &&
+        !battleMenuOpen &&
         !showArmory &&
         !showCodex &&
         !showControls &&
@@ -423,12 +458,16 @@ export default function App() {
             onTogglePlacementMode={() => engineRef.current?.togglePlacementMode()}
             onWallButton={() => engineRef.current?.pressWallButton()}
             onSelectWeapon={(wId) => engineRef.current?.selectWeapon(wId)}
-            onToggleMissions={() => {
+            onToggleArmy={() => {
               setShowArmory(false);
               setShowCodex(false);
-              setMissionsOpen((p) => !p);
+              setPanel((prev) => (prev === 'army' ? null : 'army'));
             }}
-            onStartNight={() => engineRef.current?.triggerStartNight()}
+            onOpenArmory={() => {
+              setPanel(null);
+              setShowArmory(true);
+            }}
+            onOpenBattleMenu={() => engineRef.current?.setBattleMenuOpen(true)}
             onOpenAssaultMenu={() => engineRef.current?.setAssaultMenuOpen(true)}
           />
         )}
@@ -439,6 +478,17 @@ export default function App() {
           biomeName={hud.biomeName}
           night={hud.night}
           pendingCrowns={hud.pendingCrowns}
+          saveFailed={hud.saveFailed}
+          onDownloadSave={() => {
+            const file = engineRef.current?.exportSave();
+            if (file) downloadSave(file);
+          }}
+          muted={hud.muted}
+          musicMuted={hud.musicMuted}
+          autoAttack={hud.autoAttack}
+          onToggleMute={() => engineRef.current?.toggleMute()}
+          onToggleMusic={() => engineRef.current?.toggleMusic()}
+          onToggleAutoAttack={() => engineRef.current?.toggleAutoAttack()}
           touchMode={touchMode}
           onToggleTouchMode={() => {
             manualTouchOverrideRef.current = true;
@@ -453,7 +503,7 @@ export default function App() {
           onRepeatDay={hud.canRepeatDay ? () => engineRef.current?.retryCurrentDay() : undefined}
           onOpenControls={() => setShowControls(true)}
           onReturnTitle={() => {
-            setMissionsOpen(false);
+            setPanel(null);
             engineRef.current?.returnToTitle();
           }}
         />
@@ -468,7 +518,7 @@ export default function App() {
           onNextBiome={(nextId) => handleStartBiome(nextId, false)}
           onOpenArmory={() => setShowArmory(true)}
           onReturnTitle={() => {
-            setMissionsOpen(false);
+            setPanel(null);
             engineRef.current?.returnToTitle();
           }}
         />
@@ -531,6 +581,7 @@ export default function App() {
         <CodexModal
           ownedRelics={hud?.relics ?? []}
           activeCommanderId={save.settings.commanderId}
+          controlScheme={save.settings.controlScheme ?? 'wasd'}
           onClose={() => setShowCodex(false)}
         />
       )}

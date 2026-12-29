@@ -13,9 +13,9 @@ import { CameraRig, getResponsiveFov, type ViewArea } from './CameraRig';
 import { CombatAndFX } from './CombatAndFX';
 import { castCommanderSkill } from './CommanderSkills';
 import {
-  buildMissionOfDayInfo,
   canCompleteMission,
   canRepeatDay,
+  isAtMission,
   missionOfDay,
   missionPoint,
   pendingMission,
@@ -267,9 +267,12 @@ export class GameEngine {
   private archers!: FortressArchers;
   private archerWarningTimer = 0;
   private assaultMenuOpen = false;
+  private battleMenuOpen = false;
   private finalBattle: FinalBattleState | null = null;
   private boatMenuOpen = false;
   private completedMissionIds = new Set<string>();
+  // Misiones a cuyo lugar ya llegó el héroe; solo sirve para marcar el primer paso.
+  private reachedMissionIds = new Set<string>();
   private dayCheckpoint: SavedActiveRun | null = null;
   private chestRespawnCycle = 0;
   private lakeAmbushTriggeredCycle = -1;
@@ -513,6 +516,7 @@ export class GameEngine {
     this.isInfinite = isInfinite;
     this.finalBattle = null;
     this.assaultMenuOpen = false;
+    this.battleMenuOpen = false;
     const save = this.saveManager.getData();
     this.difficulty = save.settings.difficulty;
 
@@ -580,6 +584,7 @@ export class GameEngine {
     this.cameraRig.endOverview();
     this.cameraRig.setViewArea(null);
     this.completedMissionIds.clear();
+    this.reachedMissionIds.clear();
     this.dayCheckpoint = null;
     this.chestRespawnCycle = 0;
     this.lakeAmbushTriggeredCycle = -1;
@@ -737,6 +742,7 @@ export class GameEngine {
     this.gold = saved.gold;
     this.chestRespawnCycle = saved.chestRespawnCycle;
     this.completedMissionIds = new Set(saved.completedMissionIds);
+    this.reachedMissionIds.clear();
     this.world.syncChestsToCheckpoint(new Set(saved.openedChestIds), saved.chestRespawnCycle);
     this.world.restoreResourceNodes(saved.nodeHits);
     this.enemies.restoreGuardians(this.world.layout, saved.chestRespawnCycle, saved.deadGuardians ?? [], 'main');
@@ -853,13 +859,13 @@ export class GameEngine {
     const nights = BIOMES[this.biomeId].nights;
     let extraHint = `${faction.name} acecha · Cimientos [${kl.foundation}] · Interactuar [${kl.interact}] · Ejército [${kl.army}]`;
     if (mission) {
-      const news =
+      // La misión ya se ve en su tarjeta; el aviso solo cuenta lo que cambió hoy.
+      extraHint =
         nightNum === nights - 1
-          ? ` · Mañana podrás atacar la ${this.world.layout.fortress?.name ?? 'fortaleza'}`
+          ? `Mañana podrás atacar la ${this.world.layout.fortress?.name ?? 'fortaleza'}`
           : chestCycleRefilled
-            ? ' · Hay cofres nuevos con más botín y guardianes más duros'
+            ? 'Hay cofres nuevos con más botín y guardianes más duros'
             : '';
-      extraHint = `Misión de hoy: ${mission.title} (${mission.locationLabel})${news}`;
     } else if (chestCycleRefilled) {
       extraHint = `¡NUEVOS COFRES NV.${this.chestRespawnCycle + 1} con más botín y guardianes más duros en todo el mundo!`;
     } else if (this.currentWave.adaptation) {
@@ -881,6 +887,7 @@ export class GameEngine {
       extraHint = 'La batalla final se acerca: organiza tu ejército y deja en la muralla a quienes van a defender';
     }
 
+    if (!extraHint && !this.currentWave.isBossNight) return;
     this.showBanner(
       this.currentWave.isBossNight
         ? `DÍA ${nightNum} — ¡HOY ATACA EL JEFE DE 3 FASES: ${BIOMES[this.biomeId].bossName.toUpperCase()}!`
@@ -906,6 +913,7 @@ export class GameEngine {
     this.modalPaused = false;
     this.sailing = null;
     this.boatMenuOpen = false;
+    this.battleMenuOpen = false;
     this.placingFoundation = false;
     this.placementGhost.group.visible = false;
     this.selectedFoundationId = null;
@@ -1414,6 +1422,25 @@ export class GameEngine {
     this.emitMinimap();
   }
 
+  // Ventana previa a la batalla: qué enemigos vienen y si ya se puede empezar.
+  public setBattleMenuOpen(open: boolean): void {
+    if (open) {
+      if (this.screen !== 'playing' || this.phase !== 'day' || this.sailing || !this.currentWave) return;
+      if (this.location.kind !== 'main') {
+        const kl = getControlKeyLabels(this.getControlScheme());
+        this.showBanner(`Vuelve a la Isla Principal antes de iniciar la Batalla [${kl.night}]`, 2.8);
+        this.emitHud();
+        return;
+      }
+      this.cancelWallMode();
+      this.setTurretPlacing(false);
+      this.cancelPlacement();
+      this.selectedFoundationId = null;
+    }
+    this.battleMenuOpen = open;
+    this.emitHud();
+  }
+
   public triggerStartNight(): void {
     if (this.screen !== 'playing' || this.phase !== 'day' || !this.currentWave) return;
     if (this.sailing) return;
@@ -1453,6 +1480,7 @@ export class GameEngine {
     this.placingFoundation = false;
     this.boatMenuOpen = false;
     this.assaultMenuOpen = false;
+    this.battleMenuOpen = false;
     this.placementGhost.group.visible = false;
     this.world.setActiveWarningPortals(new Set(), false);
   }
@@ -2807,7 +2835,20 @@ export class GameEngine {
   }
 
   private buildMissionSnapshot(): MissionProgressItem[] {
-    return buildMissionSnapshot(this.biomeId, this.completedMissionIds, this.night, this.world, this.enemies);
+    for (const m of getMissions(this.biomeId)) {
+      if (this.night >= m.unlockNight && isAtMission(m, this.location, this.hero.pos, this.world.chests)) {
+        this.reachedMissionIds.add(m.id);
+      }
+    }
+    return buildMissionSnapshot(
+      this.biomeId,
+      this.completedMissionIds,
+      this.night,
+      this.reachedMissionIds,
+      !!this.world.layout.glide,
+      this.world,
+      this.enemies,
+    );
   }
 
   private buildBoatOptions(): BoatTravelOption[] {
@@ -3559,10 +3600,8 @@ export class GameEngine {
       dangerZone,
       soloDangerWarning,
       missions,
-      missionOfDay: buildMissionOfDayInfo(
-        this.campaignDay(),
-        missions.find((m) => m.id === today?.id)?.progressText ?? '',
-      ),
+      missionOfDay: missions.find((m) => m.id === today?.id) ?? null,
+      battleMenuOpen: this.battleMenuOpen,
       canRepeatDay: this.canRepeatDay(),
       chestRespawnInDays: getDaysUntilNextChestRespawn(this.night),
       commanderId: this.commanderId,
@@ -3677,6 +3716,8 @@ export class GameEngine {
       this.cancelPlacement();
     } else if (this.assaultMenuOpen) {
       this.setAssaultMenuOpen(false);
+    } else if (this.battleMenuOpen) {
+      this.setBattleMenuOpen(false);
     } else if (this.boatMenuOpen) {
       this.boatMenuOpen = false;
       this.emitHud();
@@ -3711,7 +3752,7 @@ export class GameEngine {
         this.togglePlacementMode();
         break;
       case 'startNight':
-        this.triggerStartNight();
+        this.setBattleMenuOpen(true);
         break;
       case 'squadOrder':
         this.setSquadOrder(action.order);

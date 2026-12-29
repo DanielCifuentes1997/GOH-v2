@@ -3,6 +3,7 @@ import {
   BookOpen,
   Compass,
   Crown,
+  Download,
   Home,
   Keyboard,
   Moon,
@@ -183,7 +184,8 @@ export function ControlsModal({ controlScheme, onChangeControlScheme, onClose }:
           ['E / Clic en Botón', 'Interactuar: Castillo, construir, cofres, cuevas, barco o confirmar'],
           ['B -> Clic Izq. / E', 'Activar/Cancelar cimiento y colocarlo con Clic Izquierdo o E'],
           ['Z · X · C · V (o Clic)', 'Órdenes de Escolta: Seguir [Z] · Cargar [X] · Mantener [C] · Retirada [V]'],
-          ['Tab', 'Abrir Misiones, Reliquias (6 ranuras) y tu Ejército de Escolta'],
+          ['Tab', 'Abrir tu Ejército: escolta, comandante, reliquias y estado del reino'],
+          ['O', 'Ver las misiones y los pasos de la de hoy'],
           ['G', 'Abrir Guía Rápida / Códice (triángulo táctico, tropas y terreno)'],
           ['L · T · N', 'Subir Nivel Señor [L] · Armería [T] · Iniciar Batalla [N]'],
           ['1 · 2 · 3', 'Cambiar arma (Espada, Arco, Báculo)'],
@@ -198,7 +200,7 @@ export function ControlsModal({ controlScheme, onChangeControlScheme, onClose }:
           ['Q -> Flechas -> W / Clic', 'Activar/Cancelar cimiento y colocarlo con W o Clic Izquierdo'],
           ['C / Clic en Botón', 'Mejorar Castillo, construir, abrir cofres, entrar a cuevas o barco'],
           ['E · X · H · J (o Clic)', 'Órdenes de Escolta: Seguir [E] · Cargar [X] · Mantener [H] · Retirada [J]'],
-          ['Z · G · L · T · K', 'Ejército [Z] · Guía [G] · Señor [L] · Armería [T] · Batalla [K]'],
+          ['Z · O · G · L · T · K', 'Ejército [Z] · Misiones [O] · Guía [G] · Señor [L] · Armería [T] · Batalla [K]'],
           ['1 · 2 · 3', 'Cambiar arma (Espada, Arco, Báculo)'],
           ['R / Arrastrar Der. / Rueda', 'Rotar cámara táctica y hacer zoom'],
           ['P / Escape · V', 'Pausar / Cancelar · V Silenciar audio'],
@@ -318,6 +320,14 @@ interface PauseModalProps {
   biomeName: string;
   night: number;
   pendingCrowns?: number;
+  saveFailed: boolean;
+  onDownloadSave: () => void;
+  muted: boolean;
+  musicMuted: boolean;
+  autoAttack: boolean;
+  onToggleMute: () => void;
+  onToggleMusic: () => void;
+  onToggleAutoAttack: () => void;
   touchMode?: boolean;
   onToggleTouchMode?: () => void;
   controlScheme?: ControlScheme;
@@ -332,10 +342,33 @@ interface PauseModalProps {
   onReturnTitle: () => void;
 }
 
+function PauseSwitch({ label, on, onClick, testId }: { label: string; on: boolean; onClick: () => void; testId: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      data-testid={testId}
+      onClick={onClick}
+      className="rounded-lg bg-[#0f141c] hover:bg-[#1a212b] border border-white/10 px-2 py-1.5 text-[11px] text-[#d6cbb8] cursor-pointer"
+    >
+      {label}: <span className={`font-bold ${on ? 'text-[#86efac]' : 'text-[#94a3b8]'}`}>{on ? 'Sí' : 'No'}</span>
+    </button>
+  );
+}
+
 export function PauseModal({
   biomeName,
   night,
   pendingCrowns = 0,
+  saveFailed,
+  onDownloadSave,
+  muted,
+  musicMuted,
+  autoAttack,
+  onToggleMute,
+  onToggleMusic,
+  onToggleAutoAttack,
   touchMode = false,
   onToggleTouchMode,
   controlScheme = 'wasd',
@@ -370,8 +403,8 @@ export function PauseModal({
               Partida en Pausa
             </h2>
           </div>
-          <span className="rounded bg-[#064e3b]/80 border border-[#34d399]/35 px-2 py-0.5 text-[10px] font-semibold text-[#86efac] shrink-0">
-            Guardado auto.
+          <span className={`text-[11px] font-semibold shrink-0 ${saveFailed ? 'text-[#fca5a5]' : 'text-[#86efac]'}`}>
+            {saveFailed ? 'No se pudo guardar' : 'Partida guardada'}
           </span>
         </div>
 
@@ -380,6 +413,12 @@ export function PauseModal({
           {pendingCrowns > 0 && (
             <p className="rounded-md bg-[#2a1f0e] border border-[#f59e0b]/35 px-2.5 py-1.5 text-[11px] text-[#fde68a] text-center">
               +{pendingCrowns} coronas provisionales: gana la batalla para depositarlas.
+            </p>
+          )}
+
+          {saveFailed && (
+            <p role="alert" className="rounded-md bg-[#3a1512] px-2.5 py-1.5 text-xs text-[#fecaca]">
+              Este navegador no dejó guardar la partida. Descárgala para no perderla.
             </p>
           )}
 
@@ -495,6 +534,22 @@ export function PauseModal({
               <Home className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span className="truncate">Menú Principal</span>
             </button>
+          </div>
+
+          <button
+            type="button"
+            data-testid="pause-download-btn"
+            onClick={onDownloadSave}
+            className="goh-btn-secondary w-full rounded-lg px-3 py-2 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5 text-[#6ee7b7] shrink-0" aria-hidden="true" />
+            <span>Descargar la partida en un archivo</span>
+          </button>
+
+          <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+            <PauseSwitch label="Sonido" on={!muted} onClick={onToggleMute} testId="pause-sound-btn" />
+            <PauseSwitch label="Música" on={!musicMuted} onClick={onToggleMusic} testId="toggle-music-btn" />
+            <PauseSwitch label="Ataque automático" on={autoAttack} onClick={onToggleAutoAttack} testId="pause-auto-attack-btn" />
           </div>
 
           <PWAInstallButton variant="menu" />
