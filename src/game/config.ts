@@ -1407,6 +1407,11 @@ export const MINERAL_GOLD_MULT = 0.35;
 // La marcha de ataque va al doble de rápido mientras está cerca de la fortaleza (o bajando el volcán).
 export const FAST_MARCH_SPEED_MULT = 2;
 
+// Segundos que tarda el héroe en volver al castillo si cae explorando y si cae en plena batalla.
+export const HERO_RESPAWN = { exploring: 5.5, battle: 12 };
+// Mientras se recupera de un golpe, los demás enemigos le pegan con esta parte de su daño.
+export const HERO_CROWD_DAMAGE = 0.6;
+
 // Anillos de peligro medidos desde el castillo; cada mapa propio trae los suyos.
 export function getDangerRings(biomeId: BiomeId): DangerRingRadii {
   return getWorldShape(biomeId)?.rings ?? DANGER_RING_RADII;

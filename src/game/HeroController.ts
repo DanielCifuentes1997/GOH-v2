@@ -9,7 +9,7 @@ import { gapToBox } from './FinalBattle';
 import type { AudioManager } from './AudioManager';
 import type { CombatAndFX } from './CombatAndFX';
 import { CLOSE_VIEW } from './CameraRig';
-import { WEAPONS } from './config';
+import { HERO_CROWD_DAMAGE, HERO_RESPAWN, WEAPONS } from './config';
 import type { ActiveEnemy, EnemyManager } from './EnemyManager';
 import { getLoadedHeroModel, HeroAnimatedBody, type GltfHeroAsset } from './HeroGltfBody';
 import { createHeroModel, type HeroModelRig } from './ProceduralModels';
@@ -97,6 +97,9 @@ export class HeroController {
   public dashCooldown = 0;
   public dashActiveTimer = 0;
   public invulnTimer = 0;
+  public respawnDelay = HERO_RESPAWN.exploring;
+  // Después de un golpe los siguientes duelen menos, pero duelen: rodeado se pierde vida mucho más rápido.
+  private staggerTimer = 0;
   public damageMultiplier = 1;
   public extraMaxHp = 0;
   public extraRegen = 0;
@@ -239,8 +242,10 @@ export class HeroController {
     onDowned?: () => void,
   ): void {
     if (!this.isAlive() || this.invulnTimer > 0) return;
+    const crowded = this.staggerTimer > 0;
+    if (crowded) amount = Math.max(1, Math.round(amount * HERO_CROWD_DAMAGE));
+    else this.staggerTimer = 0.25;
     this.hp = Math.max(0, this.hp - amount);
-    this.invulnTimer = 0.25;
     combat.addShake(0.2);
     audio.playHitImpact(false);
     combat.emitFloatingText(
@@ -253,13 +258,13 @@ export class HeroController {
     );
 
     if (this.hp <= 0) {
-      this.respawnTimer = 5.5;
+      this.respawnTimer = this.respawnDelay;
       // Con modelo animado se ve caer; el procedural desaparece como antes.
       if (this.body) this.body.playDeath();
       else this.rig.bodyPivot.visible = false;
       combat.spawnBurst(this.pos.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xef4444, 22, 8, 1.1, 0.65);
       onDowned?.();
-    } else {
+    } else if (!crowded) {
       this.body?.triggerHit();
     }
   }
@@ -333,6 +338,7 @@ export class HeroController {
     this.specialCooldown = Math.max(0, this.specialCooldown - dt);
     this.dashCooldown = Math.max(0, this.dashCooldown - dt);
     this.invulnTimer = Math.max(0, this.invulnTimer - dt);
+    this.staggerTimer = Math.max(0, this.staggerTimer - dt);
     this.swingAnimTimer = Math.max(0, this.swingAnimTimer - dt);
     this.spinAnimTimer = Math.max(0, this.spinAnimTimer - dt);
     this.body?.update(dt, this.rig.root.rotation.y);

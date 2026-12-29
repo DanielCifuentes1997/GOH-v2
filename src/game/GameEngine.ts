@@ -26,7 +26,7 @@ import {
   sealedChestDay,
   type CampaignDay,
 } from './Campaign';
-import { BIOMES, BUILDINGS, DIFFICULTIES, FACTIONS, getMissions, WEAPONS } from './config';
+import { BIOMES, BUILDINGS, DIFFICULTIES, FACTIONS, getMissions, HERO_RESPAWN, WEAPONS } from './config';
 import { EnemyManager, type ActiveEnemy } from './EnemyManager';
 import { loadHeroModel } from './HeroGltfBody';
 import { HeroController } from './HeroController';
@@ -3218,6 +3218,7 @@ export class GameEngine {
     if (this.smithy) animateSmithy(this.smithy.model, this.elapsed, this.nightBlend);
 
     this.syncMouseLook();
+    this.hero.respawnDelay = this.phase === 'night' ? HERO_RESPAWN.battle : HERO_RESPAWN.exploring;
 
     if (this.screen === 'title') {
       this.world.update(realDt, this.elapsed, this.nightBlend, false);
