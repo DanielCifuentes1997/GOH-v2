@@ -432,12 +432,6 @@ export function buildMinimapSnapshot(ctx: MinimapContext): MinimapSnapshot {
     entities.push({ x: e.pos.x, z: e.pos.z, kind: e.isBoss ? 'boss' : 'enemy' });
   }
 
-  const activePaths =
-    location.kind === 'main'
-      ? world.portals
-          .filter((p) => p.pathGroup.visible)
-          .map((p) => (shaped ? [{ x: p.pos.x, z: p.pos.z }, ...p.waypoints] : p.waypoints))
-      : [];
   const rings = getDangerRings(ctx.biomeId);
 
   return {
@@ -449,7 +443,6 @@ export function buildMinimapSnapshot(ctx: MinimapContext): MinimapSnapshot {
     biomeId: ctx.biomeId,
     heroYaw: ctx.heroYaw,
     entities,
-    activePaths,
     dangerRings:
       location.kind === 'main'
         ? [rings.safeEnd, rings.frontierEnd, rings.wildsEnd]

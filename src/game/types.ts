@@ -855,7 +855,6 @@ export interface MinimapSnapshot {
   centerX: number;
   centerZ: number;
   entities: MinimapEntity[];
-  activePaths: Vec2[][];
   dangerRings?: number[];
   holdFlag?: Vec2 | null;
   // Destino de la misión de hoy; si queda fuera de la vista se dibuja en el borde.

@@ -232,24 +232,6 @@ export function drawMinimap(ctx: CanvasRenderingContext2D, data: MinimapSnapshot
     }
   }
 
-  // Active invasion red warning paths during Day on Main Island
-  if (data.activePaths.length > 0) {
-    ctx.strokeStyle = 'rgba(255, 68, 68, 0.85)';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([4, 3]);
-    for (const path of data.activePaths) {
-      ctx.beginPath();
-      path.forEach((pt, idx) => {
-        const px = toPx(pt.x);
-        const py = toPy(pt.z);
-        if (idx === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      });
-      ctx.stroke();
-    }
-    ctx.setLineDash([]);
-  }
-
   // Draw entities
   for (const ent of data.entities) {
     // Cada símbolo se dibuja en el origen para poder agrandarlo en el mapa completo.

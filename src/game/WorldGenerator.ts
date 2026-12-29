@@ -109,9 +109,6 @@ export interface WorldPortal {
   group: THREE.Group;
   // Remolino del portal; las puertas de una fortaleza no tienen.
   vortex: THREE.Mesh | null;
-  pathGroup: THREE.Group;
-  pathDots: THREE.InstancedMesh | null;
-  pathSpots: Array<{ x: number; y: number; z: number; yaw: number }>;
 }
 
 export interface WorldCave {
@@ -667,17 +664,6 @@ export class WorldGenerator {
     const hasFortress = !!this.layout.fortress;
     this.portals = [];
 
-    const dotGeo = new THREE.BoxGeometry(0.75, 0.16, 1.85);
-    const dotMat = new THREE.MeshStandardMaterial({
-      color: 0xff2b38,
-      emissive: 0xff1e2c,
-      emissiveIntensity: 1.55,
-      roughness: 0.25,
-      transparent: true,
-      opacity: 0.92,
-      flatShading: true,
-    });
-
     this.layout.portals.forEach((p) => {
       const py = groundHeightAt(p.pos.x, p.pos.z, this.biomeId);
       let group: THREE.Group;
@@ -696,38 +682,6 @@ export class WorldGenerator {
       }
       this.surfaceGroup.add(group);
 
-      // Marcas rojas del camino de ataque: una sola malla instanciada por ruta.
-      const pathSpots: WorldPortal['pathSpots'] = [];
-      for (let i = 0; i < p.waypoints.length - 1; i++) {
-        const a = p.waypoints[i];
-        const b = p.waypoints[i + 1];
-        const segLen = Math.hypot(b.x - a.x, b.z - a.z);
-        const steps = Math.max(2, Math.floor(segLen / 3.4));
-        const yaw = Math.atan2(b.x - a.x, b.z - a.z);
-        for (let k = 0; k < steps; k++) {
-          const t = (k + 0.5) / steps;
-          const dx = a.x + (b.x - a.x) * t;
-          const dz = a.z + (b.z - a.z) * t;
-          if (Math.hypot(dx, dz) < 7.0) continue;
-          pathSpots.push({ x: dx, y: groundHeightAt(dx, dz, this.biomeId) + 0.14, z: dz, yaw });
-        }
-      }
-      const pathGroup = new THREE.Group();
-      let pathDots: THREE.InstancedMesh | null = null;
-      if (pathSpots.length > 0) {
-        pathDots = new THREE.InstancedMesh(dotGeo, dotMat, pathSpots.length);
-        pathSpots.forEach((sp, idx) => {
-          _dummy.position.set(sp.x, sp.y, sp.z);
-          _dummy.rotation.set(0, sp.yaw, 0);
-          _dummy.scale.set(1, 1, 1);
-          _dummy.updateMatrix();
-          pathDots!.setMatrixAt(idx, _dummy.matrix);
-        });
-        pathDots.computeBoundingSphere();
-        pathGroup.add(pathDots);
-      }
-      this.surfaceGroup.add(pathGroup);
-
       this.portals.push({
         id: p.id,
         index: p.index,
@@ -737,9 +691,6 @@ export class WorldGenerator {
         musterIndex: p.musterIndex,
         group,
         vortex,
-        pathGroup,
-        pathDots,
-        pathSpots,
       });
     });
   }
@@ -2028,12 +1979,6 @@ export class WorldGenerator {
     }
   }
 
-  public setActiveWarningPortals(activeIndices: Set<number>, visible: boolean): void {
-    for (const p of this.portals) {
-      p.pathGroup.visible = visible && activeIndices.has(p.index);
-    }
-  }
-
   private addTrees(parent: THREE.Object3D, spots: TreeSpot[]): void {
     const field = new TreeField(spots);
     this.treeFields.push(field);
@@ -2114,18 +2059,6 @@ export class WorldGenerator {
           p.vortex.scale.set(vScale, vScale * 1.35, 0.35);
         }
 
-        if (p.pathGroup.visible && p.pathDots) {
-          for (let i = 0; i < p.pathSpots.length; i++) {
-            const sp = p.pathSpots[i];
-            const pulse = 0.75 + Math.sin(elapsed * 5.0 - i * 0.65) * 0.35;
-            _dummy.position.set(sp.x, sp.y, sp.z);
-            _dummy.rotation.set(0, sp.yaw, 0);
-            _dummy.scale.set(pulse, 1, pulse);
-            _dummy.updateMatrix();
-            p.pathDots.setMatrixAt(i, _dummy.matrix);
-          }
-          p.pathDots.instanceMatrix.needsUpdate = true;
-        }
       }
 
       for (const door of this.fortressPortcullis) {

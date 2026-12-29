@@ -637,7 +637,6 @@ export class GameEngine {
       this.buildings.buildOrUpgrade(f2.id, 'stables', 999, this.difficulty, this.combat, this.audio, true);
       this.buildings.buildOrUpgrade(f3.id, 'archer', 999, this.difficulty, this.combat, this.audio, true);
       this.buildings.buildOrUpgrade(f4.id, 'kennel', 999, this.difficulty, this.combat, this.audio, true);
-      this.world.setActiveWarningPortals(new Set(), false);
     } else {
       this.prepareDayWave(1);
     }
@@ -820,8 +819,6 @@ export class GameEngine {
       this.difficulty,
       buildingCounts,
     );
-    const activePortals = new Set(this.currentWave.groups.map((g) => g.portalIndex));
-    this.world.setActiveWarningPortals(activePortals, true);
 
     // Every 3 Days (Day 4, 7, 10, 13...) refill all chests & respawn tougher guardians!
     let chestCycleRefilled = false;
@@ -1486,7 +1483,6 @@ export class GameEngine {
     this.assaultMenuOpen = false;
     this.battleMenuOpen = false;
     this.placementGhost.group.visible = false;
-    this.world.setActiveWarningPortals(new Set(), false);
   }
 
   // --------------------------------------------------------------------------
