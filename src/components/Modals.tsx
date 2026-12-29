@@ -170,6 +170,7 @@ export function ControlsModal({ controlScheme, onChangeControlScheme, onClose }:
     ['Botón ATACAR', 'Mantén presionado para atacar o picar vetas de oro'],
     ['Dash / Esp / Cmd', 'Esquivar, Habilidad del Arma y Habilidad del Comandante'],
     ['2 Dedos (Pellizco)', 'Acercar o alejar la cámara 3D · Arrastrar fondo: rotar'],
+    ['Botón del ojo', 'Pasar a la vista cercana; ahí arrastrar el fondo mueve la mirada'],
     ['Barra Inferior', 'Cambiar armas, colocar cimiento, abrir Ejército o iniciar la Batalla'],
   ];
 
@@ -190,6 +191,7 @@ export function ControlsModal({ controlScheme, onChangeControlScheme, onClose }:
           ['L · T · N', 'Subir Nivel Señor [L] · Armería [T] · Iniciar Batalla [N]'],
           ['1 · 2 · 3', 'Cambiar arma (Espada, Arco, Báculo)'],
           ['Arrastrar Der. / Rueda', 'Rotar cámara táctica y hacer zoom'],
+          ['Y', 'Vista cercana: el ratón mira, la rueda acerca hasta los ojos del héroe y con Alt aparece el cursor para los botones'],
           ['P / Escape · M', 'Pausar / Cancelar · M Silenciar audio'],
         ]
       : [
@@ -203,6 +205,7 @@ export function ControlsModal({ controlScheme, onChangeControlScheme, onClose }:
           ['Z · O · G · L · T · K', 'Ejército [Z] · Misiones [O] · Guía [G] · Señor [L] · Armería [T] · Batalla [K]'],
           ['1 · 2 · 3', 'Cambiar arma (Espada, Arco, Báculo)'],
           ['R / Arrastrar Der. / Rueda', 'Rotar cámara táctica y hacer zoom'],
+          ['Y', 'Vista cercana: el ratón mira, la rueda acerca hasta los ojos del héroe y con Alt aparece el cursor para los botones'],
           ['P / Escape · V', 'Pausar / Cancelar · V Silenciar audio'],
         ];
 

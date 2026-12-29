@@ -428,6 +428,7 @@ export default function App() {
             setShowLordLevelUp(true);
           }}
           onToggleSpeed={() => engineRef.current?.toggleSpeed()}
+          onToggleView={() => engineRef.current?.toggleView()}
           onTogglePause={() => engineRef.current?.togglePause()}
           onOpenCodex={() => {
             engineRef.current?.selectFoundation(null);

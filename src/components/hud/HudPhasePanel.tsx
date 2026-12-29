@@ -1,11 +1,13 @@
-import { BookOpen, FastForward, Moon, Pause, Sun } from 'lucide-react';
+import { BookOpen, Eye, FastForward, Moon, Mountain, Pause, Sun } from 'lucide-react';
+import { getControlKeyLabels } from '../../game/rules';
 import type { GameHUDProps } from './hudProps';
 
-type HudPhasePanelProps = Pick<GameHUDProps, 'hud' | 'touchMode' | 'onToggleSpeed' | 'onTogglePause' | 'onOpenCodex'>;
+type HudPhasePanelProps = Pick<GameHUDProps, 'hud' | 'touchMode' | 'onToggleSpeed' | 'onToggleView' | 'onTogglePause' | 'onOpenCodex'>;
 
 // Panel superior central: el día o la batalla, la barra del jefe o del asedio y un solo aviso a la vez.
-export function HudPhasePanel({ hud, touchMode, onToggleSpeed, onTogglePause, onOpenCodex }: HudPhasePanelProps) {
+export function HudPhasePanel({ hud, touchMode, onToggleSpeed, onToggleView, onTogglePause, onOpenCodex }: HudPhasePanelProps) {
   const fb = hud.finalBattle;
+  const kl = getControlKeyLabels(hud.controlScheme);
   // Desde que se abre la fortaleza ya no hay límite de días.
   const dayLimit = hud.isInfinite || hud.assault?.open ? '' : ` de ${hud.totalNights}`;
   const buttonClass = `${touchMode ? 'h-7 min-w-7' : 'h-8 min-w-8'} rounded-md bg-[#1c232e] hover:bg-[#273040] text-[#e2d8c5] flex items-center justify-center gap-1 px-1.5 cursor-pointer`;
@@ -35,16 +37,32 @@ export function HudPhasePanel({ hud, touchMode, onToggleSpeed, onTogglePause, on
           <button
             type="button"
             tabIndex={-1}
+            data-testid="view-btn"
+            data-close={hud.view.close ? 'true' : 'false'}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              onToggleView();
+            }}
+            aria-label={hud.view.close ? 'Volver a la vista de arriba' : 'Ver de cerca, detrás del héroe o por sus ojos'}
+            title={`${hud.view.close ? 'Volver a la vista de arriba' : 'Ver de cerca'} [${kl.view}]`}
+            className={`${buttonClass} text-xs font-semibold whitespace-nowrap ${hud.view.close ? 'text-[#fde047]' : ''}`}
+          >
+            {hud.view.close ? <Mountain className="w-3.5 h-3.5" aria-hidden="true" /> : <Eye className="w-3.5 h-3.5" aria-hidden="true" />}
+            {touchMode ? null : `${hud.view.close ? 'Desde arriba' : 'De cerca'} [${kl.view}]`}
+          </button>
+          <button
+            type="button"
+            tabIndex={-1}
             onClick={(e) => {
               e.currentTarget.blur();
               onToggleSpeed();
             }}
             aria-label={`Velocidad ${hud.gameSpeed}x`}
-            title="Velocidad del juego"
+            title={`Velocidad del juego [${kl.speed}]`}
             className={`${buttonClass} font-mono-num text-xs font-bold ${hud.gameSpeed === 2 ? 'text-[#fde047]' : ''}`}
           >
             <FastForward className="w-3.5 h-3.5" aria-hidden="true" />
-            {hud.gameSpeed}x
+            {hud.gameSpeed}x{!touchMode && hud.view.active ? ` [${kl.speed}]` : ''}
           </button>
           <button
             type="button"
@@ -75,6 +93,12 @@ export function HudPhasePanel({ hud, touchMode, onToggleSpeed, onTogglePause, on
           </button>
         </div>
       </div>
+
+      {!touchMode && hud.view.active && !hud.view.mouseReleased && (
+        <p data-testid="alt-hint" className="goh-panel-soft rounded-md px-2.5 py-1 text-[11px] text-[#d6cbb8] whitespace-nowrap">
+          Mantén <span className="font-mono-num font-bold text-[#f0c76e]">Alt</span> para tocar los botones con el ratón
+        </p>
+      )}
 
       {fb && fb.stage !== 'won' && (
         <div data-testid="final-battle-objective" data-stage={fb.stage} className="goh-panel w-full rounded-lg px-3.5 py-1.5">

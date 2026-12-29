@@ -10,6 +10,9 @@ import { applyAtmosphere } from './Atmosphere';
 import { rollAttackPlan, spreadWave, type AttackPlan } from './AttackPlan';
 import { AudioManager } from './AudioManager';
 import { BuildingSystem } from './BuildingSystem';
+import { closeLook, CloseSky } from './closeLook';
+import { isCameraBlocked, type CameraSpace } from './CameraObstacles';
+import { GrassField } from './GrassField';
 import { CameraRig, getResponsiveFov, type ViewArea } from './CameraRig';
 import { CombatAndFX } from './CombatAndFX';
 import { castCommanderSkill } from './CommanderSkills';
@@ -197,6 +200,9 @@ interface FinalBattleState {
   heroWasAlive: boolean;
 }
 
+const _closeAim = new THREE.Vector3();
+const SKY_CLOUDS: Record<WeatherId, number> = { clear: 0.35, rain: 1, fog: 0.9, blood_moon: 0.6, golden_dawn: 0.5 };
+
 export class GameEngine {
   private container: HTMLElement;
   private callbacks: EngineCallbacks;
@@ -323,6 +329,8 @@ export class GameEngine {
 
   private attackPlan: AttackPlan | null = null;
   private cameraRig: CameraRig;
+  private closeSky = new CloseSky();
+  private grass: GrassField | null = null;
   private input: InputController;
 
   // Loop & Timers
@@ -410,6 +418,7 @@ export class GameEngine {
       940,
     );
     this.cameraRig = new CameraRig(this.camera);
+    this.scene.add(this.closeSky.mesh);
     this.input = new InputController(this.renderer.domElement, this.camera, this.cameraRig, this.createInputHost());
 
     this.hemiLight = new THREE.HemisphereLight(
@@ -546,6 +555,12 @@ export class GameEngine {
 
     this.world = new WorldGenerator(biomeId);
     this.scene.add(this.world.root);
+    if (this.grass) {
+      this.scene.remove(this.grass.mesh);
+      this.grass.dispose();
+    }
+    this.grass = new GrassField(this.world.grassAt);
+    this.scene.add(this.grass.mesh);
 
     this.buildings = new BuildingSystem(biomeId);
     this.buildings.wallThreatPortals = this.world.portals.map((p) => ({ x: p.pos.x, z: p.pos.z }));
@@ -3036,8 +3051,94 @@ export class GameEngine {
     if (far !== null) this.fog.density *= Math.min(1, 45 / far);
   }
 
+  // La vista cercana cede el paso a la de arriba mientras se construye, se mira el mapa o se navega.
+  private closeViewActive(): boolean {
+    return (
+      this.screen !== 'title' &&
+      this.saveManager.getData().settings.closeView &&
+      !this.placingFoundation &&
+      !this.wallDraft &&
+      !this.sailing &&
+      !this.cameraRig.isOverview()
+    );
+  }
+
+  // Con un panel o una ventana abierta hace falta el cursor.
+  private syncMouseLook(): void {
+    this.input.setMouseLook(
+      this.screen === 'playing' &&
+        !this.modalPaused &&
+        !this.activeDawnEvent &&
+        !this.selectedFoundationId &&
+        !this.boatMenuOpen &&
+        !this.wallMenuOpen &&
+        this.closeViewActive() &&
+        window.matchMedia('(pointer: fine)').matches,
+    );
+  }
+
+  public toggleView(): void {
+    const close = !this.saveManager.getData().settings.closeView;
+    this.saveManager.setCloseView(close);
+    this.callbacks.onSaveChange({ ...this.saveManager.getData() });
+    if (close && this.screen === 'playing') this.showBanner('Acerca la cámara (rueda o dos dedos) para ver por los ojos del héroe', 3);
+    this.emitHud();
+  }
+
+  private cameraSpace(): CameraSpace {
+    const onMain = this.location.kind === 'main';
+    const cave = this.location.kind === 'cave' ? this.world.getCaveById(this.location.caveId) : null;
+    return {
+      groundY: this.getGroundYForLocation,
+      cave: cave ? { system: cave.layout.system, radius: cave.layout.roomRadius } : null,
+      buildings: onMain ? this.buildings.foundations.filter((f) => f.buildingType !== null).map((f) => f.pos) : null,
+      walls: onMain ? this.buildings.wall.segments : [],
+      fortress: onMain && !this.finalBattle?.openGates.length ? (this.world.layout.fortress ?? null) : null,
+      rocks: this.world.solidObstaclesByLocation[this.getCurrentLocationKey()] ?? [],
+    };
+  }
+
+  // De cerca se apunta al centro de la pantalla: el primer punto de suelo en esa línea, o lejos si se mira al horizonte.
+  private aimFromCloseView(): Vec2 | null {
+    if (!this.cameraRig.isCloseView()) return null;
+    const dir = this.cameraRig.closeDirection(_closeAim);
+    const aim = this.input.aimWorldPos;
+    const from = this.camera.position;
+    for (let d = 2; d <= 48; d += 1) {
+      aim.copy(from).addScaledVector(dir, d);
+      if (aim.y <= this.getGroundYForLocation(aim.x, aim.z) + 0.1) break;
+    }
+    const flat = Math.hypot(dir.x, dir.z) || 1;
+    return { x: dir.x / flat, z: dir.z / flat };
+  }
+
+  // Cielo, pasto y textura del suelo que solo se usan de cerca.
+  private updateCloseScene(): void {
+    const amount = this.cameraRig.closeAmount;
+    closeLook.amount.value = amount;
+    const outside = amount > 0 && this.location.kind !== 'cave';
+    this.closeSky.mesh.visible = outside;
+    if (outside) {
+      this.closeSky.update({
+        sky: this.scene.background as THREE.Color,
+        fog: this.fog.color,
+        sunColor: this.dirLight.color,
+        sunDir: _closeAim.set(34, 52, 28),
+        night: this.nightBlend,
+        clouds: SKY_CLOUDS[this.weatherId],
+        elapsed: this.elapsed,
+      });
+    }
+    if (!this.grass) return;
+    this.grass.mesh.visible = amount > 0 && this.location.kind === 'main' && !this.isSoftwareGl;
+    if (this.grass.mesh.visible) this.grass.update(this.elapsed, this.camera.position.x, this.camera.position.z);
+  }
+
   private updateCamera(realDt: number): void {
+    const close = this.closeViewActive();
+    const space = close ? this.cameraSpace() : null;
     const scheme = this.getControlScheme();
+    const wasClose = this.cameraRig.isCloseView();
     this.cameraRig.update(realDt, {
       screen: this.screen,
       viewportW: this.viewportW,
@@ -3049,7 +3150,14 @@ export class GameEngine {
       heroPos: this.hero.pos,
       inCave: this.location.kind === 'cave',
       shakeTrauma: this.combat.shakeTrauma,
+      closeView: close,
+      isBlocked: space ? (x, y, z) => isCameraBlocked(space, x, y, z) : undefined,
     });
+    // La mira aparece y se va en el mismo cuadro que cambia la cámara, sin esperar el refresco de la pantalla.
+    if (this.cameraRig.isCloseView() !== wasClose) this.emitHud();
+    this.hero.setFirstPerson(this.cameraRig.isFirstPerson(), this.cameraRig.lookPitch);
+    this.updateCloseScene();
+    this.buildings.fadeCoveringTroops(realDt, close ? this.camera.position : null, this.hero.pos);
     this.followSunShadow();
     this.world.updateTrees(realDt, this.elapsed, this.camera, this.hero.pos);
   }
@@ -3059,8 +3167,10 @@ export class GameEngine {
     const cam = this.dirLight.shadow.camera;
     const step = ((cam.right - cam.left) / this.dirLight.shadow.mapSize.x) * 8;
     const focus = this.cameraRig.isOverview() ? this.cameraRig.look : this.hero.pos;
-    const tx = Math.round(focus.x / step) * step;
-    const tz = Math.round(focus.z / step) * step;
+    // De cerca se ve hacia adelante y no alrededor: la caja se corre en esa dirección.
+    const ahead = this.cameraRig.closeAmount * 26;
+    const tx = Math.round((focus.x - Math.sin(this.cameraRig.yaw) * ahead) / step) * step;
+    const tz = Math.round((focus.z - Math.cos(this.cameraRig.yaw) * ahead) / step) * step;
     this.dirLight.position.set(tx + 34, 52, tz + 28);
     this.dirLight.target.position.set(tx, 0, tz);
     this.dirLight.target.updateMatrixWorld();
@@ -3102,6 +3212,7 @@ export class GameEngine {
     this.elapsed += realDt;
 
     const save = this.saveManager.getData();
+    this.syncMouseLook();
 
     if (this.screen === 'title') {
       this.world.update(realDt, this.elapsed, this.nightBlend, false);
@@ -3177,6 +3288,7 @@ export class GameEngine {
       const attackHeldEffective = this.input.attackHeld || this.input.virtualAttackHeld || kbAttackHeld;
 
       const locKey = this.getCurrentLocationKey();
+      const lookDir = this.aimFromCloseView();
 
       if (simDt > 0 && !this.activeDawnEvent) {
         this.commanderSkillCooldown = Math.max(0, this.commanderSkillCooldown - simDt);
@@ -3206,6 +3318,8 @@ export class GameEngine {
               specialPressed: this.input.specialQueued,
               cameraYaw: this.cameraRig.yaw,
               aimWorldPos: this.input.aimWorldPos,
+              lookDir,
+              firstPerson: this.cameraRig.isFirstPerson(),
             },
             save,
             this.enemies,
@@ -3560,6 +3674,12 @@ export class GameEngine {
       assault: this.buildAssaultInfo(),
       finalBattle: this.buildFinalBattleInfo(),
       adaptationNotice: this.currentWave?.adaptation?.counterLabel ?? null,
+      view: {
+        close: save.settings.closeView,
+        active: this.cameraRig.isCloseView(),
+        firstPerson: this.cameraRig.isFirstPerson(),
+        mouseReleased: this.input.isMouseReleased(),
+      },
       equippedWeapon: this.hero.equippedWeapon,
       specialCooldown: Number(this.hero.specialCooldown.toFixed(1)),
       specialMaxCooldown: weaponCfg.specialCooldown,
@@ -3758,6 +3878,9 @@ export class GameEngine {
       case 'startNight':
         this.setBattleMenuOpen(true);
         break;
+      case 'toggleView':
+        this.toggleView();
+        break;
       case 'squadOrder':
         this.setSquadOrder(action.order);
         break;
@@ -3769,7 +3892,7 @@ export class GameEngine {
     const vv = window.visualViewport;
     this.viewportW = Math.max(300, Math.round(rect.width || vv?.width || window.innerWidth));
     this.viewportH = Math.max(240, Math.round(rect.height || vv?.height || window.innerHeight));
-    this.camera.fov = getResponsiveFov(this.viewportW, this.viewportH);
+    if (!this.cameraRig.isCloseView()) this.camera.fov = getResponsiveFov(this.viewportW, this.viewportH);
     this.camera.aspect = this.viewportW / this.viewportH;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(this.viewportW, this.viewportH);
@@ -3858,6 +3981,8 @@ export class GameEngine {
     this.resizeObserver = null;
 
     this.world?.dispose();
+    this.grass?.dispose();
+    this.closeSky.dispose();
     this.buildings?.dispose();
     this.enemies?.dispose();
     this.combat?.dispose();

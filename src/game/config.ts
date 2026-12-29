@@ -1322,6 +1322,7 @@ export const DEFAULT_SAVE_DATA: SaveData = {
     difficulty: 'normal',
     commanderId: 'aldric',
     controlScheme: 'wasd',
+    closeView: false,
   },
 };
 

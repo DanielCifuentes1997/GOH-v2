@@ -1409,6 +1409,7 @@ export function sanitizeSaveData(raw: unknown): SaveData {
       cId && COMMANDER_ORDER.includes(cId) ? cId : 'aldric';
     safe.settings.controlScheme =
       obj.settings.controlScheme === 'classic' ? 'classic' : 'wasd';
+    safe.settings.closeView = obj.settings.closeView === true;
   }
   return safe;
 }
@@ -2060,6 +2061,11 @@ export function getControlKeyLabels(scheme: ControlScheme): ControlKeyLabels {
       night: 'K',
       mute: 'V',
       camera: 'R / Arrastrar Clic Der.',
+      view: 'Y',
+      dismiss: 'B',
+      wallButton: 'I',
+      speed: 'N',
+      assault: 'Enter',
       orders: {
         follow: 'E',
         charge: 'X',
@@ -2091,6 +2097,11 @@ export function getControlKeyLabels(scheme: ControlScheme): ControlKeyLabels {
     night: 'N',
     mute: 'M',
     camera: 'Arrastrar Clic Der. / [ ]',
+    view: 'Y',
+    dismiss: 'H',
+    wallButton: 'I',
+    speed: 'F',
+    assault: 'Enter',
     orders: {
       follow: 'Z',
       charge: 'X',

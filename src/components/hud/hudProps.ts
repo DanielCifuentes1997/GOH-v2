@@ -49,6 +49,7 @@ export interface GameHUDProps {
   onConfirmPlacement: () => void;
   onOpenLordLevelUp: () => void;
   onToggleSpeed: () => void;
+  onToggleView: () => void;
   onTogglePause: () => void;
   onOpenCodex: () => void;
   onBuildOnFoundation: (type: BuildingType) => void;

@@ -130,6 +130,17 @@ async function run(page: Page): Promise<void> {
   await page.getByTestId('pause-modal').waitFor({ state: 'hidden', timeout: 5_000 });
   log('pausa y reanudar');
 
+  step = 'vista cercana';
+  await page.getByTestId('view-btn').click();
+  await page.getByTestId('crosshair').waitFor({ timeout: 5_000 });
+  await page.keyboard.press('KeyB');
+  await page.getByTestId('crosshair').waitFor({ state: 'hidden', timeout: 5_000 });
+  await page.keyboard.press('KeyB');
+  await page.getByTestId('crosshair').waitFor({ timeout: 5_000 });
+  await page.keyboard.press('KeyY');
+  await page.getByTestId('crosshair').waitFor({ state: 'hidden', timeout: 5_000 });
+  log('vista cercana: botón, cambio solo al construir y vuelta con Y');
+
   step = 'ventana de misiones';
   await page.keyboard.press('KeyO');
   await page.getByTestId('missions-modal').waitFor({ timeout: 5_000 });

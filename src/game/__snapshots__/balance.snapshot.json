@@ -1535,6 +1535,7 @@
       "settings": {
         "muted": false,
         "autoAttack": true,
+        "closeView": false,
         "difficulty": "normal",
         "commanderId": "aldric",
         "controlScheme": "wasd"

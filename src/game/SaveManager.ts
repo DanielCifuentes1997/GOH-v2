@@ -277,6 +277,11 @@ export class SaveManager {
     this.save();
   }
 
+  public setCloseView(closeView: boolean): void {
+    this.data.settings.closeView = closeView;
+    this.save();
+  }
+
   public unlockOrUpgradeWeapon(weaponId: WeaponId): boolean {
     const cfg = WEAPONS[weaponId];
     if (!this.data.weaponsUnlocked[weaponId]) {

@@ -465,6 +465,16 @@ export interface Phase4RuntimeModifiers {
 
 export type ControlScheme = 'wasd' | 'classic';
 
+export interface ViewInfo {
+  // Vista que eligió el jugador.
+  close: boolean;
+  // La vista cercana está en pantalla ahora; al construir o abrir el mapa se pasa sola a la de arriba.
+  active: boolean;
+  firstPerson: boolean;
+  // Falta un clic en el juego para volver a mirar con el ratón.
+  mouseReleased: boolean;
+}
+
 export interface ControlKeyLabels {
   scheme: ControlScheme;
   schemeName: string;
@@ -484,6 +494,11 @@ export interface ControlKeyLabels {
   night: string;
   mute: string;
   camera: string;
+  view: string;
+  dismiss: string;
+  wallButton: string;
+  speed: string;
+  assault: string;
   orders: Record<SquadOrder, string>;
   summaryLine: string;
 }
@@ -505,6 +520,8 @@ export interface SaveData {
     difficulty: DifficultyId;
     commanderId: CommanderId;
     controlScheme: ControlScheme;
+    // Cámara cerca del héroe en vez de la vista de arriba.
+    closeView: boolean;
   };
 }
 
@@ -952,6 +969,7 @@ export interface HudSnapshot {
   // Misión obligatoria del día; mientras no se cumpla, no se puede iniciar la batalla.
   missionOfDay: MissionProgressItem | null;
   battleMenuOpen: boolean;
+  view: ViewInfo;
   canRepeatDay: boolean;
   enemiesRemaining: number;
   incomingSummary: IncomingWaveSummaryItem[];

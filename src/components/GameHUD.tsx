@@ -5,6 +5,7 @@ import { ArmyModal } from './hud/ArmyModal';
 import { BattleModal } from './hud/BattleModal';
 import { BoatTravelModal } from './hud/BoatTravelModal';
 import { BuildPanel } from './hud/BuildPanel';
+import { Crosshair } from './hud/Crosshair';
 import { DesktopActionBar } from './hud/DesktopActionBar';
 import { FinalBattleModal } from './hud/FinalBattleModal';
 import { MissionCard } from './hud/MissionCard';
@@ -61,6 +62,7 @@ export function GameHUD({
   onConfirmPlacement,
   onOpenLordLevelUp,
   onToggleSpeed,
+  onToggleView,
   onTogglePause,
   onOpenCodex,
   onBuildOnFoundation,
@@ -81,6 +83,8 @@ export function GameHUD({
           }}
         />
       )}
+
+      <Crosshair hud={hud} />
 
       {/* Floating Screen-Projected Numbers */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden">
@@ -132,6 +136,7 @@ export function GameHUD({
               hud={hud}
               touchMode={touchMode}
               onToggleSpeed={onToggleSpeed}
+              onToggleView={onToggleView}
               onTogglePause={onTogglePause}
               onOpenCodex={onOpenCodex}
             />
