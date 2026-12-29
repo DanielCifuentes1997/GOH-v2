@@ -166,7 +166,9 @@ export function DesktopActionBar({
               className="rounded-md bg-[#1d4ed8] hover:bg-[#2563eb] border border-[#60a5fa]/70 px-3 py-1 text-[11px] font-bold text-white flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
             >
               <Users className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Llamar Escolta ({hud.totalSoldiersAvailable})</span>
+              <span>
+                [{kl.orders.follow}] Llamar Escolta ({hud.totalSoldiersAvailable})
+              </span>
             </button>
             <button
               type="button"
@@ -238,7 +240,7 @@ export function DesktopActionBar({
             className="rounded-md border border-white/12 bg-[#1a202c] hover:bg-[#273142] px-2 py-1 text-[11px] font-semibold text-[#cbd5e1] flex items-center gap-1 cursor-pointer whitespace-nowrap"
           >
             <Home className="w-3 h-3" aria-hidden="true" />
-            <span>Base</span>
+            <span>[{kl.dismiss}] Base</span>
           </button>
         </div>
       )}
@@ -400,7 +402,7 @@ export function DesktopActionBar({
             className="rounded-xl bg-[#991b1b] hover:bg-[#b91c1c] border border-[#f87171]/70 px-3.5 py-2.5 text-xs sm:text-sm font-display font-bold tracking-wide text-white flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
           >
             <Swords className="w-4 h-4" aria-hidden="true" />
-            <span>Atacar la fortaleza</span>
+            <span>[{kl.assault}] Atacar la fortaleza</span>
           </button>
         )}
 

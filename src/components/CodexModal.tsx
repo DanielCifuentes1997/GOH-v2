@@ -87,6 +87,9 @@ function quickKeys(kl: ControlKeyLabels): Array<[string, string]> {
     [kl.dash, 'Dash rápido con invulnerabilidad'],
     [kl.commander, 'Habilidad única de tu comandante'],
     [kl.interact, 'Construir, mejorar el castillo, cofres, cuevas o barco'],
+    [kl.view, 'Cambiar entre la vista de arriba y la cercana'],
+    ['Alt', 'En la vista cercana, mantener para tocar los botones con el ratón'],
+    [kl.dismiss, 'Mandar la escolta a la base'],
     [kl.foundation, `Colocar un cimiento; se confirma con ${kl.confirmFoundation}`],
     [
       `${o.follow} · ${o.charge} · ${o.hold} · ${o.retreat} · ${o.wall}`,

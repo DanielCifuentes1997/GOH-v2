@@ -1386,6 +1386,10 @@ export class GameEngine {
 
   public setAllExpeditionUnits(all: boolean): void {
     const locKey = this.getCurrentLocationKey();
+    // Volver a la base también baja a los que defendían la muralla.
+    if (!all && this.buildings.squadOrder === 'wall') {
+      this.buildings.setSquadOrder('follow', this.hero.pos, locKey, this.getGroundYForLocation);
+    }
     this.buildings.setAllExpedition(all, locKey);
     this.emitHud();
     this.emitMinimap();
@@ -1394,13 +1398,19 @@ export class GameEngine {
   public setSquadOrder(order: SquadOrder): void {
     if (this.screen !== 'playing' || this.sailing) return;
     const kl = getControlKeyLabels(this.getControlScheme());
+    // Seguir sin escolta es llamarla: hace lo mismo que el botón "Llamar Escolta".
+    if (order === 'follow' && this.buildings.squadCount === 0 && this.buildings.getAllAliveSoldiers().length > 0) {
+      this.setAllExpeditionUnits(true);
+    }
     if (order === 'wall') {
       // Defender muralla mueve a todas las tropas, no solo a la escolta.
       const problem = !this.buildings.wall.hasWall()
-        ? 'Primero levanta una muralla para que tus tropas la defiendan'
-        : this.buildings.getAllAliveSoldiers().length === 0
-          ? 'No tienes tropas — Construye un Cuartel para reclutar'
-          : null;
+        ? `Todavía no tienes muralla: constrúyela con [${kl.wallButton}] o manda la escolta a la base con [${kl.dismiss}]`
+        : this.location.kind !== 'main'
+          ? 'Desde la cueva no pueden defender la muralla: sal primero a la isla'
+          : this.buildings.getAllAliveSoldiers().length === 0
+            ? 'No tienes tropas — Construye un Cuartel para reclutar'
+            : null;
       if (problem) {
         this.showBanner(problem, 2.8);
         this.emitHud();
@@ -1434,6 +1444,25 @@ export class GameEngine {
     this.showBanner(labels[order], 2.6);
     this.emitHud();
     this.emitMinimap();
+  }
+
+  // La escolta deja de seguir al héroe y vuelve a cuidar sus edificios.
+  public sendSquadToBase(): void {
+    if (this.screen !== 'playing' || this.sailing) return;
+    if (this.buildings.squadCount === 0 && this.buildings.squadOrder !== 'wall') {
+      const { orders } = getControlKeyLabels(this.getControlScheme());
+      this.showBanner(
+        this.buildings.getAllAliveSoldiers().length > 0
+          ? `Tus tropas ya están en la base. Llámalas con [${orders.follow}]`
+          : 'No tienes tropas — Construye un Cuartel para reclutar',
+        2.6,
+      );
+      this.emitHud();
+      return;
+    }
+    this.audio.playDash();
+    this.showBanner('Tus tropas vuelven a la base', 2.6);
+    this.setAllExpeditionUnits(false);
   }
 
   // Ventana previa a la batalla: qué enemigos vienen y si ya se puede empezar.
@@ -3883,6 +3912,18 @@ export class GameEngine {
         break;
       case 'squadOrder':
         this.setSquadOrder(action.order);
+        break;
+      case 'dismissSquad':
+        this.sendSquadToBase();
+        break;
+      case 'wallButton':
+        if (this.phase === 'day' && this.location.kind === 'main') this.pressWallButton();
+        break;
+      case 'toggleSpeed':
+        this.toggleSpeed();
+        break;
+      case 'openAssault':
+        this.setAssaultMenuOpen(true);
         break;
     }
   }

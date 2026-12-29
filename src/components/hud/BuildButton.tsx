@@ -16,7 +16,10 @@ export function BuildButton({ hud, touchMode, onTogglePlacementMode, onWallButto
     const onPointer = (e: PointerEvent) => {
       if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
     };
-    const onKey = () => setOpen(false);
+    // Alt solo muestra el cursor en la vista cercana, no cierra el menú.
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.code.startsWith('Alt')) setOpen(false);
+    };
     window.addEventListener('pointerdown', onPointer, true);
     window.addEventListener('keydown', onKey);
     return () => {
@@ -58,6 +61,7 @@ export function BuildButton({ hud, touchMode, onTogglePlacementMode, onWallButto
             title="Muralla"
             detail={hud.wall.exists ? 'Reparar, mejorar y poner torreones' : 'Dibújala alrededor del castillo'}
             extra={hud.wall.repairCost > 0 ? 'Dañada' : undefined}
+            keyHint={touchMode ? undefined : kl.wallButton}
             onClick={() => choose(onWallButton)}
           />
         </div>
