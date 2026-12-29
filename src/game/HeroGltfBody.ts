@@ -1,25 +1,55 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { HeroCape } from './HeroCape';
+import { HeroGear, weaponMeshesOf, type HeroWeaponMeshes } from './HeroGear';
 import type { CommanderId, WeaponId } from './types';
 
 // Comandantes que ya tienen modelo 3D propio; los demás siguen con el modelo procedural.
 export const HERO_MODEL_URLS: Partial<Record<CommanderId, string>> = {
   aldric: '/models/aldric.glb',
+  torvald: '/models/torvald.glb',
 };
+const HERO_WEAPONS_URL = '/models/armas.glb';
 
 // Misma altura que tenía el héroe procedural (2,27 con la cresta del casco).
 export const HERO_MODEL_HEIGHT = 2.25;
+// Torvald cuenta hasta la punta de los cuernos; el escudo de Aldric ya viene en su modelo.
+const HERO_TRAITS: Partial<Record<CommanderId, Pick<GltfHeroAsset, 'height' | 'shield'>>> = {
+  torvald: { height: 2.42, shield: true },
+};
 // El golpe de espada se reproduce en este tiempo para encajar con el ataque del juego (0,44 s).
 export const HERO_ATTACK_SECONDS = 0.45;
+
+// La espada encadena golpes si el siguiente llega antes de este tiempo.
+const COMBO_WINDOW = 0.9;
+// Después de pelear se queda en guardia un rato antes de relajarse.
+const GUARD_SECONDS = 4;
 
 export interface GltfHeroAsset {
   scene: THREE.Object3D;
   clips: THREE.AnimationClip[];
+  height?: number;
+  shield?: boolean;
+  weapons?: HeroWeaponMeshes;
 }
 
-export type HeroAnimRole = 'idle' | 'run' | 'attack' | 'hit' | 'death';
+export type HeroAnimRole =
+  | 'idle'
+  | 'guard'
+  | 'run'
+  | 'attack'
+  | 'special'
+  | 'bow_idle'
+  | 'bow'
+  | 'staff_idle'
+  | 'staff'
+  | 'hit'
+  | 'death';
 
+type HeroShot = 'attack' | 'special' | 'bow' | 'staff' | 'hit';
+
+const OWN_CLIP = /^goh_(idle|guard|run|attack|special|bow_idle|bow|staff_idle|staff|hit|death)(_\d+)?$/;
 const ROLE_PATTERNS: Array<[HeroAnimRole, RegExp]> = [
   ['attack', /slash|attack|ataque/i],
   ['death', /defeat|death|die|derrota|caer/i],
@@ -27,8 +57,13 @@ const ROLE_PATTERNS: Array<[HeroAnimRole, RegExp]> = [
   ['run', /^run|correr/i],
   ['idle', /idle|standing|relax|parado/i],
 ];
+const LOOPS: HeroAnimRole[] = ['idle', 'guard', 'run', 'bow_idle', 'staff_idle'];
+// El arco se dispara cada 0,3 s: la animación se acelera para alcanzar a tensar de nuevo.
+const SHOT_SPEED: Partial<Record<HeroAnimRole, number>> = { bow: 1.34 };
 
 export function animRoleOf(clipName: string): HeroAnimRole | null {
+  const own = OWN_CLIP.exec(clipName);
+  if (own) return own[1] as HeroAnimRole;
   for (const [role, pattern] of ROLE_PATTERNS) if (pattern.test(clipName)) return role;
   return null;
 }
@@ -46,7 +81,8 @@ export function prepareHeroClip(clip: THREE.AnimationClip, hipsRest: THREE.Vecto
     return true;
   });
   const hips = out.tracks.find((t) => /Hips\.position$/.test(t.name));
-  if (hips) {
+  // Los movimientos propios ya vienen en el sitio y usan la cadera para cargar el peso.
+  if (hips && !OWN_CLIP.test(clip.name)) {
     const v = hips.values;
     for (let i = 0; i < v.length; i += 3) {
       v[i] = hipsRest.x;
@@ -66,8 +102,39 @@ export function splitClip(clip: THREE.AnimationClip, part: 'lower' | 'upper'): T
   return out;
 }
 
+// Corriendo, las piernas mandan en la cadera: el giro que el golpe le daba pasa a la columna para seguir apuntando igual.
+export function freeUpperClip(clip: THREE.AnimationClip, hipsRest: THREE.Quaternion): THREE.AnimationClip {
+  const out = splitClip(clip, 'upper');
+  out.name = `${clip.name}#free`;
+  const hips = clip.tracks.find((t) => /Hips\.quaternion$/.test(t.name));
+  const spine = out.tracks.find((t) => /Spine\.quaternion$/.test(t.name));
+  if (!hips || !spine) return out;
+  const times = hips.times.length > spine.times.length ? hips.times : spine.times;
+  const values = new Float32Array(times.length * 4);
+  const undo = hipsRest.clone().invert();
+  const h = new THREE.Quaternion();
+  const s = new THREE.Quaternion();
+  const read = (t: THREE.KeyframeTrack, i: number, q: THREE.Quaternion) => q.fromArray(t.values, t.times.length === times.length ? i * 4 : 0);
+  for (let i = 0; i < times.length; i++) {
+    read(hips, i, h).premultiply(undo);
+    read(spine, i, s).premultiply(h).normalize().toArray(values, i * 4);
+  }
+  out.tracks[out.tracks.indexOf(spine)] = new THREE.QuaternionKeyframeTrack(spine.name, times, values);
+  return out;
+}
+
 const loaded = new Map<CommanderId, GltfHeroAsset>();
 const pending = new Map<CommanderId, Promise<GltfHeroAsset | null>>();
+
+let weaponsPending: Promise<HeroWeaponMeshes | null> | null = null;
+
+function loadWeapons(): Promise<HeroWeaponMeshes | null> {
+  weaponsPending ??= new GLTFLoader()
+    .loadAsync(HERO_WEAPONS_URL)
+    .then((gltf) => weaponMeshesOf(gltf.scene))
+    .catch(() => null);
+  return weaponsPending;
+}
 
 export function getLoadedHeroModel(id: CommanderId): GltfHeroAsset | undefined {
   return loaded.get(id);
@@ -80,10 +147,14 @@ export function loadHeroModel(id: CommanderId): Promise<GltfHeroAsset | null> {
   if (cached) return Promise.resolve(cached);
   let p = pending.get(id);
   if (!p) {
-    p = new GLTFLoader()
-      .loadAsync(url)
-      .then((gltf) => {
-        const asset = { scene: gltf.scene, clips: gltf.animations };
+    p = Promise.all([new GLTFLoader().loadAsync(url), loadWeapons()])
+      .then(([gltf, weapons]) => {
+        const asset: GltfHeroAsset = {
+          scene: gltf.scene,
+          clips: gltf.animations,
+          weapons: weapons ?? undefined,
+          ...HERO_TRAITS[id],
+        };
         loaded.set(id, asset);
         return asset;
       })
@@ -112,25 +183,48 @@ function createProvisionalSword(): THREE.Group {
   return sword;
 }
 
+function renamed(clip: THREE.AnimationClip, suffix: string): THREE.AnimationClip {
+  clip.name += suffix;
+  return clip;
+}
+
+interface Shot {
+  // Cuerpo entero: quieto usa las tres piezas del mismo golpe; corriendo solo el torso.
+  upper: THREE.AnimationAction;
+  free: THREE.AnimationAction;
+  lower: THREE.AnimationAction | null;
+}
+
+type Layer = 'lower' | 'upper' | 'full';
+
 export class HeroAnimatedBody {
   public readonly model: THREE.Object3D;
   public readonly weaponSlots: Record<WeaponId, THREE.Group>;
   private mixer: THREE.AnimationMixer;
-  // Capas: piernas y torso por separado para que el golpe mueva solo el torso; el cuerpo
+  // Capas: piernas y torso por separado para poder pelear corriendo; el cuerpo
   // completo se usa para recibir golpe y morir.
   private lower = new Map<HeroAnimRole, THREE.AnimationAction>();
   private upper = new Map<HeroAnimRole, THREE.AnimationAction>();
   private full = new Map<HeroAnimRole, THREE.AnimationAction>();
-  private active: Record<'lower' | 'upper' | 'full', THREE.AnimationAction | null> = { lower: null, upper: null, full: null };
+  private shots = new Map<HeroAnimRole, Shot[]>();
+  private roleOf = new Map<THREE.AnimationAction, HeroAnimRole>();
+  private active: Record<Layer, THREE.AnimationAction | null> = { lower: null, upper: null, full: null };
   private moving = false;
-  private oneShot: 'attack' | 'hit' | null = null;
+  private oneShot: HeroShot | null = null;
+  private shot: Shot | null = null;
   private dead = false;
+  private weapon: WeaponId = 'sword';
+  private guardTimer = 0;
+  private combo = 0;
+  private sinceAttack = 99;
+  private gear: HeroGear | null = null;
+  private cape: HeroCape | null = null;
 
   constructor(asset: GltfHeroAsset, proceduralWeapons?: Partial<Record<WeaponId, THREE.Group>>) {
     this.model = SkeletonUtils.clone(asset.scene);
     const box = new THREE.Box3().setFromObject(this.model);
     const height = Math.max(0.01, box.max.y - box.min.y);
-    this.model.scale.setScalar(HERO_MODEL_HEIGHT / height);
+    this.model.scale.setScalar((asset.height ?? HERO_MODEL_HEIGHT) / height);
     this.model.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) {
         o.castShadow = true;
@@ -140,54 +234,83 @@ export class HeroAnimatedBody {
     });
 
     const hips = findBone(this.model, 'Hips');
-    const hipsRest = hips ? hips.position.clone() : new THREE.Vector3();
     this.mixer = new THREE.AnimationMixer(this.model);
-    const seen = new Set<HeroAnimRole>();
-    for (const clip of asset.clips) {
-      const role = animRoleOf(clip.name);
-      if (!role || seen.has(role)) continue;
-      seen.add(role);
-      const prepared = prepareHeroClip(clip, hipsRest);
-      if (role === 'idle' || role === 'run') {
-        this.lower.set(role, this.mixer.clipAction(splitClip(prepared, 'lower')));
-        this.upper.set(role, this.mixer.clipAction(splitClip(prepared, 'upper')));
-      } else if (role === 'attack') {
-        const action = this.mixer.clipAction(splitClip(prepared, 'upper'));
-        action.setLoop(THREE.LoopOnce, 1);
-        action.clampWhenFinished = true;
-        action.timeScale = clip.duration / HERO_ATTACK_SECONDS;
-        this.upper.set(role, action);
-      } else {
-        const action = this.mixer.clipAction(prepared);
-        action.setLoop(THREE.LoopOnce, 1);
-        action.clampWhenFinished = true;
-        if (role === 'hit') action.timeScale = 2;
-        this.full.set(role, action);
-      }
-    }
+    this.buildActions(asset.clips, hips?.position.clone() ?? new THREE.Vector3(), hips?.quaternion.clone() ?? new THREE.Quaternion());
     this.mixer.addEventListener('finished', (ev) => {
-      if (this.oneShot === 'attack' && ev.action === this.upper.get('attack')) this.finishOneShot();
-      if (this.oneShot === 'hit' && ev.action === this.full.get('hit')) this.finishOneShot();
+      const mine = ev.action === this.active.full ? this.oneShot === 'hit' : ev.action === this.active.upper;
+      if (this.oneShot && mine) this.finishOneShot();
     });
 
-    this.weaponSlots = this.createWeaponSlots(proceduralWeapons);
+    this.cape = HeroCape.create(this.model, (name) => findBone(this.model, name));
+    this.weaponSlots = this.createGear(asset) ?? this.createWeaponSlots(proceduralWeapons);
     this.refresh(0);
   }
 
+  private buildActions(clips: THREE.AnimationClip[], hipsRest: THREE.Vector3, hipsTurn: THREE.Quaternion): void {
+    const seen = new Set<string>();
+    const action = (clip: THREE.AnimationClip, role: HeroAnimRole, once: boolean, speed = 1) => {
+      const a = this.mixer.clipAction(clip);
+      if (once) {
+        a.setLoop(THREE.LoopOnce, 1);
+        a.clampWhenFinished = true;
+      }
+      a.timeScale = speed;
+      this.roleOf.set(a, role);
+      return a;
+    };
+    for (const clip of clips) {
+      const role = animRoleOf(clip.name);
+      if (!role) continue;
+      const own = OWN_CLIP.test(clip.name);
+      // Los golpes propios admiten variantes; en lo demás manda la primera animación de cada papel.
+      const key = own && role === 'attack' ? clip.name : role;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const prepared = prepareHeroClip(clip, hipsRest);
+      if (LOOPS.includes(role)) {
+        this.lower.set(role, action(splitClip(prepared, 'lower'), role, false));
+        this.upper.set(role, action(splitClip(prepared, 'upper'), role, false));
+      } else if (role === 'hit' || role === 'death') {
+        this.full.set(role, action(prepared, role, true, role === 'hit' && !own ? 2 : 1));
+      } else {
+        const speed = role === 'attack' ? clip.duration / HERO_ATTACK_SECONDS : (SHOT_SPEED[role] ?? 1);
+        const list = this.shots.get(role) ?? [];
+        // Dos copias de los disparos sueltos para fundir uno con el siguiente.
+        const copies = own && role !== 'attack' ? 2 : 1;
+        for (let i = 0; i < copies; i++) {
+          const c = i ? prepared.clone() : prepared;
+          if (i) c.name = `${prepared.name}@${i}`;
+          list.push({
+            upper: action(splitClip(c, 'upper'), role, true, speed),
+            free: action(own ? freeUpperClip(c, hipsTurn) : renamed(splitClip(c, 'upper'), '#free'), role, true, speed),
+            lower: own ? action(splitClip(c, 'lower'), role, true, speed) : null,
+          });
+        }
+        this.shots.set(role, list);
+      }
+    }
+  }
+
   public hasRole(role: HeroAnimRole): boolean {
-    return this.lower.has(role) || this.upper.has(role) || this.full.has(role);
+    return this.lower.has(role) || this.shots.has(role) || this.full.has(role);
   }
 
   // Lo que se ve: muerte o golpe recibido (cuerpo completo), ataque (torso) o la base.
   public get currentRole(): HeroAnimRole | null {
-    for (const [role, a] of this.full) if (a === this.active.full) return role;
-    for (const [role, a] of this.upper) if (a === this.active.upper) return role;
-    return null;
+    const a = this.active.full ?? this.active.upper;
+    return (a && this.roleOf.get(a)) ?? null;
   }
 
   public get legsRole(): HeroAnimRole | null {
-    for (const [role, a] of this.lower) if (a === this.active.lower) return role;
-    return null;
+    return (this.active.lower && this.roleOf.get(this.active.lower)) ?? null;
+  }
+
+  public setWeapon(weapon: WeaponId): void {
+    this.gear?.show(weapon);
+    if (this.weapon === weapon) return;
+    this.weapon = weapon;
+    if (this.oneShot !== 'hit') this.oneShot = null;
+    this.refresh(0.2);
   }
 
   public setMoving(moving: boolean): void {
@@ -197,17 +320,29 @@ export class HeroAnimatedBody {
   }
 
   public triggerAttack(): void {
-    if (this.dead || !this.upper.has('attack')) return;
-    if (this.oneShot === 'hit') this.oneShot = null;
-    this.oneShot = 'attack';
-    this.refresh(0.06, true);
+    const role: HeroShot = this.weapon === 'sword' ? 'attack' : this.weapon;
+    const count = this.shots.get(role)?.length ?? 0;
+    if (this.dead || !count) return;
+    const chained = role !== 'attack' || this.sinceAttack < COMBO_WINDOW;
+    this.combo = chained ? (this.combo + 1) % count : 0;
+    this.sinceAttack = 0;
+    this.startShot(role, this.shots.get(role)![this.combo]);
+  }
+
+  public triggerSpecial(): void {
+    // Solo la espada tiene remolino propio; arco y báculo repiten su gesto de ataque.
+    if (this.weapon !== 'sword') return this.triggerAttack();
+    const list = this.shots.get('special');
+    if (this.dead || !list) return;
+    this.startShot('special', list[this.shot === list[0] ? 1 : 0]);
   }
 
   public triggerHit(): void {
     // Un golpe recibido no corta el ataque ni la carrera; solo se ve quieto.
-    if (this.dead || this.oneShot === 'attack' || this.moving || !this.full.has('hit')) return;
+    if (this.dead || (this.oneShot && this.oneShot !== 'hit') || this.moving || !this.full.has('hit')) return;
     this.oneShot = 'hit';
-    this.refresh(0.12, true);
+    this.guardTimer = GUARD_SECONDS;
+    this.refresh(0.1, true);
   }
 
   public playDeath(): void {
@@ -219,35 +354,74 @@ export class HeroAnimatedBody {
   public reset(): void {
     this.dead = false;
     this.oneShot = null;
+    this.guardTimer = 0;
     this.refresh(0);
+    this.mixer.update(0);
+    this.cape?.reset();
   }
 
-  public update(dt: number): void {
+  public update(dt: number, yaw = 0): void {
+    this.sinceAttack += dt;
+    if (this.guardTimer > 0 && !this.oneShot) {
+      this.guardTimer -= dt;
+      if (this.guardTimer <= 0) this.refresh(0.5);
+    }
     this.mixer.update(dt);
+    this.cape?.update(dt, this.moving && !this.dead ? 1 : 0, yaw);
+    if (!this.gear) return;
+    const swinging = this.oneShot === 'attack' || this.oneShot === 'special';
+    const time = this.active.upper?.time ?? 0;
+    this.gear.update({
+      dt,
+      swinging: swinging && !this.dead && time > 0.04 && time < (this.oneShot === 'special' ? 0.45 : 0.24),
+      drawing: this.oneShot === 'bow' && (time < 0.02 || time > 0.24),
+    });
+  }
+
+  private startShot(role: HeroShot, shot: Shot): void {
+    this.oneShot = role;
+    this.shot = shot;
+    this.guardTimer = GUARD_SECONDS;
+    this.refresh(0.06, true);
   }
 
   private finishOneShot(): void {
     this.oneShot = null;
-    this.refresh(0.15);
+    this.refresh(0.2);
+  }
+
+  private baseRole(): HeroAnimRole {
+    if (this.moving && this.lower.has('run')) return 'run';
+    const stance: HeroAnimRole = this.weapon === 'sword' ? 'guard' : `${this.weapon}_idle`;
+    const alert = this.weapon !== 'sword' || this.guardTimer > 0;
+    return alert && this.lower.has(stance) ? stance : 'idle';
   }
 
   private refresh(fade: number, restartOneShot = false): void {
-    const base = this.moving && this.lower.has('run') ? 'run' : 'idle';
+    const base = this.baseRole();
     let lower: THREE.AnimationAction | null = null;
     let upper: THREE.AnimationAction | null = null;
     let full: THREE.AnimationAction | null = null;
     if (this.dead && this.full.has('death')) full = this.full.get('death')!;
     else if (this.oneShot === 'hit') full = this.full.get('hit') ?? null;
     if (!full) {
-      lower = this.lower.get(base) ?? null;
-      upper = (this.oneShot === 'attack' ? this.upper.get('attack') : this.upper.get(base)) ?? null;
+      const shot = this.oneShot ? this.shot : null;
+      lower = (!this.moving && shot?.lower) || (this.lower.get(base) ?? null);
+      upper = (shot ? (this.moving ? shot.free : shot.upper) : this.upper.get(base)) ?? null;
+      // Arrancar o parar a mitad del golpe lo continúa donde iba.
+      const time = this.active.upper?.time ?? 0;
+      const goesOn = shot !== null && !restartOneShot;
+      this.setLayer('full', null, fade, false);
+      this.setLayer('lower', lower, fade, restartOneShot && lower === shot?.lower, goesOn && lower === shot?.lower ? time : 0);
+      this.setLayer('upper', upper, fade, restartOneShot, goesOn ? time : 0);
+      return;
     }
     this.setLayer('full', full, fade, restartOneShot);
-    this.setLayer('lower', lower, fade, false);
-    this.setLayer('upper', upper, fade, restartOneShot && this.oneShot === 'attack');
+    this.setLayer('lower', null, fade, false);
+    this.setLayer('upper', null, fade, false);
   }
 
-  private setLayer(layer: 'lower' | 'upper' | 'full', action: THREE.AnimationAction | null, fade: number, restart: boolean): void {
+  private setLayer(layer: Layer, action: THREE.AnimationAction | null, fade: number, restart: boolean, from = 0): void {
     const prev = this.active[layer];
     if (prev === action) {
       if (action && restart) action.reset().play();
@@ -255,6 +429,7 @@ export class HeroAnimatedBody {
     }
     if (action) {
       action.reset();
+      action.time = from;
       action.enabled = true;
       action.setEffectiveWeight(1);
       action.play();
@@ -268,7 +443,15 @@ export class HeroAnimatedBody {
     this.active[layer] = action;
   }
 
-  // Las armas cuelgan del hueso de la mano derecha; el arco y el báculo son los procedurales mientras no haya modelo.
+  private createGear(asset: GltfHeroAsset): Record<WeaponId, THREE.Group> | null {
+    const right = this.model.getObjectByName('Agarre_D');
+    const left = this.model.getObjectByName('Agarre_I');
+    if (!asset.weapons || !right || !left) return null;
+    this.gear = new HeroGear(this.model, asset.weapons, right, left, this.model.getObjectByName('Espalda'), asset.shield === true);
+    return this.gear.slots;
+  }
+
+  // Respaldo si no cargaron las armas: espada sencilla y arco y báculo procedurales en la mano derecha.
   private createWeaponSlots(proceduralWeapons?: Partial<Record<WeaponId, THREE.Group>>): Record<WeaponId, THREE.Group> {
     const hand = findBone(this.model, 'RightHand');
     const slots = { sword: new THREE.Group(), bow: new THREE.Group(), staff: new THREE.Group() };

@@ -24,7 +24,7 @@ import {
 } from './Campaign';
 import { BIOMES, BUILDINGS, DIFFICULTIES, FACTIONS, getMissions, WEAPONS } from './config';
 import { EnemyManager, type ActiveEnemy } from './EnemyManager';
-import { HERO_MODEL_URLS, loadHeroModel } from './HeroGltfBody';
+import { loadHeroModel } from './HeroGltfBody';
 import { HeroController } from './HeroController';
 import { InputController, type GameplayKeyAction, type InputHost, type WallPointerPhase } from './InputController';
 import {
@@ -328,13 +328,11 @@ export class GameEngine {
   private viewportW = 1280;
   private viewportH = 720;
 
-  // Carga en segundo plano los modelos 3D de comandantes; si el héroe ya existe, se le pone al terminar.
-  private preloadHeroModels(): void {
-    for (const id of Object.keys(HERO_MODEL_URLS) as CommanderId[]) {
-      void loadHeroModel(id).then((asset) => {
-        if (asset && this.hero && this.hero.commanderId === id) this.hero.attachGltfBody(asset);
-      });
-    }
+  // Carga en segundo plano el modelo 3D del comandante elegido; si el héroe ya existe, se le pone al terminar.
+  private loadCommanderModel(id: CommanderId): void {
+    void loadHeroModel(id).then((asset) => {
+      if (asset && !this.disposed && this.hero?.commanderId === id) this.hero.attachGltfBody(asset);
+    });
   }
 
   constructor(container: HTMLElement, callbacks: EngineCallbacks) {
@@ -343,7 +341,7 @@ export class GameEngine {
     const initialSave = this.saveManager.getData();
     this.difficulty = initialSave.settings.difficulty;
     this.audio = new AudioManager(initialSave.settings.muted);
-    this.preloadHeroModels();
+    this.loadCommanderModel(initialSave.settings.commanderId ?? 'aldric');
 
     this.isSoftwareGl = (() => {
       try {
@@ -1015,6 +1013,7 @@ export class GameEngine {
   public setCommander(commanderId: CommanderId): void {
     this.commanderId = commanderId;
     this.saveManager.setCommander(commanderId);
+    this.loadCommanderModel(commanderId);
     const updatedSave = this.saveManager.getData();
     this.callbacks.onSaveChange({ ...updatedSave });
     if (this.screen === 'title' && this.hero) {
@@ -2974,6 +2973,7 @@ export class GameEngine {
       shakeTrauma: this.combat.shakeTrauma,
     });
     this.followSunShadow();
+    this.world.updateTrees(realDt, this.elapsed, this.camera, this.hero.pos);
   }
 
   // La caja de sombras del sol (±56 m) acompaña al héroe, o a la vista general; se mueve en pasos de texel para no titilar.

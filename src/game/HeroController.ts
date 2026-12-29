@@ -114,6 +114,7 @@ export class HeroController {
     this.rig.weaponSlots.sword.visible = weaponId === 'sword';
     this.rig.weaponSlots.bow.visible = weaponId === 'bow';
     this.rig.weaponSlots.staff.visible = weaponId === 'staff';
+    this.body?.setWeapon(weaponId);
   }
 
   public isAlive(): boolean {
@@ -267,7 +268,7 @@ export class HeroController {
     this.invulnTimer = Math.max(0, this.invulnTimer - dt);
     this.swingAnimTimer = Math.max(0, this.swingAnimTimer - dt);
     this.spinAnimTimer = Math.max(0, this.spinAnimTimer - dt);
-    this.body?.update(dt);
+    this.body?.update(dt, this.rig.root.rotation.y);
 
     this.updateArrowRain(dt, currentLocationKey, enemyManager, combat, audio, camera, vw, vh, onEnemyKilled);
 
@@ -419,7 +420,7 @@ export class HeroController {
         this.hitResourceNode(nearestResource, combat, audio, onGoldHarvested);
         this.attackCooldown = weaponCfg.attackCooldown;
         this.swingAnimTimer = 0.22;
-        if (this.equippedWeapon === 'sword') this.body?.triggerAttack();
+        this.body?.triggerAttack();
       } else if (input.attackPressed || input.attackHeld) {
         this.performPrimaryAttack(
           null,
@@ -477,7 +478,7 @@ export class HeroController {
     const cfg = WEAPONS[this.equippedWeapon];
     this.attackCooldown = cfg.attackCooldown;
     this.swingAnimTimer = 0.22;
-    if (this.equippedWeapon === 'sword') this.body?.triggerAttack();
+    this.body?.triggerAttack();
 
     const weaponAffinityMult =
       this.equippedWeapon === 'staff'
@@ -683,6 +684,7 @@ export class HeroController {
     const specialDmg = Math.round(baseDmg * cfg.specialDamageMult * this.damageMultiplier * weaponAffinityMult);
 
     audio.playSpecialAbility();
+    this.body?.triggerSpecial();
     combat.addShake(0.32);
 
     if (this.equippedWeapon === 'sword') {

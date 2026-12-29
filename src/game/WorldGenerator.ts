@@ -9,6 +9,8 @@ import { BIOMES, getBiomeMapLayout, getDangerRings } from './config';
 import { getWorldShape } from './maps';
 import { createCaveSystemModel } from './CaveModels';
 import { FINAL_BATTLE } from './FinalBattle';
+import { TreeField, type TreeSpot } from './TreeField';
+import { treeLook } from './treeLook';
 import { fortressGateOnWall, fortressGates } from './FortressArchers';
 import {
   buildBurntTrees,
@@ -178,9 +180,7 @@ export class WorldGenerator {
   private cultPortalVortices: THREE.Mesh[] = [];
   private lavaClock: LavaClock = { value: 0 };
   private volcanoPlume: VolcanoPlume | null = null;
-  private foliageTrunkMesh: THREE.InstancedMesh | null = null;
-  private foliageCrownMesh: THREE.InstancedMesh | null = null;
-  private foliageCrownTopMesh: THREE.InstancedMesh | null = null;
+  private treeFields: TreeField[] = [];
   private treeBases: Array<{ x: number; y: number; z: number; scale: number; phase: number; rotY: number }> = [];
 
   private addSolidObstacle(locKey: string, x: number, z: number, radius: number): { x: number; z: number; radius: number } {
@@ -1639,73 +1639,14 @@ export class WorldGenerator {
 
     if (burntTrees.length > 0) this.surfaceGroup.add(buildBurntTrees(burntTrees));
 
-    const treeCount = this.treeBases.length;
-    if (treeCount > 0) {
-      const trunkGeo = new THREE.CylinderGeometry(0.24, 0.36, 1.5, 5);
-      trunkGeo.translate(0, 0.75, 0);
-      const trunkMat = new THREE.MeshStandardMaterial({
-        color: this.biomeId === 'crater' ? 0x2b2223 : 0x6b4528,
-        roughness: 0.92,
-        flatShading: true,
-      });
-
-      const crown1Geo = new THREE.ConeGeometry(1.55, 2.6, 6);
-      crown1Geo.translate(0, 2.55, 0);
-      const crown2Geo = new THREE.ConeGeometry(1.12, 2.2, 6);
-      crown2Geo.translate(0, 4.05, 0);
-
-      const foliageMat = new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        roughness: 0.82,
-        metalness: 0.04,
-        flatShading: true,
-      });
-
-      this.foliageTrunkMesh = new THREE.InstancedMesh(trunkGeo, trunkMat, treeCount);
-      this.foliageCrownMesh = new THREE.InstancedMesh(crown1Geo, foliageMat, treeCount);
-      this.foliageCrownTopMesh = new THREE.InstancedMesh(crown2Geo, foliageMat, treeCount);
-
-      this.foliageTrunkMesh.castShadow = true;
-      this.foliageCrownMesh.castShadow = true;
-      this.foliageCrownTopMesh.castShadow = true;
-      this.foliageCrownMesh.receiveShadow = true;
-
-      const c1 = new THREE.Color(biome.palette.foliagePrimary);
-      const c2 = new THREE.Color(biome.palette.foliageSecondary);
-      const snowTint = new THREE.Color(0xdbeafe);
-      const swampLeaf = new THREE.Color(this.biomeId === 'crater' ? 0x4a332b : 0x2e4d3a);
-      const forestLeaf = new THREE.Color(this.biomeId === 'fjord' ? 0x4d7a6e : 0x1e6b34);
-
-      this.treeBases.forEach((t, i) => {
-        _dummy.position.set(t.x, t.y - 0.05, t.z);
-        _dummy.rotation.set(0, t.rotY, 0);
-        _dummy.scale.set(t.scale, t.scale, t.scale);
-        _dummy.updateMatrix();
-        this.foliageTrunkMesh!.setMatrixAt(i, _dummy.matrix);
-        this.foliageCrownMesh!.setMatrixAt(i, _dummy.matrix);
-        this.foliageCrownTopMesh!.setMatrixAt(i, _dummy.matrix);
-
-        const region = getTerrainRegionAt(t.x, t.z, 'main', this.biomeId);
-        _color.copy(c1).lerp(c2, rand());
-        if (region.id === 'swamp') {
-          _color.lerp(swampLeaf, 0.58);
-        } else if (region.id === 'forest') {
-          _color.lerp(forestLeaf, 0.42);
-        }
-        this.foliageCrownMesh!.setColorAt(i, _color);
-        if (this.biomeId === 'fjord' || (region.id === 'mountains' && t.y > 5.0)) {
-          _color.lerp(snowTint, 0.48);
-        } else {
-          _color.offsetHSL(0, 0.04, 0.06);
-        }
-        this.foliageCrownTopMesh!.setColorAt(i, _color);
-      });
-
-      this.foliageTrunkMesh.computeBoundingSphere();
-      this.foliageCrownMesh.computeBoundingSphere();
-      this.foliageCrownTopMesh.computeBoundingSphere();
-
-      this.surfaceGroup.add(this.foliageTrunkMesh, this.foliageCrownMesh, this.foliageCrownTopMesh);
+    if (this.treeBases.length > 0) {
+      this.addTrees(
+        this.surfaceGroup,
+        this.treeBases.map((t) => ({
+          ...t,
+          ...treeLook(this.biomeId, getTerrainRegionAt(t.x, t.z, 'main', this.biomeId).id, t.x, t.y, t.z, rand()),
+        })),
+      );
     }
 
     // Rocas low-poly
@@ -1777,32 +1718,11 @@ export class WorldGenerator {
     const cSecondary = new THREE.Color(biome.palette.groundSecondary);
     const cCliff = new THREE.Color(biome.palette.groundCliff);
 
-    const trunkGeo = new THREE.CylinderGeometry(0.24, 0.36, 1.5, 5);
-    trunkGeo.translate(0, 0.75, 0);
-    const crown1Geo = new THREE.ConeGeometry(1.55, 2.6, 6);
-    crown1Geo.translate(0, 2.55, 0);
-    const crown2Geo = new THREE.ConeGeometry(1.12, 2.15, 6);
-    crown2Geo.translate(0, 4.0, 0);
     const rockGeo =
       this.biomeId === 'crater'
         ? new THREE.OctahedronGeometry(1.1, 0)
         : new THREE.DodecahedronGeometry(1.0, 0);
 
-    const trunkMat = new THREE.MeshStandardMaterial({
-      color: this.biomeId === 'crater' ? 0x2b2223 : 0x6b4528,
-      roughness: 0.92,
-      flatShading: true,
-    });
-    const crownMat = new THREE.MeshStandardMaterial({
-      color: biome.palette.foliagePrimary,
-      roughness: 0.82,
-      flatShading: true,
-    });
-    const crownTopMat = new THREE.MeshStandardMaterial({
-      color: biome.palette.foliageSecondary,
-      roughness: 0.82,
-      flatShading: true,
-    });
     const rockMat = new THREE.MeshStandardMaterial({
       color: biome.palette.rockColor,
       roughness: 0.88,
@@ -1992,22 +1912,10 @@ export class WorldGenerator {
       }
 
       if (islTrees.length > 0) {
-        const tMesh = new THREE.InstancedMesh(trunkGeo, trunkMat, islTrees.length);
-        const c1Mesh = new THREE.InstancedMesh(crown1Geo, crownMat, islTrees.length);
-        const c2Mesh = new THREE.InstancedMesh(crown2Geo, crownTopMat, islTrees.length);
-        islTrees.forEach((t, idx) => {
-          _dummy.position.set(t.x, t.y - 0.05, t.z);
-          _dummy.rotation.set(0, t.rotY, 0);
-          _dummy.scale.setScalar(t.scale);
-          _dummy.updateMatrix();
-          tMesh.setMatrixAt(idx, _dummy.matrix);
-          c1Mesh.setMatrixAt(idx, _dummy.matrix);
-          c2Mesh.setMatrixAt(idx, _dummy.matrix);
-        });
-        tMesh.computeBoundingSphere();
-        c1Mesh.computeBoundingSphere();
-        c2Mesh.computeBoundingSphere();
-        group.add(tMesh, c1Mesh, c2Mesh);
+        this.addTrees(
+          group,
+          islTrees.map((t) => ({ ...t, ...treeLook(this.biomeId, 'island', t.x, t.y, t.z, 0.5) })),
+        );
       }
 
       const islRocks: Array<{ x: number; y: number; z: number; sx: number; sy: number; sz: number; rot: number }> = [];
@@ -2126,6 +2034,18 @@ export class WorldGenerator {
     }
   }
 
+  private addTrees(parent: THREE.Object3D, spots: TreeSpot[]): void {
+    const field = new TreeField(spots);
+    this.treeFields.push(field);
+    parent.add(field.root);
+  }
+
+  // Va aparte de update porque la vista general también mueve la cámara con el juego en pausa.
+  public updateTrees(dt: number, elapsed: number, camera: THREE.Camera, heroPos: THREE.Vector3): void {
+    if (!this.surfaceGroup.visible) return;
+    for (const field of this.treeFields) field.update(dt, elapsed, camera, heroPos);
+  }
+
   public update(dt: number, elapsed: number, nightBlend: number, isSailing = false): void {
     const biome = BIOMES[this.biomeId];
     this.lavaClock.value = elapsed;
@@ -2141,22 +2061,6 @@ export class WorldGenerator {
         pos.setY(i, this.waterBaseY[i] + wave);
       }
       pos.needsUpdate = true;
-    }
-
-    // Subtle wind sway on tree crowns
-    if (this.surfaceGroup.visible && this.foliageCrownMesh && this.foliageCrownTopMesh) {
-      for (let i = 0; i < this.treeBases.length; i++) {
-        const t = this.treeBases[i];
-        const sway = Math.sin(elapsed * 1.45 + t.phase) * 0.04;
-        _dummy.position.set(t.x, t.y - 0.05, t.z);
-        _dummy.rotation.set(sway, t.rotY, sway * 0.7);
-        _dummy.scale.set(t.scale, t.scale, t.scale);
-        _dummy.updateMatrix();
-        this.foliageCrownMesh.setMatrixAt(i, _dummy.matrix);
-        this.foliageCrownTopMesh.setMatrixAt(i, _dummy.matrix);
-      }
-      this.foliageCrownMesh.instanceMatrix.needsUpdate = true;
-      this.foliageCrownTopMesh.instanceMatrix.needsUpdate = true;
     }
 
     // Gentle boat bobbing when moored
@@ -2260,6 +2164,7 @@ export class WorldGenerator {
   }
 
   public dispose(): void {
+    for (const field of this.treeFields) field.dispose();
     this.root.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
         const m = obj as THREE.Mesh;
